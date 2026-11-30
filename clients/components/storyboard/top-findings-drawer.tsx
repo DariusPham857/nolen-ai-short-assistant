@@ -1,0 +1,183 @@
+'use client';
+import { useState } from 'react';
+import type { Finding, Storyboard } from '@nolen/contracts';
+import type { Gate1Result } from '../../lib/gate1';
+import { Button } from '../ui/button';
+import { AlertTriangleIcon, CheckCircleIcon, ChevronDownIcon, ChevronUpIcon } from '../workstation/icons';
+
+interface TopFindingsDrawerProps {
+  board: Storyboard | null;
+  gate1: Gate1Result;
+  disabled: boolean;
+  dirty: boolean;
+  historicalValidation: boolean;
+  onWaiveFinding: (finding: Finding) => void;
+}
+
+/**
+ * Collapsible top-level Gate 1 & continuity findings drawer (UI-03, UI-AT-05).
+ * Open by default so validation evidence and `Waive finding` actions stay immediately visible.
+ */
+export function TopFindingsDrawer({
+  board,
+  gate1,
+  disabled,
+  dirty,
+  historicalValidation,
+  onWaiveFinding,
+}: TopFindingsDrawerProps) {
+  const [open, setOpen] = useState(true);
+
+  if (!board?.revision) return null;
+
+  const findings = board.validation?.findings ?? [];
+  const blockingCount = gate1.blockingFindings.length;
+  const warningCount = gate1.warnings.length;
+  const canWaiveInState = ['PLANNED', 'IN_REVIEW'].includes(board.active?.state ?? '');
+
+  const borderTone =
+    blockingCount > 0 || gate1.status === 'BLOCKED'
+      ? 'border-rose-900/70 bg-zinc-900/80'
+      : warningCount > 0 || historicalValidation
+        ? 'border-amber-800/60 bg-zinc-900/70'
+        : 'border-zinc-800 bg-zinc-900/60';
+
+  return (
+    <section
+      data-testid="top-findings-drawer"
+      aria-label="Validation and Gate 1 readiness"
+      className={`rounded-lg border ${borderTone} p-3.5 space-y-3`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {blockingCount > 0 ? (
+            <AlertTriangleIcon className="size-4 text-rose-400" />
+          ) : warningCount > 0 ? (
+            <AlertTriangleIcon className="size-4 text-amber-400" />
+          ) : (
+            <CheckCircleIcon className="size-4 text-emerald-400" />
+          )}
+          <h2 className="text-sm font-semibold text-zinc-100">Validation &amp; Gate 1 Readiness</h2>
+          <span
+            data-testid="gate1-status"
+            className={`rounded border px-2 py-0.5 font-mono text-[11px] font-medium ${
+              gate1.status === 'APPROVED'
+                ? 'border-emerald-700/70 bg-emerald-950/60 text-emerald-300'
+                : gate1.status === 'READY_TO_APPROVE'
+                  ? 'border-amber-600/70 bg-amber-950/60 text-amber-200'
+                  : gate1.status === 'BLOCKED'
+                    ? 'border-rose-700/70 bg-rose-950/60 text-rose-300'
+                    : 'border-zinc-700 bg-zinc-950 text-zinc-300'
+            }`}
+          >
+            {gate1.status}
+          </span>
+          {blockingCount > 0 && (
+            <span className="font-mono text-xs text-rose-300">{blockingCount} blocking</span>
+          )}
+          {warningCount > 0 && (
+            <span className="font-mono text-xs text-amber-300">{warningCount} warning(s)</span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setOpen(v => !v)}
+          aria-expanded={open}
+          className="inline-flex items-center gap-1 rounded border border-zinc-700 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-300 hover:bg-zinc-800"
+        >
+          <span>{open ? 'Hide details' : 'Show details'}</span>
+          {open ? <ChevronUpIcon className="size-3.5" /> : <ChevronDownIcon className="size-3.5" />}
+        </button>
+      </div>
+
+      {/* Compact computeGate1 checklist always visible */}
+      <div data-testid="gate1-checklist" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        {gate1.checklist.map(item => (
+          <div
+            key={item.id}
+            className={`rounded border px-2.5 py-1.5 text-xs ${
+              item.status === 'pass'
+                ? 'border-emerald-900/60 bg-emerald-950/20 text-emerald-200'
+                : item.status === 'warn'
+                  ? 'border-amber-800/60 bg-amber-950/20 text-amber-200'
+                  : 'border-rose-800/60 bg-rose-950/20 text-rose-200'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-1 font-medium">
+              <span>{item.label}</span>
+              <span className="font-mono text-[10px] uppercase">{item.status}</span>
+            </div>
+            <p className="mt-0.5 truncate font-mono text-[11px] text-zinc-300">{item.detail}</p>
+          </div>
+        ))}
+      </div>
+
+      {open && (
+        <div className="space-y-2.5 border-t border-zinc-800/80 pt-3 text-sm">
+          {historicalValidation && (
+            <p role="status" className="text-xs text-amber-300">
+              Historical evidence uses {board.validation?.ruleSetVersion}; current G1 requires{' '}
+              {board.currentRuleSetVersion}. Create and approve a successor revision for current acceptance.
+            </p>
+          )}
+
+          {findings.length === 0 && !historicalValidation && (
+            <p className="text-xs text-emerald-300">
+              No blocking findings under {board.currentRuleSetVersion}.
+            </p>
+          )}
+
+          {findings.length > 0 && blockingCount === 0 && !historicalValidation && (
+            <p className="text-xs text-emerald-300">
+              No blocking findings under {board.currentRuleSetVersion}. Warnings below do not block Gate 1 approval.
+            </p>
+          )}
+
+          {findings.map(f => {
+            const waived = f.waivable && board.waivers.some(w => w.findingFingerprint === f.fingerprint);
+            return (
+              <div
+                key={f.fingerprint}
+                className="flex flex-wrap items-start justify-between gap-3 rounded border border-zinc-800 bg-zinc-950/80 px-3 py-2 text-xs"
+              >
+                <div className="space-y-0.5 min-w-0">
+                  <p className={f.severity === 'ERROR' ? 'font-medium text-rose-300' : 'font-medium text-amber-300'}>
+                    [{f.code}] {f.severity}: {f.message}
+                  </p>
+                  <p className="font-mono text-[11px] text-zinc-500">{f.path}</p>
+                </div>
+                <div className="shrink-0">
+                  {waived ? (
+                    <span className="inline-flex items-center rounded border border-emerald-800/70 bg-emerald-950/60 px-2 py-0.5 text-[11px] text-emerald-300">
+                      Waived with producer reason.
+                    </span>
+                  ) : f.waivable ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={disabled || dirty || !canWaiveInState}
+                      onClick={() => onWaiveFinding(f)}
+                      className="h-7 px-2.5 text-xs"
+                    >
+                      Waive finding
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            );
+          })}
+
+          {board.approval && (
+            <p className={`text-xs ${historicalValidation ? 'text-amber-300' : 'text-emerald-300'}`}>
+              Approval recorded for revision {board.revision.revisionNo}.{' '}
+              {historicalValidation
+                ? 'This remains historical audit evidence only.'
+                : 'Evidence is bound to this content, waiver set, and current ruleset.'}
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

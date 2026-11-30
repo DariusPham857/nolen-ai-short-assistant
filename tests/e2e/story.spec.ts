@@ -1,7 +1,7 @@
 import { test, expect, type Page, type Cookie } from '@playwright/test';
 import { canonicalStory, type Storyboard } from '@nolen/contracts';
 import { randomUUID } from 'node:crypto';
-import { approveStoryViaDialog } from './helpers/dialogs';
+import { approveStoryViaDialog, confirmReasonDialog } from './helpers/dialogs';
 const token='test-only-operator-token-32-bytes-minimum';
 let cookies:Cookie[]=[];
 test.beforeAll(async({browser})=>{
@@ -203,4 +203,100 @@ test('UI-AT-04: ReasonDialog enforces non-empty reason and 2000-char waiverSchem
 
   await expect(waiveDialog).toBeHidden();
   await expect(page.getByText('Waived with producer reason.',{exact:true})).toBeVisible();
+});
+
+test('UI-AT-05: computeGate1 surfaces TARGET_DURATION warning without blocking, blocks on unwaived ERROR, and renders Impact Preview + N-1->N continuity strip',async({page})=>{
+  // Part 1: 30s manual plan on 45s target film triggers TARGET_DURATION WARNING without blocking Gate 1
+  await open(page);
+  await page.getByRole('button',{name:'Start manual plan',exact:true}).click();
+  await save(page);
+  const drawer=page.getByTestId('top-findings-drawer');
+  await expect(drawer).toContainText('TARGET_DURATION');
+  await expect(page.getByTestId('gate1-status')).toHaveText('NEEDS_PROGRESSION');
+
+  await page.getByRole('button',{name:'Mark planned',exact:true}).click();
+  await expect(page.getByTestId('story-state')).toHaveText('PLANNED');
+  await page.getByRole('button',{name:'Submit for review',exact:true}).click();
+  await expect(page.getByTestId('story-state')).toHaveText('IN_REVIEW');
+  await expect(page.getByTestId('gate1-status')).toHaveText('READY_TO_APPROVE');
+  await expect(page.getByRole('button',{name:'Approve story',exact:true})).toBeEnabled();
+  await approveStoryViaDialog(page);
+  await expect(page.getByTestId('story-state')).toHaveText('APPROVED');
+
+  // Part 2: Multi-shot fixture -> Impact Preview on approved edit -> N-1->N continuity strip -> blocking ERROR gating until waived
+  await open(page);await fixture(page);await save(page);
+  await page.getByRole('button',{name:'Mark planned',exact:true}).click();
+  await page.getByRole('button',{name:'Submit for review',exact:true}).click();
+  await approveStoryViaDialog(page);
+  await expect(page.getByTestId('story-state')).toHaveText('APPROVED');
+
+  // Edit Shot 2 -> Impact Preview shows Revision 2 (DRAFT) and affected Shot 2
+  await page.getByRole('button',{name:/Shot 2/i}).click();
+  await page.getByLabel('Shot prompt',{exact:true}).fill('Edited Shot 2 prompt after approval');
+  const impact=page.getByTestId('impact-preview-banner');
+  await expect(impact).toBeVisible();
+  await expect(impact).toContainText('Revision 2 (DRAFT)');
+  await expect(impact).toContainText('Scene 1 · Shot 2');
+
+  // Create continuity mismatch between Shot 1 End and Shot 2 Start
+  await page.getByRole('button',{name:/Shot 1/i}).click();
+  await page.getByLabel('end held: Lamp',{exact:true}).check();
+  await page.getByRole('button',{name:/Shot 2/i}).click();
+  const strip=page.getByTestId('continuity-strip');
+  await expect(strip).toContainText('Shot 1 End → Shot 2 Start');
+  await expect(strip).toContainText('MISMATCH');
+
+  await save(page);
+  await page.getByRole('button',{name:'Mark planned',exact:true}).click();
+  await page.getByRole('button',{name:'Submit for review',exact:true}).click();
+  await expect(page.getByTestId('gate1-status')).toHaveText('BLOCKED');
+  await expect(page.getByRole('button',{name:'Approve story',exact:true})).toBeDisabled();
+
+  await page.getByRole('button',{name:'Waive finding',exact:true}).first().click();
+  await confirmReasonDialog(page,{
+    title:'Waive continuity finding',
+    confirmLabel:'Confirm waiver',
+    reason:'Intentional prop handoff between Shot 1 and Shot 2',
+  });
+  await expect(page.getByTestId('gate1-status')).toHaveText('READY_TO_APPROVE');
+  await expect(page.getByRole('button',{name:'Approve story',exact:true})).toBeEnabled();
+  await approveStoryViaDialog(page);
+  await expect(page.getByTestId('story-state')).toHaveText('APPROVED');
+
+  // Part 3: Removing a shot or reordering on an APPROVED revision keeps Impact Preview visible;
+  // Sync mismatches preserves INTENDED_TRANSITION on location while syncing lighting MISMATCH
+  await page.getByRole('button',{name:/Shot 8/i}).click();
+  await page.getByRole('button',{name:'Remove shot',exact:true}).click();
+  await expect(impact).toBeVisible();
+  await expect(impact).toContainText('1 removed');
+  await expect(impact).toContainText('Removed from revision');
+
+  await page.getByRole('button',{name:'Reload current revision',exact:true}).click();
+  await confirmReasonDialog(page,{title:'Discard unsaved edits',confirmLabel:'Discard & reload'});
+  await expect(impact).toBeHidden();
+
+  await page.getByRole('button',{name:/Shot 2/i}).click();
+  await page.getByRole('button',{name:'Move shot up',exact:true}).click();
+  await expect(impact).toBeVisible();
+  await expect(impact).toContainText('2 reordered');
+  await expect(impact).toContainText('ShotRevisions can be reused');
+
+  await page.getByRole('button',{name:'Reload current revision',exact:true}).click();
+  await confirmReasonDialog(page,{title:'Discard unsaved edits',confirmLabel:'Discard & reload'});
+
+  // Selective sync on Shot 3 (Shot 2 -> Shot 3): switch Shot 3 to Hallway with Intentional location change + lighting mismatch
+  await page.getByRole('button',{name:'Add locations',exact:true}).click();
+  await page.getByLabel('locations 2 name',{exact:false}).fill('Hallway');
+  await page.getByRole('button',{name:/Shot 3/i}).click();
+  await page.getByLabel('Shot location',{exact:true}).selectOption({label:'Hallway'});
+  await page.getByLabel('Intentional location change',{exact:true}).check();
+  await page.getByLabel('start lighting',{exact:true}).fill('Harsh neon');
+  await expect(strip).toContainText('Shot 2 End → Shot 3 Start');
+  await expect(strip).toContainText('INTENDED_TRANSITION');
+  await expect(strip).toContainText('1 MISMATCH');
+  await page.getByRole('button',{name:'Sync mismatches from Shot 2 end',exact:true}).click();
+  await expect(page.getByLabel('start lighting',{exact:true})).toHaveValue('Warm evening');
+  await expect(page.getByLabel('Shot location',{exact:true})).toHaveValue(/ref-/);
+  await expect(strip).toContainText('INTENDED_TRANSITION');
+  await expect(strip).toContainText('ALIGNED');
 });

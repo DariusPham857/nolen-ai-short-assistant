@@ -1,0 +1,83 @@
+'use client';
+import type { EditImpactResult } from '../../lib/gate1';
+import { GitBranchIcon } from '../workstation/icons';
+
+interface ImpactPreviewBannerProps {
+  impact: EditImpactResult;
+  currentRevisionNo?: number | null;
+}
+
+/** Shows which shots, deletions, reorderings, and approved media are impacted by saving local edits (UI-03). */
+export function ImpactPreviewBanner({ impact, currentRevisionNo }: ImpactPreviewBannerProps) {
+  if (!impact.hasChanges) return null;
+
+  const nextRevisionNo = (currentRevisionNo ?? 0) + 1;
+
+  return (
+    <section
+      data-testid="impact-preview-banner"
+      aria-label="Edit impact preview"
+      className={`rounded-lg border px-3.5 py-2.5 text-xs space-y-1.5 ${
+        impact.willForkApprovedRevision
+          ? 'border-amber-700/80 bg-amber-950/25 text-amber-100'
+          : 'border-zinc-700 bg-zinc-900/70 text-zinc-200'
+      }`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 font-semibold">
+          <GitBranchIcon className={`size-4 ${impact.willForkApprovedRevision ? 'text-amber-400' : 'text-zinc-400'}`} />
+          <span>
+            Impact Preview · Saving creates Revision {nextRevisionNo} (DRAFT)
+          </span>
+        </span>
+        <span className="font-mono text-[11px] text-zinc-300">
+          {impact.affectedShots.length} spec/Bible affected · {impact.removedShots.length} removed ·{' '}
+          {impact.reorderedShots.length} reordered · {impact.unaffectedCount} ShotRevision(s) reused
+        </span>
+      </div>
+
+      {impact.willForkApprovedRevision && (
+        <p className="text-amber-300">
+          Active revision is APPROVED. Saving forks a new DRAFT revision and requires Gate 1 re-approval.
+          {impact.approvedMediaAffectedCount > 0 && (
+            <span>
+              {' '}
+              {impact.approvedMediaAffectedCount} affected or removed shot(s) carry approved keyframe/video assets.
+            </span>
+          )}
+        </p>
+      )}
+
+      {impact.reorderedShots.length > 0 && (
+        <p className="text-zinc-300">
+          Order/scene changed for {impact.reorderedShots.length} shot(s) (
+          {impact.reorderedShots.map(r => `${r.fromLabel} → ${r.toLabel}`).join(', ')}) — existing ShotRevisions can be
+          reused, while saving creates a new DRAFT revision and re-checks adjacent continuity.
+        </p>
+      )}
+
+      {(impact.affectedShots.length > 0 || impact.removedShots.length > 0) && (
+        <ul className="flex flex-wrap gap-1.5 pt-0.5">
+          {impact.affectedShots.map((item, idx) => (
+            <li
+              key={`mod-${item.shotId ?? item.label}-${idx}`}
+              className="rounded border border-zinc-700/80 bg-zinc-950/80 px-2 py-0.5 font-mono text-[11px] text-zinc-300"
+            >
+              {item.label}: {item.reasons.join(', ')}
+              {item.hasApprovedMedia ? ' (has approved media)' : ''}
+            </li>
+          ))}
+          {impact.removedShots.map((item, idx) => (
+            <li
+              key={`rem-${item.shotId ?? item.label}-${idx}`}
+              className="rounded border border-rose-800/80 bg-rose-950/50 px-2 py-0.5 font-mono text-[11px] text-rose-200"
+            >
+              {item.label}: {item.reasons.join(', ')}
+              {item.hasApprovedMedia ? ' (had approved media)' : ''}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
