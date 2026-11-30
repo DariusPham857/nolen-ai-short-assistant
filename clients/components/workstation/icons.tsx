@@ -79,3 +79,12 @@ export function FilmIcon(props: IconProps) {
     </BaseIcon>
   );
 }
+
+export function XIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </BaseIcon>
+  );
+}

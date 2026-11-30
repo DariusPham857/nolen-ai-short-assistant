@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Cookie } from '@playwright/test';
 import { canonicalStory, type Storyboard } from '@nolen/contracts';
 import { randomUUID } from 'node:crypto';
+import { approveStoryViaDialog } from './helpers/dialogs';
 const token='test-only-operator-token-32-bytes-minimum';
 let cookies:Cookie[]=[];
 test.beforeAll(async({browser})=>{
@@ -33,7 +34,7 @@ test('canonical 45s/eight-shot approval persists; edits fork history, mobile rem
   await expect(page.getByText('Keyframe: REQUIRED',{exact:true})).toBeVisible();await expect(page.getByText('No blocking findings under story-approval-2.',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Mark planned',exact:true}).click();await expect(page.getByTestId('story-state')).toHaveText('PLANNED');
   await page.getByRole('button',{name:'Submit for review',exact:true}).click();await expect(page.getByTestId('story-state')).toHaveText('IN_REVIEW');
-  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Approve story',exact:true}).click();
+  await approveStoryViaDialog(page);
   await expect(page.getByTestId('story-state')).toHaveText('APPROVED');await page.reload();await expect(page.getByTestId('story-state')).toHaveText('APPROVED');
   await page.screenshot({path:test.info().outputPath('story-approved-desktop.png'),fullPage:true});
   await page.getByLabel('Shot prompt',{exact:true}).fill('Updated shot after approval');await save(page);
@@ -165,4 +166,41 @@ test('Gemini proposal locks workspace with storageBlocked when sessionStorage.se
   await expect(page.getByLabel('Shot prompt',{exact:true})).toBeDisabled();
   await expect(page.getByLabel('Shot prompt',{exact:true})).toHaveValue('Saved before quota error');
   await page.unroute('**/storyboard/plan-proposals');
+});
+
+test('UI-AT-04: ReasonDialog enforces non-empty reason and 2000-char waiverSchema limit on Waive finding',async({page})=>{
+  await open(page);await fixture(page);
+  await page.getByLabel('end held: Lamp',{exact:true}).check();
+  await save(page);
+  await page.getByRole('button',{name:'Mark planned',exact:true}).click();
+  await expect(page.getByTestId('story-state')).toHaveText('PLANNED');
+  await page.getByRole('button',{name:'Validate story',exact:true}).click();
+
+  const waiveBtn=page.getByRole('button',{name:'Waive finding',exact:true}).first();
+  await expect(waiveBtn).toBeEnabled();
+  await waiveBtn.click();
+
+  const waiveDialog=page.getByRole('dialog',{name:'Waive continuity finding'});
+  await expect(waiveDialog).toBeVisible();
+  const confirmWaiverBtn=waiveDialog.getByRole('button',{name:'Confirm waiver',exact:true});
+  await expect(confirmWaiverBtn).toBeDisabled();
+
+  await waiveDialog.getByRole('textbox').fill('   ');
+  await expect(confirmWaiverBtn).toBeDisabled();
+  await expect(waiveDialog.getByRole('alert')).toContainText('A non-empty reason is required.');
+
+  // Exceeding waiverSchema max (2000 chars) surfaces error immediately without submitting
+  await waiveDialog.getByRole('textbox').fill('w'.repeat(2001));
+  await expect(confirmWaiverBtn).toBeDisabled();
+  await expect(waiveDialog.getByRole('alert')).toContainText('Reason must be 2000 characters or fewer.');
+
+  // 1200-char reason (>1000 asset review limit, <=2000 waiverSchema limit) is accepted and saved
+  const longValidWaiver='Intentional prop pickup between Shot 1 and Shot 2. '.padEnd(1200,'x');
+  await waiveDialog.getByRole('textbox').fill(longValidWaiver);
+  await expect(waiveDialog.getByRole('alert')).toHaveCount(0);
+  await expect(confirmWaiverBtn).toBeEnabled();
+  await confirmWaiverBtn.click();
+
+  await expect(waiveDialog).toBeHidden();
+  await expect(page.getByText('Waived with producer reason.',{exact:true})).toBeVisible();
 });

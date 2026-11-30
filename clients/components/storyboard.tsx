@@ -4,6 +4,7 @@ import {
   createShotSpecV2,
   formatMicros,
   saveStorySchema,
+  type BibleGroup,
   type CameraAngle,
   type ShotSpec,
 } from '@nolen/contracts';
@@ -12,6 +13,8 @@ import { KeyframeReviewModal } from './keyframe-review';
 import { VideoReviewModal } from './video-review';
 import { BudgetProvider } from './workstation/budget-context';
 import { FilmShell } from './workstation/film-shell';
+import { ReasonDialog } from './workstation/reason-dialog';
+import { WAIVER_MAX_REASON_LENGTH } from '../lib/reason-dialog';
 import type { StageId } from '../lib/stage-lock';
 import {
   CAMERA_ANGLES,
@@ -25,6 +28,15 @@ function Field({label,value,onChange,multiline=false}:{label:string;value:string
   const id=useId();
   return <div className="text-xs text-zinc-400 space-y-1"><label htmlFor={id}>{label}</label>{multiline?<textarea id={id} className={inputClass} rows={3} value={value} onChange={e=>onChange(e.target.value)}/>:<input id={id} className={inputClass} value={value} onChange={e=>onChange(e.target.value)}/>}</div>;
 }
+
+type StoryDialogAction =
+  | { kind: 'approve'; revisionNo: number }
+  | { kind: 'waive'; findingFingerprint: string; message: string; path: string }
+  | { kind: 'discard-story' }
+  | { kind: 'discard-attempt'; attemptKind: 'IMAGE' | 'VIDEO'; provider: string }
+  | { kind: 'reload-dirty' }
+  | { kind: 'upgrade-bible-v2'; group: BibleGroup; defId: string }
+  | null;
 
 function StoryboardWorkspaceInner({filmId}:{filmId:string}){
   const state = useStoryboardState(filmId);
@@ -42,7 +54,6 @@ function StoryboardWorkspaceInner({filmId}:{filmId:string}){
     setDirty,
     pending,
     pendingAttempt,
-    setPendingAttempt,
     storageBlocked,
     historical,
     selected,
@@ -84,7 +95,6 @@ function StoryboardWorkspaceInner({filmId}:{filmId:string}){
     previewError,
     previewLoadingKind,
     slot,
-    attemptSlot,
     disabled,
     historicalValidation,
     shot,
@@ -103,7 +113,9 @@ function StoryboardWorkspaceInner({filmId}:{filmId:string}){
     mutate,
     requestProposal,
     revalidate,
-    discard,
+    confirmDiscard,
+    discardPendingAttempt,
+    reloadCurrentRevision,
     updateShot,
     fetchPreview,
     handleReferenceUpload,
@@ -114,6 +126,7 @@ function StoryboardWorkspaceInner({filmId}:{filmId:string}){
   } = state;
 
   const [activeWorkstationStage, setActiveWorkstationStage] = useState<'story' | 'production'>('story');
+  const [dialogAction, setDialogAction] = useState<StoryDialogAction>(null);
 
   const jumpToStage = useCallback((stage: StageId) => {
     if (stage === 'production') {
@@ -164,7 +177,7 @@ function StoryboardWorkspaceInner({filmId}:{filmId:string}){
           </div>
         </div>
     {error&&<p role="alert" className="my-4 text-rose-300">{error}</p>}
-    {(pending||storageBlocked)&&<div className="my-4 flex gap-3"><Button disabled={busy||!pending} onClick={()=>pending&&void send(pending)}>Retry same request</Button><Button variant="outline" onClick={discard}>Discard local state</Button></div>}
+    {(pending||storageBlocked)&&<div className="my-4 flex gap-3"><Button disabled={busy||!pending} onClick={()=>pending&&void send(pending)}>Retry same request</Button><Button variant="outline" onClick={()=>setDialogAction({ kind: 'discard-story' })}>Discard local state</Button></div>}
     <div className="my-4 flex flex-wrap gap-2">
       {!content&&<Button disabled={disabled} onClick={()=>{const c=manualStory('Describe the story');setContent(c);setDirty(true);sessionStorage.setItem(`${slot}-draft`,JSON.stringify({...token,content:c}));}}>Start manual plan</Button>}
       <Button variant="outline" disabled={disabled||dirty} onClick={()=>void requestProposal('FIXTURE')}>Load 45s fixture proposal</Button>
@@ -173,8 +186,8 @@ function StoryboardWorkspaceInner({filmId}:{filmId:string}){
       <Button variant="outline" disabled={disabled||dirty||!board?.active} onClick={()=>void revalidate()}>Validate story</Button>
       {board?.active?.state==='DRAFT'&&<Button disabled={disabled||dirty} onClick={()=>mutate('mark-planned',token)}>Mark planned</Button>}
       {board?.active?.state==='PLANNED'&&<Button disabled={disabled||dirty} onClick={()=>mutate('submit-review',token)}>Submit for review</Button>}
-      {board?.active?.state==='IN_REVIEW'&&<Button disabled={disabled||dirty} onClick={()=>{if(window.confirm(`Approve revision ${board.active!.revisionNo}? This approves story intent; video dispatch still requires its own gates.`))mutate('approve',token);}}>Approve story</Button>}
-      <Button variant="outline" disabled={busy||Boolean(pending)} onClick={()=>{if(!dirty||window.confirm('Discard unsaved edits and reload current revision?')){sessionStorage.removeItem(`${slot}-draft`);void load().catch(()=>setError('Reload failed.'));}}}>Reload current revision</Button>
+      {board?.active?.state==='IN_REVIEW'&&<Button disabled={disabled||dirty} onClick={()=>setDialogAction({ kind: 'approve', revisionNo: board.active!.revisionNo })}>Approve story</Button>}
+      <Button variant="outline" disabled={busy||Boolean(pending)} onClick={()=>{if(!dirty){reloadCurrentRevision();return;}setDialogAction({ kind: 'reload-dirty' });}}>Reload current revision</Button>
     </div>
     {proposalMeta?.provenance.source==='FIXTURE'&&<p className="my-3 text-amber-300">FIXTURE proposal — The Last Light, 45s / 8 shots. No LIVE AI inference. Review before saving.</p>}
     {proposalMeta?.provenance.source==='LIVE_LLM'&&<div data-testid="proposal-banner" className="my-3 rounded border border-sky-800 bg-sky-950/40 p-3 text-sm text-sky-200 space-y-2">
@@ -321,7 +334,7 @@ function StoryboardWorkspaceInner({filmId}:{filmId:string}){
                   >
                     {referenceAssets.map(ra=><option key={ra.id} value={ra.id}>{ra.label} ({ra.width}×{ra.height})</option>)}
                   </select>
-                  <Button type="button" variant="outline" className="h-7 px-2 text-xs shrink-0" onClick={()=>handleBindReference(group, d.id)}>Bind reference</Button>
+                  <Button type="button" variant="outline" className="h-7 px-2 text-xs shrink-0" onClick={()=>{if(handleBindReference(group, d.id)==='NEEDS_V1_UPGRADE_CONFIRM')setDialogAction({kind:'upgrade-bible-v2',group,defId:d.id});}}>Bind reference</Button>
                 </div>
               )}
             </div>
@@ -601,14 +614,13 @@ function StoryboardWorkspaceInner({filmId}:{filmId:string}){
                   variant="outline"
                   type="button"
                   disabled={Boolean(generatingKind)}
-                  onClick={() => {
-                    if (window.confirm('Discard pending attempt record? An uncertain request may already have committed on the ledger.')) {
-                      try {
-                        sessionStorage.removeItem(attemptSlot);
-                      } catch {}
-                      setPendingAttempt(null);
-                    }
-                  }}
+                  onClick={() =>
+                    setDialogAction({
+                      kind: 'discard-attempt',
+                      attemptKind: pendingAttempt.kind,
+                      provider: pendingAttempt.provider,
+                    })
+                  }
                   className="text-xs h-7 border-zinc-700 text-zinc-400 hover:text-zinc-200"
                 >
                   Discard
@@ -702,8 +714,84 @@ function StoryboardWorkspaceInner({filmId}:{filmId:string}){
         {content.scenes.length>1&&<label className="block text-sm">Move to scene<select className={inputClass} value={selected.scene} onChange={e=>{const target=Number(e.target.value);edit(c=>{const [moved]=c.scenes[selected.scene].shots.splice(selected.shot,1);c.scenes[target].shots.push(moved);});setSelected({scene:target,shot:content.scenes[target].shots.length});}}>{content.scenes.map((s,i)=><option key={s.clientRef} value={i}>{s.title}</option>)}</select></label>}
       </>}</aside>
     </fieldset>}
-    <section className="mt-8 border-t border-zinc-800 py-5"><h2 className="font-semibold mb-3">Validation and approval evidence</h2>{historicalValidation&&<p role="status" className="text-amber-300">Historical evidence uses {board?.validation?.ruleSetVersion}; current G1 requires {board?.currentRuleSetVersion}. Create and approve a successor revision for current acceptance.</p>}{board?.validation?.findings.length===0&&!historicalValidation&&<p>No blocking findings under {board.currentRuleSetVersion}.</p>}{board?.validation?.findings.map(f=><div key={f.fingerprint} className="my-3 text-sm"><p className={f.severity==='ERROR'?'text-rose-300':'text-amber-300'}>{f.severity}: {f.message}</p><p className="text-zinc-500">{f.path}</p>{board.waivers.some(w=>w.findingFingerprint===f.fingerprint)?<p>Waived with producer reason.</p>:f.waivable&&<Button variant="outline" disabled={disabled||dirty||!['PLANNED','IN_REVIEW'].includes(board.active?.state??'')} onClick={()=>{const reason=window.prompt('Reason for accepting this wardrobe/held-prop mismatch');if(reason?.trim())mutate('waivers',{...token,findingFingerprint:f.fingerprint,reason});}}>Waive finding</Button>}</div>)}{board?.approval&&<p className={historicalValidation?'text-amber-300':'text-emerald-300'}>Approval recorded for revision {board.revision?.revisionNo}. {historicalValidation?'This remains historical audit evidence only.':'Evidence is bound to this content, waiver set, and current ruleset.'}</p>}</section>
+    <section className="mt-8 border-t border-zinc-800 py-5"><h2 className="font-semibold mb-3">Validation and approval evidence</h2>{historicalValidation&&<p role="status" className="text-amber-300">Historical evidence uses {board?.validation?.ruleSetVersion}; current G1 requires {board?.currentRuleSetVersion}. Create and approve a successor revision for current acceptance.</p>}{board?.validation?.findings.length===0&&!historicalValidation&&<p>No blocking findings under {board.currentRuleSetVersion}.</p>}{board?.validation?.findings.map(f=><div key={f.fingerprint} className="my-3 text-sm"><p className={f.severity==='ERROR'?'text-rose-300':'text-amber-300'}>{f.severity}: {f.message}</p><p className="text-zinc-500">{f.path}</p>{board.waivers.some(w=>w.findingFingerprint===f.fingerprint)?<p>Waived with producer reason.</p>:f.waivable&&<Button variant="outline" disabled={disabled||dirty||!['PLANNED','IN_REVIEW'].includes(board.active?.state??'')} onClick={()=>setDialogAction({kind:'waive',findingFingerprint:f.fingerprint,message:f.message,path:f.path})}>Waive finding</Button>}</div>)}{board?.approval&&<p className={historicalValidation?'text-amber-300':'text-emerald-300'}>Approval recorded for revision {board.revision?.revisionNo}. {historicalValidation?'This remains historical audit evidence only.':'Evidence is bound to this content, waiver set, and current ruleset.'}</p>}</section>
     <section className="border-t border-zinc-800 py-5"><h2 className="font-semibold mb-3">Revision history</h2><div className="flex gap-2 flex-wrap">{board?.history.map(r=><Button key={r.id} variant="outline" disabled={busy||dirty||Boolean(pending)} onClick={()=>void load(r.id).catch(()=>setError('Unable to read history.'))}>Revision {r.revisionNo} · {r.state}</Button>)}</div></section>
+    <ReasonDialog
+      open={dialogAction !== null}
+      title={
+        dialogAction?.kind === 'approve'
+          ? `Approve story revision ${dialogAction.revisionNo}`
+          : dialogAction?.kind === 'waive'
+            ? 'Waive continuity finding'
+            : dialogAction?.kind === 'discard-story'
+              ? 'Discard local storyboard state'
+              : dialogAction?.kind === 'discard-attempt'
+                ? 'Discard pending attempt'
+                : dialogAction?.kind === 'reload-dirty'
+                  ? 'Discard unsaved edits'
+                  : 'Upgrade Story Bible to v2'
+      }
+      description={
+        dialogAction?.kind === 'approve'
+          ? `Approve revision ${dialogAction.revisionNo}? This approves story intent (Gate 1); video and keyframe generation still require their own gates.`
+          : dialogAction?.kind === 'waive'
+            ? `${dialogAction.message} (${dialogAction.path})`
+            : dialogAction?.kind === 'discard-story'
+              ? 'Discard local work and pending request? An uncertain request may already have saved a revision on the server. Reload server state to reconcile.'
+              : dialogAction?.kind === 'discard-attempt'
+                ? `Discard pending attempt record (${dialogAction.attemptKind} · ${dialogAction.provider})? An uncertain request may already have committed on the ledger.`
+                : dialogAction?.kind === 'reload-dirty'
+                  ? 'Discard unsaved edits and reload the current server revision?'
+                  : 'Binding a reference asset upgrades the Story Bible to v2, creates a new DRAFT StoryRevision when saved, and requires re-approval (existing selection badges will reset).'
+      }
+      confirmLabel={
+        dialogAction?.kind === 'approve'
+          ? 'Confirm approval'
+          : dialogAction?.kind === 'waive'
+            ? 'Confirm waiver'
+            : dialogAction?.kind === 'reload-dirty'
+              ? 'Discard & reload'
+              : dialogAction?.kind === 'upgrade-bible-v2'
+                ? 'Upgrade & bind'
+                : 'Confirm discard'
+      }
+      tone={
+        dialogAction?.kind === 'approve'
+          ? 'primary'
+          : dialogAction?.kind === 'discard-story' || dialogAction?.kind === 'discard-attempt'
+            ? 'danger'
+            : 'warning'
+      }
+      requireReason={dialogAction?.kind === 'waive'}
+      maxReasonLength={dialogAction?.kind === 'waive' ? WAIVER_MAX_REASON_LENGTH : undefined}
+      reasonLabel="Producer waiver reason"
+      reasonPlaceholder="Reason for accepting this wardrobe/held-prop mismatch..."
+      onCancel={() => setDialogAction(null)}
+      onConfirm={reason => {
+        if (!dialogAction) return;
+        switch (dialogAction.kind) {
+          case 'approve':
+            mutate('approve', token);
+            break;
+          case 'waive':
+            mutate('waivers', { ...token, findingFingerprint: dialogAction.findingFingerprint, reason });
+            break;
+          case 'discard-story':
+            confirmDiscard();
+            break;
+          case 'discard-attempt':
+            discardPendingAttempt();
+            break;
+          case 'reload-dirty':
+            reloadCurrentRevision();
+            break;
+          case 'upgrade-bible-v2':
+            handleBindReference(dialogAction.group, dialogAction.defId, true);
+            break;
+        }
+        setDialogAction(null);
+      }}
+    />
     {shot?.id && board?.revision?.shotRevisions[shot.id] && (
       <>
         <KeyframeReviewModal

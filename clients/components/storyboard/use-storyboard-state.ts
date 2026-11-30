@@ -441,22 +441,36 @@ export function useStoryboardState(filmId: string) {
   }
 
   /** Explicit abandonment acknowledges that an uncertain command may already have committed. */
-  function discard() {
-    if (
-      window.confirm(
-        'Discard local work and pending request? An uncertain request may already have saved a revision. Reload the server state to reconcile.',
-      )
-    ) {
-      try {
-        sessionStorage.removeItem(`${slot}-pending`);
-        sessionStorage.removeItem(`${slot}-draft`);
-        setPending(null);
-        setStorageBlocked(false);
-        void load().catch(() => setError('Reload failed.'));
-      } catch {
-        setError('Storage is still unavailable.');
-      }
+  function confirmDiscard() {
+    try {
+      sessionStorage.removeItem(`${slot}-pending`);
+      sessionStorage.removeItem(`${slot}-draft`);
+      setPending(null);
+      setStorageBlocked(false);
+      void load().catch(() => setError('Reload failed.'));
+    } catch {
+      setError('Storage is still unavailable.');
     }
+  }
+
+  /** Discards tab-local pending attempt retry key after explicit producer confirmation. */
+  function discardPendingAttempt() {
+    try {
+      sessionStorage.removeItem(attemptSlot);
+    } catch {
+      // Ignore storage cleanup errors when clearing local attempt pointer
+    }
+    setPendingAttempt(null);
+  }
+
+  /** Clears tab-local story draft and reloads the active server revision. */
+  function reloadCurrentRevision() {
+    try {
+      sessionStorage.removeItem(`${slot}-draft`);
+    } catch {
+      // Ignore if session storage is unavailable during reload
+    }
+    void load().catch(() => setError('Reload failed.'));
   }
 
   const disabled = busy || Boolean(pending) || storageBlocked || historical;
@@ -575,22 +589,25 @@ export function useStoryboardState(filmId: string) {
     }
   }
 
-  function handleBindReference(group: BibleGroup, defId: string) {
-    if (!content) return;
+  function handleBindReference(
+    group: BibleGroup,
+    defId: string,
+    confirmedV1Upgrade = false,
+  ): 'BOUND' | 'NEEDS_V1_UPGRADE_CONFIRM' | 'NO_ASSET' {
+    if (!content) return 'NO_ASSET';
     const selectedAssetId = bindSelections[`${group}:${defId}`] ?? referenceAssets[0]?.id;
     if (!selectedAssetId) {
       setError('Upload a reference image before binding.');
-      return;
+      return 'NO_ASSET';
     }
     if (content.storyBible.schemaVersion === '1') {
-      const confirmed = window.confirm(
-        'Binding a reference asset will upgrade the Story Bible to v2, create a new DRAFT StoryRevision, and require re-approval (existing selection badges will reset). Continue?',
-      );
-      if (!confirmed) return;
+      if (!confirmedV1Upgrade) {
+        return 'NEEDS_V1_UPGRADE_CONFIRM';
+      }
       edit(c => {
         c.storyBible = upgradeBibleToV2(c.storyBible, { group, id: defId, assetId: selectedAssetId });
       });
-      return;
+      return 'BOUND';
     }
     edit(c => {
       if (c.storyBible.schemaVersion !== '2') return;
@@ -599,6 +616,7 @@ export function useStoryboardState(filmId: string) {
         item.referenceAssetIds.push(selectedAssetId);
       }
     });
+    return 'BOUND';
   }
 
   async function handleGenerate(kind: 'IMAGE' | 'VIDEO', retryPending?: PendingAttempt) {
@@ -875,7 +893,9 @@ export function useStoryboardState(filmId: string) {
     mutate,
     requestProposal,
     revalidate,
-    discard,
+    confirmDiscard,
+    discardPendingAttempt,
+    reloadCurrentRevision,
     updateShot,
     fetchPreview,
     handleReferenceUpload,

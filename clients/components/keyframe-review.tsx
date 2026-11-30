@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { Button } from './ui/button';
+import { ReasonDialog } from './workstation/reason-dialog';
+import { ASSET_REVIEW_MAX_REASON_LENGTH } from '../lib/reason-dialog';
 import { errorMessage } from '../lib/api';
 
 export type AssetWithStatus = {
@@ -45,8 +47,8 @@ export function KeyframeReviewModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [rejectReason, setRejectReason] = useState('');
-  const [showRejectForm, setShowRejectForm] = useState(false);
+  const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
+  const [rejectError, setRejectError] = useState<string | null>(null);
 
   async function loadAssets() {
     setLoading(true);
@@ -72,8 +74,8 @@ export function KeyframeReviewModal({
   useEffect(() => {
     if (isOpen) {
       void loadAssets();
-      setShowRejectForm(false);
-      setRejectReason('');
+      setRejectDialogOpen(false);
+      setRejectError(null);
     }
   }, [isOpen, filmId, shotId]);
 
@@ -82,22 +84,27 @@ export function KeyframeReviewModal({
   const currentAsset = assets[selectedIndex];
   const hasApprovedKeyframe = assets.some(a => a.latestReviewDecision === 'APPROVED' && a.isSelected);
 
-  async function handleReview(decision: 'APPROVED' | 'REJECTED') {
+  async function handleReview(decision: 'APPROVED' | 'REJECTED', reason?: string) {
     if (!currentAsset) return;
-    if (decision === 'REJECTED' && !rejectReason.trim()) {
-      setError('A rejection reason is required');
+    const trimmedReason = reason?.trim() ?? '';
+    if (decision === 'REJECTED' && !trimmedReason) {
+      setRejectError('A rejection reason is required.');
       return;
     }
 
     setSubmitting(true);
-    setError('');
+    if (decision === 'REJECTED') {
+      setRejectError(null);
+    } else {
+      setError('');
+    }
     try {
       const res = await fetch(`/api/assets/${currentAsset.id}/review`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           decision,
-          reason: decision === 'REJECTED' ? rejectReason.trim() : undefined,
+          reason: decision === 'REJECTED' ? trimmedReason : undefined,
           expectedShotRevisionId: shotRevisionId,
           expectedReviewCount: currentAsset.reviewCount,
         }),
@@ -107,12 +114,19 @@ export function KeyframeReviewModal({
         throw new Error(await errorMessage(res));
       }
 
-      setShowRejectForm(false);
-      setRejectReason('');
+      if (decision === 'REJECTED') {
+        setRejectDialogOpen(false);
+        setRejectError(null);
+      }
       await loadAssets();
       if (onReviewSubmitted) onReviewSubmitted();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Review submission failed');
+      const message = err instanceof Error ? err.message : 'Review submission failed';
+      if (decision === 'REJECTED') {
+        setRejectError(message);
+      } else {
+        setError(message);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -172,8 +186,8 @@ export function KeyframeReviewModal({
                     type="button"
                     onClick={() => {
                       setSelectedIndex(idx);
-                      setShowRejectForm(false);
-                      setRejectReason('');
+                      setRejectDialogOpen(false);
+                      setRejectError(null);
                     }}
                     className={`relative h-20 w-12 flex-shrink-0 overflow-hidden rounded border text-xs ${
                       selectedIndex === idx ? 'border-amber-400 ring-2 ring-amber-400/20' : 'border-zinc-800'
@@ -260,59 +274,27 @@ export function KeyframeReviewModal({
 
                   {/* Review Actions */}
                   <div className="pt-3 border-t border-zinc-800 space-y-3">
-                    {!showRejectForm ? (
-                      <div className="flex gap-2">
-                        <Button
-                          variant="default"
-                          disabled={submitting}
-                          onClick={() => void handleReview('APPROVED')}
-                          className="bg-emerald-600 hover:bg-emerald-500 text-white"
-                        >
-                          Approve Keyframe
-                        </Button>
-                        <Button
-                          variant="outline"
-                          disabled={submitting}
-                          onClick={() => setShowRejectForm(true)}
-                          className="border-rose-800 text-rose-300 hover:bg-rose-950/60"
-                        >
-                          Reject…
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="space-y-2 rounded bg-zinc-900 p-3">
-                        <label className="block text-xs font-semibold text-rose-300">
-                          Rejection Reason (required):
-                        </label>
-                        <textarea
-                          rows={2}
-                          className="w-full rounded border border-zinc-700 bg-zinc-950 p-2 text-xs text-zinc-100"
-                          placeholder="State reason (e.g. character distortion, incorrect lighting, wrong wardrobe)..."
-                          value={rejectReason}
-                          onChange={e => setRejectReason(e.target.value)}
-                        />
-                        <div className="flex gap-2">
-                          <Button
-                            variant="outline"
-                            disabled={submitting || !rejectReason.trim()}
-                            onClick={() => void handleReview('REJECTED')}
-                            className="bg-rose-900 hover:bg-rose-800 text-rose-100 border-rose-700"
-                          >
-                            Confirm Rejection
-                          </Button>
-                          <Button
-                            variant="outline"
-                            disabled={submitting}
-                            onClick={() => {
-                              setShowRejectForm(false);
-                              setRejectReason('');
-                            }}
-                          >
-                            Cancel
-                          </Button>
-                        </div>
-                      </div>
-                    )}
+                    <div className="flex gap-2">
+                      <Button
+                        variant="default"
+                        disabled={submitting}
+                        onClick={() => void handleReview('APPROVED')}
+                        className="bg-emerald-600 hover:bg-emerald-500 text-white"
+                      >
+                        Approve Keyframe
+                      </Button>
+                      <Button
+                        variant="outline"
+                        disabled={submitting}
+                        onClick={() => {
+                          setRejectError(null);
+                          setRejectDialogOpen(true);
+                        }}
+                        className="border-rose-800 text-rose-300 hover:bg-rose-950/60"
+                      >
+                        Reject…
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -335,6 +317,24 @@ export function KeyframeReviewModal({
           </Button>
         </footer>
       </div>
+      <ReasonDialog
+        open={rejectDialogOpen}
+        title="Reject Keyframe"
+        description="Rejecting records an immutable AssetReview entry and preserves all ledger attempt charges."
+        confirmLabel="Confirm Rejection"
+        tone="danger"
+        requireReason
+        maxReasonLength={ASSET_REVIEW_MAX_REASON_LENGTH}
+        reasonLabel="Rejection Reason (required)"
+        reasonPlaceholder="State reason (e.g. character distortion, incorrect lighting, wrong wardrobe)..."
+        busy={submitting}
+        error={rejectError}
+        onCancel={() => {
+          setRejectError(null);
+          setRejectDialogOpen(false);
+        }}
+        onConfirm={reason => handleReview('REJECTED', reason)}
+      />
     </div>
   );
 }

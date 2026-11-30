@@ -1,5 +1,6 @@
 import { test, expect, type Page, type Cookie } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { approveStoryViaDialog, confirmReasonDialog } from './helpers/dialogs';
 
 const token = 'test-only-operator-token-32-bytes-minimum';
 let cookies: Cookie[] = [];
@@ -56,8 +57,7 @@ async function openStoryboard(page: Page): Promise<string> {
   await expect(page.getByTestId('story-state')).toHaveText('PLANNED');
   await page.getByRole('button', { name: 'Submit for review', exact: true }).click();
   await expect(page.getByTestId('story-state')).toHaveText('IN_REVIEW');
-  page.once('dialog', d => d.accept());
-  await page.getByRole('button', { name: 'Approve story', exact: true }).click();
+  await approveStoryViaDialog(page);
   await expect(page.getByTestId('story-state')).toHaveText('APPROVED');
 
   return film.id;
@@ -251,4 +251,89 @@ test('EP-05: Pending attempt on Shot 1 locks fresh generation on Shot 2 and pres
   await shot1Btn.click();
   await expect(page.getByTestId('pending-attempt-banner')).toBeVisible();
   await expect(page.getByTestId('pending-attempt-banner')).toContainText(shot1Key);
+});
+
+test('UI-AT-04: ReasonDialog enforces non-empty/length rules, traps Tab/Shift+Tab above KeyframeReviewModal, restores focus on Escape, and confirms discard', async ({ page }) => {
+  test.setTimeout(90000);
+  const filmId = await openStoryboard(page);
+  await expect(page.getByTestId('image-preview-panel')).toBeVisible();
+
+  // 1. Generate REPLAY keyframe (auto-opens KeyframeReviewModal)
+  await page.getByRole('button', { name: 'Generate Keyframe', exact: true }).click();
+  const reviewModal = page.getByRole('dialog', { name: 'Keyframe Review & Approval' });
+  await expect(reviewModal).toBeVisible({ timeout: 30000 });
+
+  // 2. Open Reject ReasonDialog above KeyframeReviewModal
+  const rejectTrigger = reviewModal.getByRole('button', { name: 'Reject…', exact: true });
+  await rejectTrigger.focus();
+  await rejectTrigger.click();
+  const rejectDialog = page.getByRole('dialog', { name: 'Reject Keyframe' });
+  await expect(rejectDialog).toBeVisible();
+  await expect(rejectDialog.getByRole('textbox')).toBeFocused();
+
+  // Background modal must be inert while ReasonDialog is open
+  const backgroundInert = await reviewModal.evaluate(el => Boolean(el.closest('[inert]')));
+  expect(backgroundInert).toBe(true);
+
+  const confirmRejectBtn = rejectDialog.getByRole('button', { name: 'Confirm Rejection', exact: true });
+  const approveKeyframeBtn = reviewModal.getByRole('button', { name: 'Approve Keyframe', exact: true });
+  await expect(confirmRejectBtn).toBeDisabled();
+
+  // Tab and Shift+Tab must remain trapped inside Reject Keyframe (never reaching Approve Keyframe)
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Tab');
+    const insideAfterTab = await rejectDialog.evaluate(el => el.contains(document.activeElement));
+    expect(insideAfterTab).toBe(true);
+    await expect(approveKeyframeBtn).not.toBeFocused();
+  }
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Shift+Tab');
+    const insideAfterShiftTab = await rejectDialog.evaluate(el => el.contains(document.activeElement));
+    expect(insideAfterShiftTab).toBe(true);
+    await expect(approveKeyframeBtn).not.toBeFocused();
+  }
+
+  // Immediate validation on whitespace and >1000-char asset review limit
+  await rejectDialog.getByRole('textbox').fill('   ');
+  await expect(confirmRejectBtn).toBeDisabled();
+  await expect(rejectDialog.getByRole('alert')).toContainText('A non-empty reason is required.');
+
+  await rejectDialog.getByRole('textbox').fill('x'.repeat(1001));
+  await expect(confirmRejectBtn).toBeDisabled();
+  await expect(rejectDialog.getByRole('alert')).toContainText('Reason must be 1000 characters or fewer.');
+
+  // Escape closes only ReasonDialog, restores background interactivity, and returns focus to Reject…
+  await page.keyboard.press('Escape');
+  await expect(rejectDialog).toBeHidden();
+  await expect(reviewModal).toBeVisible();
+  await expect(rejectTrigger).toBeFocused();
+
+  // Reopen, enter valid reason, and submit
+  await rejectTrigger.click();
+  await expect(rejectDialog).toBeVisible();
+  await rejectDialog.getByRole('textbox').fill('Character face distortion in frame 1');
+  await expect(confirmRejectBtn).toBeEnabled();
+  await confirmRejectBtn.click();
+
+  await expect(rejectDialog).toBeHidden();
+  await expect(reviewModal.getByText('REJECTED', { exact: true })).toBeVisible();
+  await expect(reviewModal.getByText('Character face distortion in frame 1')).toBeVisible();
+  await reviewModal.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(reviewModal).toBeHidden();
+
+  // 3. Simulate failed attempt dispatch and confirm discard through ReasonDialog
+  await page.route('**/api/films/*/attempts', async route => {
+    await route.abort('failed');
+  });
+  await page.getByRole('button', { name: 'Generate Keyframe', exact: true }).click();
+  await expect(page.getByTestId('pending-attempt-banner')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Discard', exact: true }).click();
+  await confirmReasonDialog(page, {
+    title: 'Discard pending attempt',
+    confirmLabel: 'Confirm discard',
+  });
+  await expect(page.getByTestId('pending-attempt-banner')).toHaveCount(0);
+  const storedAttempt = await page.evaluate(slot => sessionStorage.getItem(slot), `nolen-attempt-${filmId}`);
+  expect(storedAttempt).toBeNull();
 });

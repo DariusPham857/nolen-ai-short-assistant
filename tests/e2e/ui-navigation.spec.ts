@@ -1,5 +1,6 @@
 import { test, expect, type Cookie, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { approveStoryViaDialog } from './helpers/dialogs';
 
 const token = 'test-only-operator-token-32-bytes-minimum';
 let cookies: Cookie[] = [];
@@ -63,8 +64,7 @@ test('UI-01: Stepper uses real Gate 1 state from Brief/Budget and jumps directly
   await expect(page.getByTestId('story-state')).toHaveText('PLANNED');
   await page.getByRole('button', { name: 'Submit for review', exact: true }).click();
   await expect(page.getByTestId('story-state')).toHaveText('IN_REVIEW');
-  page.once('dialog', d => d.accept());
-  await page.getByRole('button', { name: 'Approve story', exact: true }).click();
+  await approveStoryViaDialog(page);
   await expect(page.getByTestId('story-state')).toHaveText('APPROVED');
 
   // 3. Clicking 4. Production on Storyboard highlights Production and scrolls to #production
@@ -102,8 +102,7 @@ test('UI-01: Approved Production unlocks immediately on storyboard response even
   await expect(page.getByTestId('story-state')).toHaveText('PLANNED');
   await page.getByRole('button', { name: 'Submit for review', exact: true }).click();
   await expect(page.getByTestId('story-state')).toHaveText('IN_REVIEW');
-  page.once('dialog', d => d.accept());
-  await page.getByRole('button', { name: 'Approve story', exact: true }).click();
+  await approveStoryViaDialog(page);
   await expect(page.getByTestId('story-state')).toHaveText('APPROVED');
 
   // Hold storyboard briefly and hold shot asset fetches indefinitely
