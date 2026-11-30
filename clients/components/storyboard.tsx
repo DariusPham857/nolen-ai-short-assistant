@@ -1,592 +1,168 @@
 'use client';
-import { useEffect, useId, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useId, useState } from 'react';
 import {
-  cameraAngleSchema,
   createShotSpecV2,
-  expectedSchema,
-  filmDtoSchema,
   formatMicros,
-  planProposalResponseSchema,
-  parseStoryDraftEnvelope,
   saveStorySchema,
-  storyContentSchema,
-  upgradeBibleToV2,
-  type BibleGroup,
   type CameraAngle,
-  type Expected,
-  type GenerationPreviewResponse,
-  type ReferenceAssetDto,
   type ShotSpec,
-  type Storyboard,
-  type StoryContent,
-  type StoryProposalMeta,
 } from '@nolen/contracts';
 import { Button } from './ui/button';
-import { Navigation } from './navigation';
 import { KeyframeReviewModal } from './keyframe-review';
 import { VideoReviewModal } from './video-review';
-import { errorMessage } from '../lib/api';
+import { BudgetProvider } from './workstation/budget-context';
+import { FilmShell } from './workstation/film-shell';
+import type { StageId } from '../lib/stage-lock';
+import {
+  CAMERA_ANGLES,
+  manualStory,
+  useStoryboardState,
+} from './storyboard/use-storyboard-state';
 
-const CAMERA_ANGLES = cameraAngleSchema.options;
-
-type Pending={key:string;route:string;body:unknown};
-type PendingAttempt={
-  key: string;
-  shotId: string;
-  shotRevisionId: string;
-  storyRevisionId: string;
-  kind: 'IMAGE' | 'VIDEO';
-  provider: string;
-  rateCardSnapshotId: string;
-  pricingUnits: number;
-  executionMode: 'REPLAY' | 'LIVE';
-  expectedPreviewHash: string;
-  createdAt: number;
-};
-const routes=['revisions','mark-planned','submit-review','approve','waivers'];
 const inputClass='w-full rounded border border-zinc-700 bg-zinc-950 p-2 text-sm text-zinc-100';
 /** Small labeled editor reused for creative prose; no implementation fields exposed. */
 function Field({label,value,onChange,multiline=false}:{label:string;value:string;onChange:(value:string)=>void;multiline?:boolean}){
   const id=useId();
   return <div className="text-xs text-zinc-400 space-y-1"><label htmlFor={id}>{label}</label>{multiline?<textarea id={id} className={inputClass} rows={3} value={value} onChange={e=>onChange(e.target.value)}/>:<input id={id} className={inputClass} value={value} onChange={e=>onChange(e.target.value)}/>}</div>;
 }
-/** Initial manual intent is visibly editable as StoryBible v2 + ShotSpec v2 with explicit EYE_LEVEL angle. */
-function manualStory(brief:string):StoryContent {
-  const state={locationId:'location',lighting:'Daylight',propIds:[],characterStates:[]};
-  return storyContentSchema.parse({
-    script:brief,
-    storyBible:{
-      schemaVersion:'2',
-      narrative:'Describe the visual direction',
-      characters:[],
-      wardrobes:[],
-      props:[],
-      locations:[{id:'location',name:'Location',description:'Describe the location',referenceAssetIds:[]}],
-      styleRefs:[{id:'style',name:'Style',description:'Describe the visual style',referenceAssetIds:[]}],
-    },
-    scenes:[{
-      clientRef:'scene-1',
-      title:'Scene 1',
-      shots:[{
-        clientRef:'shot-1',
-        spec:createShotSpecV2({
-          shotType:'ESTABLISHING',
-          durationSeconds:30,
-          prompt:brief,
-          camera:{angle:'EYE_LEVEL',framing:'Wide',movement:'Static'},
-          styleRefId:'style',
-          subjectIds:[],
-          locationId:'location',
-          continuity:{start:state,end:state},
-        }),
-      }],
-    }],
-  });
-}
-/** Restore only recognized command routes and request identities from tab-local storage. */
-function pendingFrom(raw:string):Pending {
-  const p:unknown=JSON.parse(raw);
-  if(!p||typeof p!=='object'||!('route'in p)||typeof p.route!=='string'||!routes.includes(p.route)||!('key'in p)||typeof p.key!=='string'||!/^[\da-f-]{36}$/i.test(p.key)||!('body'in p))throw new Error('Unreadable pending command');
-  return {route:p.route,key:p.key,body:p.body};
-}
-/** Three-pane G1 editor; uncertain commands retain exact payload/key until a definite response. */
-export function StoryboardWorkspace({filmId}:{filmId:string}){
-  const router=useRouter();const base=`/api/films/${filmId}`;const slot=`nolen-story-${filmId}`;const attemptSlot=`nolen-attempt-${filmId}`;
-  const [board,setBoard]=useState<Storyboard|null>(null);const [content,setContent]=useState<StoryContent|null>(null);
-  const [token,setToken]=useState<Expected>({expectedStoryRevisionId:null,expectedStateVersion:0});
-  const [budget,setBudget]=useState('');const [error,setError]=useState('');const [busy,setBusy]=useState(false);const [dirty,setDirty]=useState(false);
-  const [pending,setPending]=useState<Pending|null>(null);const [pendingAttempt,setPendingAttempt]=useState<PendingAttempt|null>(null);
-  const [storageBlocked,setStorageBlocked]=useState(false);const [historical,setHistorical]=useState(false);
-  const [selected,setSelected]=useState({scene:0,shot:0});const [proposalMeta,setProposalMeta]=useState<StoryProposalMeta|null>(null);
-  const [keyframeModalOpen,setKeyframeModalOpen]=useState(false);
-  const [videoModalOpen,setVideoModalOpen]=useState(false);
-type RateCardSummary = {
-  id: string;
-  provider: string;
-  model: string;
-  operation: string;
-  rateType: string;
-  unitPriceUsdMicros: string;
-  sourceRef?: string;
-};
 
-function pickRateCardForMode(
-  cards: RateCardSummary[],
-  operation: 'IMAGE' | 'VIDEO',
-  provider: string,
-  mode: 'REPLAY' | 'LIVE',
-): RateCardSummary | undefined {
-  const matches = cards.filter(rc => rc.operation === operation && rc.provider === provider);
-  if (mode === 'LIVE') {
-    if (provider !== 'LOCAL_PAN_ZOOM') return undefined;
-    return matches.find(rc => rc.sourceRef && !rc.sourceRef.includes('MODELED_ONLY'));
-  }
-  return matches.find(rc => !rc.sourceRef || rc.sourceRef.includes('MODELED_ONLY')) ?? matches[0];
-}
+function StoryboardWorkspaceInner({filmId}:{filmId:string}){
+  const state = useStoryboardState(filmId);
+  const {
+    film,
+    board,
+    content,
+    setContent,
+    token,
+    budget,
+    error,
+    setError,
+    busy,
+    dirty,
+    setDirty,
+    pending,
+    pendingAttempt,
+    setPendingAttempt,
+    storageBlocked,
+    historical,
+    selected,
+    setSelected,
+    proposalMeta,
+    keyframeModalOpen,
+    setKeyframeModalOpen,
+    videoModalOpen,
+    setVideoModalOpen,
+    generatingKind,
+    generatingProgress,
+    generationError,
+    setGenerationError,
+    executionMode,
+    setExecutionMode,
+    selectedVideoProvider,
+    setSelectedVideoProvider,
+    shotMediaMap,
+    referenceAssets,
+    refLabel,
+    setRefLabel,
+    refSourceNote,
+    setRefSourceNote,
+    refLicenseUrl,
+    setRefLicenseUrl,
+    refRightsConfirmed,
+    setRefRightsConfirmed,
+    setRefFile,
+    refUploading,
+    refError,
+    bindSelections,
+    setBindSelections,
+    addShotPrompt,
+    setAddShotPrompt,
+    duplicateV1Angle,
+    setDuplicateV1Angle,
+    imagePreview,
+    videoPreview,
+    previewError,
+    previewLoadingKind,
+    slot,
+    attemptSlot,
+    disabled,
+    historicalValidation,
+    shot,
+    total,
+    currentMedia,
+    shotRev,
+    isStoryApproved,
+    isKeyframeRequired,
+    isVideoBlockedByKeyframe,
+    activeVideoRateCard,
+    activeImageRateCard,
+    lockCtx,
+    load,
+    edit,
+    send,
+    mutate,
+    requestProposal,
+    revalidate,
+    discard,
+    updateShot,
+    fetchPreview,
+    handleReferenceUpload,
+    handleBindReference,
+    handleGenerate,
+    refreshShotMedia,
+    refreshBudget,
+  } = state;
 
-  const [rateCards,setRateCards]=useState<RateCardSummary[]>([]);
-  const [generatingKind,setGeneratingKind]=useState<'IMAGE'|'VIDEO'|null>(null);
-  const [generatingProgress,setGeneratingProgress]=useState<string|null>(null);
-  const [generationError,setGenerationError]=useState<string|null>(null);
-  const [executionMode,setExecutionMode]=useState<'REPLAY'|'LIVE'>('REPLAY');
-  const [selectedVideoProvider,setSelectedVideoProvider]=useState<'RUNWAY'|'FAL_KLING'|'LOCAL_PAN_ZOOM'>('RUNWAY');
-  const [shotMediaMap,setShotMediaMap]=useState<Record<string,{keyframeApproved:boolean;keyframePending:boolean;videoApproved:boolean;videoPending:boolean;attemptsCount:number}>>({});
-  const [referenceAssets,setReferenceAssets]=useState<ReferenceAssetDto[]>([]);
-  const [refLabel,setRefLabel]=useState('');
-  const [refSourceNote,setRefSourceNote]=useState('');
-  const [refLicenseUrl,setRefLicenseUrl]=useState('');
-  const [refRightsConfirmed,setRefRightsConfirmed]=useState(false);
-  const [refFile,setRefFile]=useState<File|null>(null);
-  const [refUploading,setRefUploading]=useState(false);
-  const [refError,setRefError]=useState<string|null>(null);
-  const [bindSelections,setBindSelections]=useState<Record<string,string>>({});
-  const [addShotPrompt,setAddShotPrompt]=useState<{sceneIndex:number;angle:CameraAngle}|null>(null);
-  const [duplicateV1Angle,setDuplicateV1Angle]=useState<CameraAngle|null>(null);
-  const [imagePreview,setImagePreview]=useState<GenerationPreviewResponse|null>(null);
-  const [videoPreview,setVideoPreview]=useState<GenerationPreviewResponse|null>(null);
-  const [previewError,setPreviewError]=useState<string|null>(null);
-  const [previewLoadingKind,setPreviewLoadingKind]=useState<'IMAGE'|'VIDEO'|null>(null);
+  const [activeWorkstationStage, setActiveWorkstationStage] = useState<'story' | 'production'>('story');
 
-  async function refreshReferenceAssets() {
-    try {
-      const res = await fetch(`${base}/reference-assets`, { cache: 'no-store' });
-      if (res.ok) {
-        setReferenceAssets((await res.json()) as ReferenceAssetDto[]);
-      }
-    } catch {
-      // Non-blocking
+  const jumpToStage = useCallback((stage: StageId) => {
+    if (stage === 'production') {
+      setActiveWorkstationStage('production');
+      window.history.replaceState(null, '', '#production');
+      const el = document.getElementById('production');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el?.focus({ preventScroll: true });
+      return;
     }
-  }
-
-  async function refreshShotMedia(shots: { id?: string }[]) {
-    const validShots = shots.filter(s => Boolean(s.id));
-    if (validShots.length === 0) return;
-    const map: Record<string, { keyframeApproved: boolean; keyframePending: boolean; videoApproved: boolean; videoPending: boolean; attemptsCount: number }> = {};
-
-    await Promise.all(
-      validShots.map(async s => {
-        try {
-          const [assetsRes, attemptsRes] = await Promise.all([
-            fetch(`${base}/shots/${s.id}/assets`, { cache: 'no-store' }),
-            fetch(`${base}/shots/${s.id}/attempts`, { cache: 'no-store' }),
-          ]);
-          let keyframeApproved = false;
-          let keyframePending = false;
-          let videoApproved = false;
-          let videoPending = false;
-          let attemptsCount = 0;
-
-          if (assetsRes.ok) {
-            const assets = (await assetsRes.json()) as { kind: string; latestReviewDecision: string | null; isSelected: boolean }[];
-            keyframeApproved = assets.some(a => a.kind === 'IMAGE' && a.latestReviewDecision === 'APPROVED' && a.isSelected);
-            keyframePending = !keyframeApproved && assets.some(a => a.kind === 'IMAGE' && (!a.latestReviewDecision || a.latestReviewDecision === 'PENDING_REVIEW'));
-            videoApproved = assets.some(a => a.kind === 'VIDEO' && a.latestReviewDecision === 'APPROVED' && a.isSelected);
-            videoPending = !videoApproved && assets.some(a => a.kind === 'VIDEO' && (!a.latestReviewDecision || a.latestReviewDecision === 'PENDING_REVIEW'));
-          }
-          if (attemptsRes.ok) {
-            const attempts = (await attemptsRes.json()) as unknown[];
-            attemptsCount = attempts.length;
-          }
-          map[s.id!] = { keyframeApproved, keyframePending, videoApproved, videoPending, attemptsCount };
-        } catch {
-          // Non-blocking for badge display
-        }
-      })
-    );
-    setShotMediaMap(prev => ({ ...prev, ...map }));
-  }
-
-  /** Reload authoritative state; populate expected Shot tokens for subsequent full-snapshot save. */
-  async function load(revisionId?:string,restore=false){
-    const response=await fetch(`${base}/storyboard${revisionId?`/revisions/${revisionId}`:''}`,{cache:'no-store'});
-    if(response.status===401){router.push(`/unlock?next=/films/${filmId}/storyboard`);return;}
-    if(!response.ok)throw new Error(await errorMessage(response));
-    const b=await response.json() as Storyboard;setBoard(b);setHistorical(Boolean(revisionId));setSelected({scene:0,shot:0});
-    const r=b.revision;let next=r?structuredClone(r.content):null;
-    if(next&&r)for(const s of next.scenes.flatMap(s=>s.shots))s.expectedShotRevisionId=r.shotRevisions[s.id!].id;
-    let expected={expectedStoryRevisionId:b.active?.id??null,expectedStateVersion:b.active?.stateVersion??0};let restored=false;let nextMeta:StoryProposalMeta|null=null;
-    if(restore){const raw=sessionStorage.getItem(`${slot}-draft`);if(raw){const parsed=parseStoryDraftEnvelope(raw);next=parsed.content;expected=parsed.expected;nextMeta=parsed.proposalMeta;restored=true;}}
-    setContent(next);setToken(expected);setDirty(restored);setProposalMeta(nextMeta);
-    if(next) {
-      const allShots = next.scenes.flatMap(s => s.shots);
-      void refreshShotMedia(allShots);
+    if (stage === 'story') {
+      setActiveWorkstationStage('story');
+      window.history.replaceState(null, '', window.location.pathname);
+      document.getElementById('story-top')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-    void refreshReferenceAssets();
-  }
-  useEffect(()=>{void(async()=>{
-    try{
-      const raw=sessionStorage.getItem(`${slot}-pending`);if(raw)setPending(pendingFrom(raw));
-      const rawAttempt=sessionStorage.getItem(attemptSlot);
-      if(rawAttempt){
-        try{
-          const parsed=JSON.parse(rawAttempt) as PendingAttempt;
-          if(parsed&&typeof parsed.key==='string'&&parsed.shotId&&parsed.kind&&typeof parsed.expectedPreviewHash==='string')setPendingAttempt(parsed);
-        }catch{}
-      }
-      await load(undefined,true);
-      const response=await fetch(base,{cache:'no-store'});if(response.ok)setBudget(filmDtoSchema.parse(await response.json()).budgetLimitUsdMicros);
-      const rcRes = await fetch('/api/rate-cards', { cache: 'no-store' });
-      if (rcRes.ok) setRateCards(await rcRes.json());
-    }catch{setStorageBlocked(true);setError('Unable to restore the workspace. Reload or explicitly discard stored state.');}
-  })();},[filmId,attemptSlot]);
-
-  /** Draft persistence happens before the next network operation, preserving unsaved work on reload. */
-  function persistDraft(nextToken: Expected, nextContent: StoryContent, nextMeta: StoryProposalMeta | null) {
-    sessionStorage.setItem(`${slot}-draft`, JSON.stringify({ draftVersion: 1, ...nextToken, content: nextContent, proposalMeta: nextMeta }));
-  }
-  function edit(change:(draft:StoryContent)=>void){
-    if(!content)return;const next=structuredClone(content);change(next);setContent(next);setDirty(true);
-    const nextMeta = proposalMeta ? { ...proposalMeta, findingsStale: true } : null;
-    if (nextMeta) setProposalMeta(nextMeta);
-    try{persistDraft(token,next,nextMeta);}catch{setStorageBlocked(true);setError('Tab storage is unavailable. Restore storage before sending changes.');}
-  }
-  async function send(p:Pending){
-    setBusy(true);setError('');
-    try{
-      const response=await fetch(`${base}/storyboard/${p.route}`,{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':p.key},body:JSON.stringify(p.body)});
-      if(response.status>=500){setError(`${await errorMessage(response)} Outcome is uncertain; retry the same request.`);return;}
-      sessionStorage.removeItem(`${slot}-pending`);setPending(null);
-      if(!response.ok){setError(await errorMessage(response));return;}
-      sessionStorage.removeItem(`${slot}-draft`);await load();
-    }catch{setError('Connection lost. Outcome is uncertain; retry the same request.');}
-    finally{setBusy(false);}
-  }
-  function mutate(route:string,body:unknown){
-    const p={key:crypto.randomUUID(),route,body};
-    try{sessionStorage.setItem(`${slot}-pending`,JSON.stringify(p));setPending(p);void send(p);}catch{setStorageBlocked(true);setError('Cannot persist retry identity; nothing was sent.');}
-  }
-  async function requestProposal(mode: 'FIXTURE' | 'GEMINI_FREE_PLANNER'){
-    setBusy(true);setError('');try{
-      const response=await fetch(`${base}/storyboard/plan-proposals`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...token,mode})});
-      if(!response.ok)throw new Error(await errorMessage(response));
-      const result=planProposalResponseSchema.parse(await response.json());
-      const nextMeta: StoryProposalMeta = { provenance: result.provenance, findings: result.findings ?? [], findingsStale: false };
-      try {
-        persistDraft(token, result.content, nextMeta);
-      } catch {
-        setStorageBlocked(true);
-        setError('Tab storage is unavailable. Restore storage before sending changes.');
-        return;
-      }
-      setContent(result.content);setDirty(true);setProposalMeta(nextMeta);setSelected({scene:0,shot:0});
-    }catch(e){setError(e instanceof Error?e.message:(mode==='GEMINI_FREE_PLANNER'?'Unable to generate Gemini proposal':'Unable to load fixture'));}finally{setBusy(false);}
-  }
-  async function revalidate(){
-    setBusy(true);setError('');try{
-      const response=await fetch(`${base}/continuity/validate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...token,context:'STORY_APPROVAL'})});
-      if(!response.ok)throw new Error(await errorMessage(response));await load();
-    }catch(e){setError(e instanceof Error?e.message:'Validation unavailable');}finally{setBusy(false);}
-  }
-  /** Explicit abandonment acknowledges that an uncertain command may already have committed. */
-  function discard(){if(window.confirm('Discard local work and pending request? An uncertain request may already have saved a revision. Reload the server state to reconcile.')){
-    try{sessionStorage.removeItem(`${slot}-pending`);sessionStorage.removeItem(`${slot}-draft`);setPending(null);setStorageBlocked(false);void load().catch(()=>setError('Reload failed.'));}catch{setError('Storage is still unavailable.');}
-  }}
-  const disabled=busy||Boolean(pending)||storageBlocked||historical;
-  const historicalValidation=Boolean(board?.validation&&board.validation.ruleSetVersion!==board.currentRuleSetVersion);
-  const shot=content?.scenes[selected.scene]?.shots[selected.shot];
-  const updateShot=(f:(s:ShotSpec)=>void)=>edit(c=>f(c.scenes[selected.scene].shots[selected.shot].spec));
-  const total=content?.scenes.flatMap(s=>s.shots).reduce((n,s)=>n+s.spec.durationSeconds,0)??0;
-
-  async function fetchPreview(kind: 'IMAGE' | 'VIDEO'): Promise<GenerationPreviewResponse | null> {
-    if (!shot?.id || !board?.revision || !board.active || board.active.state !== 'APPROVED') return null;
-    const sRev = board.revision.shotRevisions[shot.id];
-    if (!sRev) return null;
-
-    const targetProvider = kind === 'IMAGE' ? 'GEMINI' : selectedVideoProvider;
-    const targetCard = pickRateCardForMode(rateCards, kind, targetProvider, executionMode);
-    if (!targetCard) return null;
-
-    setPreviewLoadingKind(kind);
-    setPreviewError(null);
-    try {
-      const res = await fetch(`${base}/generation-previews`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          storyRevisionId: board.active.id,
-          shotRevisionId: sRev.id,
-          kind,
-          rateCardSnapshotId: targetCard.id,
-          pricingUnits: kind === 'VIDEO' ? Math.max(1, shot.spec.durationSeconds) : 1,
-          executionMode,
-        }),
-      });
-      if (!res.ok) {
-        const msg = await errorMessage(res);
-        setPreviewError(msg);
-        if (kind === 'IMAGE') setImagePreview(null);
-        else setVideoPreview(null);
-        return null;
-      }
-      const data = (await res.json()) as GenerationPreviewResponse;
-      if (kind === 'IMAGE') setImagePreview(data);
-      else setVideoPreview(data);
-      return data;
-    } catch {
-      setPreviewError('Failed to fetch server generation preview.');
-      return null;
-    } finally {
-      setPreviewLoadingKind(null);
-    }
-  }
-
-  const activeShotIdForEffect = shot?.id;
-  const activeShotRevIdForEffect = activeShotIdForEffect && board?.revision ? board.revision.shotRevisions[activeShotIdForEffect]?.id : undefined;
-  const activeStoryIdForEffect = board?.active?.id;
-  const activeStoryStateForEffect = board?.active?.state;
-  const activeShotMedia = activeShotIdForEffect ? shotMediaMap[activeShotIdForEffect] : undefined;
-  const activeKeyframeApproved = Boolean(activeShotMedia?.keyframeApproved);
-  const hasImageCard = Boolean(pickRateCardForMode(rateCards, 'IMAGE', 'GEMINI', executionMode));
-  const hasVideoCard = Boolean(pickRateCardForMode(rateCards, 'VIDEO', selectedVideoProvider, executionMode));
+  }, []);
 
   useEffect(() => {
-    setImagePreview(null);
-    setVideoPreview(null);
-    setPreviewError(null);
-    if (activeStoryStateForEffect !== 'APPROVED' || !activeStoryIdForEffect || !activeShotRevIdForEffect || historical) return;
-    if (hasImageCard) void fetchPreview('IMAGE');
-    if (hasVideoCard && activeKeyframeApproved) void fetchPreview('VIDEO');
-  }, [activeStoryIdForEffect, activeStoryStateForEffect, activeShotRevIdForEffect, executionMode, selectedVideoProvider, activeKeyframeApproved, hasImageCard, hasVideoCard, historical]);
-
-  async function handleReferenceUpload(e: React.FormEvent) {
-    e.preventDefault();
-    if (!refFile) {
-      setRefError('Select a PNG, JPEG, or WebP file.');
-      return;
-    }
-    setRefUploading(true);
-    setRefError(null);
-    try {
-      const form = new FormData();
-      form.set('file', refFile);
-      form.set('label', refLabel.trim());
-      form.set('sourceNote', refSourceNote.trim());
-      if (refLicenseUrl.trim()) form.set('licenseUrl', refLicenseUrl.trim());
-      form.set('rightsConfirmed', refRightsConfirmed ? 'true' : 'false');
-
-      const res = await fetch(`${base}/reference-assets`, {
-        method: 'POST',
-        body: form,
-      });
-      if (!res.ok) throw new Error(await errorMessage(res));
-      setRefLabel('');
-      setRefSourceNote('');
-      setRefLicenseUrl('');
-      setRefRightsConfirmed(false);
-      setRefFile(null);
-      await refreshReferenceAssets();
-    } catch (err: unknown) {
-      setRefError(err instanceof Error ? err.message : 'Reference upload failed');
-    } finally {
-      setRefUploading(false);
-    }
-  }
-
-  function handleBindReference(group: BibleGroup, defId: string) {
-    if (!content) return;
-    const selectedAssetId = bindSelections[`${group}:${defId}`] ?? referenceAssets[0]?.id;
-    if (!selectedAssetId) {
-      setError('Upload a reference image before binding.');
-      return;
-    }
-    if (content.storyBible.schemaVersion === '1') {
-      const confirmed = window.confirm(
-        'Binding a reference asset will upgrade the Story Bible to v2, create a new DRAFT StoryRevision, and require re-approval (existing selection badges will reset). Continue?',
-      );
-      if (!confirmed) return;
-      edit(c => {
-        c.storyBible = upgradeBibleToV2(c.storyBible, { group, id: defId, assetId: selectedAssetId });
-      });
-      return;
-    }
-    edit(c => {
-      if (c.storyBible.schemaVersion !== '2') return;
-      const item = c.storyBible[group].find(x => x.id === defId);
-      if (item && !item.referenceAssetIds.includes(selectedAssetId)) {
-        item.referenceAssetIds.push(selectedAssetId);
-      }
-    });
-  }
-
-  async function handleGenerate(kind: 'IMAGE' | 'VIDEO', retryPending?: PendingAttempt) {
-    if (!shot?.id || !board?.revision || !board.active) return;
-    const shotRev = board.revision.shotRevisions[shot.id];
-    if (!shotRev) return;
-
-    const currentMedia = shotMediaMap[shot.id] ?? { keyframeApproved: false, videoApproved: false, keyframePending: false, videoPending: false, attemptsCount: 0 };
-    if (kind === 'VIDEO' && !currentMedia.keyframeApproved) {
-      setGenerationError('All available video providers (Runway I2V, fal Kling I2V, Local Pan/Zoom) require an approved reference keyframe before video generation.');
-      return;
-    }
-
-    setGeneratingKind(kind);
-    setGeneratingProgress('QUEUED');
-    setGenerationError(null);
-
-    let activePending = retryPending;
-    if (!activePending && pendingAttempt && pendingAttempt.shotId === shot.id && pendingAttempt.kind === kind) {
-      activePending = pendingAttempt;
-    }
-
-    // Fail closed: if an unresolved pending attempt exists on another shot or kind,
-    // prevent fresh generation to avoid overwriting stored retry identity and causing duplicate charges.
-    if (!activePending && pendingAttempt) {
-      setGeneratingKind(null);
-      setGeneratingProgress(null);
-      setGenerationError(
-        `Cannot start generation: an unresolved attempt is pending on shot "${pendingAttempt.shotId}" (${pendingAttempt.kind}). Resolve or discard it before creating new attempts.`
-      );
-      return;
-    }
-
-    let record: PendingAttempt;
-    if (activePending) {
-      // RETRY: Send every field verbatim from the stored pending attempt (including expectedPreviewHash)
-      record = activePending;
-    } else {
-      // FRESH ATTEMPT: Use authoritative server preview hash
-      const targetProvider = kind === 'IMAGE' ? 'GEMINI' : selectedVideoProvider;
-      const targetCard = pickRateCardForMode(rateCards, kind, targetProvider, executionMode);
-      if (!targetCard) {
-        setGeneratingKind(null);
-        setGeneratingProgress(null);
-        setGenerationError(
-          executionMode === 'LIVE' && targetProvider !== 'LOCAL_PAN_ZOOM'
-            ? `LIVE execution is unavailable for ${targetProvider}; select LOCAL_PAN_ZOOM for verified $0 local synthesis or switch to REPLAY.`
-            : `No active rate card found for provider ${targetProvider} (${kind}). Generation aborted.`,
-        );
-        return;
-      }
-
-      const activePreview = kind === 'IMAGE' ? imagePreview : videoPreview;
-      const resolvedPreview =
-        activePreview &&
-        activePreview.template.shotRevisionId === shotRev.id &&
-        activePreview.template.rateCardSnapshotId === targetCard.id &&
-        activePreview.template.executionMode === executionMode
-          ? activePreview
-          : await fetchPreview(kind);
-
-      if (!resolvedPreview) {
-        setGeneratingKind(null);
-        setGeneratingProgress(null);
-        setGenerationError('Authoritative server preview is required before generating.');
-        return;
-      }
-
-      record = {
-        key: crypto.randomUUID(),
-        shotId: shot.id,
-        shotRevisionId: shotRev.id,
-        storyRevisionId: board.active.id,
-        kind,
-        provider: targetProvider,
-        rateCardSnapshotId: targetCard.id,
-        pricingUnits: kind === 'VIDEO' ? Math.max(1, shot.spec.durationSeconds) : 1,
-        executionMode,
-        expectedPreviewHash: resolvedPreview.previewHash,
-        createdAt: Date.now(),
-      };
-
-      // Persist to session storage BEFORE dispatch. If storage fails, abort to prevent untracked dispatch
-      try {
-        sessionStorage.setItem(attemptSlot, JSON.stringify(record));
-        setPendingAttempt(record);
-      } catch {
-        setStorageBlocked(true);
-        setGeneratingKind(null);
-        setGeneratingProgress(null);
-        setGenerationError('Tab storage is unavailable. Cannot safely dispatch billable attempt without guaranteed retry identity.');
-        return;
-      }
-    }
-
-    try {
-      const res = await fetch(`${base}/attempts`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Idempotency-Key': record.key,
-        },
-        body: JSON.stringify({
-          storyRevisionId: record.storyRevisionId,
-          shotRevisionId: record.shotRevisionId,
-          kind: record.kind,
-          rateCardSnapshotId: record.rateCardSnapshotId,
-          pricingUnits: record.pricingUnits,
-          executionMode: record.executionMode,
-          expectedPreviewHash: record.expectedPreviewHash,
-        }),
-      });
-
-      if (res.status === 409) {
-        const cloned = res.clone();
-        const errBody = await cloned.json().catch(() => null) as { error?: { code?: string } } | null;
-        if (errBody?.error?.code === 'GENERATION_PREVIEW_STALE') {
-          try { sessionStorage.removeItem(attemptSlot); } catch {}
-          setPendingAttempt(null);
-          if (kind === 'IMAGE') setImagePreview(null);
-          else setVideoPreview(null);
-          void load();
-        }
-      }
-
-      if (!res.ok) throw new Error(await errorMessage(res));
-      const receipt = (await res.json()) as { attemptId: string };
-      const attemptId = receipt.attemptId;
-
-      try {
-        sessionStorage.removeItem(attemptSlot);
-        setPendingAttempt(null);
-      } catch {
-        // Ignore
-      }
-
-      // Short-poll status
-      let finalState = 'QUEUED';
-      for (let i = 0; i < 40; i++) {
-        await new Promise(r => setTimeout(r, 1500));
-        const pollRes = await fetch(`/api/attempts/${attemptId}/financials`, { cache: 'no-store' });
-        if (pollRes.ok) {
-          const pollData = (await pollRes.json()) as { state: string };
-          finalState = pollData.state;
-          setGeneratingProgress(finalState);
-          if (finalState === 'SUCCEEDED' || finalState === 'FAILED' || finalState === 'CANCELED') break;
-        }
-      }
-
-      if (finalState === 'SUCCEEDED') {
-        if (content) void refreshShotMedia(content.scenes.flatMap(s => s.shots));
-        if (kind === 'IMAGE') setKeyframeModalOpen(true);
-        else setVideoModalOpen(true);
-      } else if (finalState === 'FAILED') {
-        throw new Error('Generation failed in background worker.');
-      } else {
-        throw new Error('Generation timed out. Check review modal later.');
-      }
-    } catch (err: unknown) {
-      setGenerationError(err instanceof Error ? err.message : 'Generation failed');
-    } finally {
-      setGeneratingKind(null);
-      setGeneratingProgress(null);
-    }
-  }
-
-  const currentMedia = shot?.id ? shotMediaMap[shot.id] ?? { keyframeApproved: false, videoApproved: false, keyframePending: false, videoPending: false, attemptsCount: 0 } : { keyframeApproved: false, videoApproved: false, keyframePending: false, videoPending: false, attemptsCount: 0 };
-  const shotRev = shot?.id && board?.revision ? board.revision.shotRevisions[shot.id] : null;
-  const isStoryApproved = board?.active?.state === 'APPROVED';
-  const isKeyframeRequired = shotRev?.policy.effectiveRequirement === 'REQUIRED';
-  // Provider-gated: all current video engines (Runway I2V, fal Kling I2V, Local Pan/Zoom) require an approved keyframe
-  const isVideoBlockedByKeyframe = !currentMedia.keyframeApproved;
-  const activeVideoRateCard = pickRateCardForMode(rateCards, 'VIDEO', selectedVideoProvider, executionMode);
-  const activeImageRateCard = pickRateCardForMode(rateCards, 'IMAGE', 'GEMINI', executionMode);
+    if (!board || board.active?.state !== 'APPROVED') return;
+    if (window.location.hash !== '#production') return;
+    setActiveWorkstationStage('production');
+    const el = document.getElementById('production');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el?.focus({ preventScroll: true });
+  }, [board]);
 
   if(!board&&!error)return <div role="status" className="h-64 animate-pulse bg-zinc-900 rounded">Loading storyboard…</div>;
-  return <div data-story-workspace>
-    <header className="sticky top-0 z-10 bg-zinc-950 py-4 border-b border-zinc-800 space-y-3"><div className="flex justify-between gap-4 flex-wrap"><h1 className="text-2xl font-bold">Story Planning</h1><Navigation/></div>
-      <div className="flex flex-wrap gap-4 text-sm"><span data-testid="story-state">{historical?'History · ':''}{board?.revision?.state??'No plan'}</span><span className="font-mono">{total}s · {content?.scenes.flatMap(s=>s.shots).length??0} shots · 9:16</span>{budget&&<span>Budget limit: ${formatMicros(budget)}</span>}<span role="status">{pending?'Uncertain / pending':dirty?'Unsaved changes':'Saved'}</span></div>
-    </header>
+  return (
+    <FilmShell
+      filmId={filmId}
+      title={film?.title}
+      metaText={film ? `${film.durationTargetSeconds}s · ${film.aspectRatio}` : undefined}
+      activeStage={activeWorkstationStage}
+      executionMode={executionMode}
+      lockCtx={lockCtx}
+      onJumpToStage={jumpToStage}
+    >
+      <div data-story-workspace id="story-top">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-3 mb-4">
+          <h1 className="text-2xl font-bold">Story Planning</h1>
+          <div className="flex flex-wrap gap-4 text-sm items-center">
+            <span data-testid="story-state" className="rounded border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-xs font-medium">
+              {historical?'History · ':''}{board?.revision?.state??'No plan'}
+            </span>
+            <span className="font-mono">{total}s · {content?.scenes.flatMap(s=>s.shots).length??0} shots · 9:16</span>
+            {budget&&<span className="font-mono text-zinc-400">Budget limit: ${formatMicros(budget)}</span>}
+            <span role="status" className="text-zinc-400">{pending?'Uncertain / pending':dirty?'Unsaved changes':'Saved'}</span>
+          </div>
+        </div>
     {error&&<p role="alert" className="my-4 text-rose-300">{error}</p>}
     {(pending||storageBlocked)&&<div className="my-4 flex gap-3"><Button disabled={busy||!pending} onClick={()=>pending&&void send(pending)}>Retry same request</Button><Button variant="outline" onClick={discard}>Discard local state</Button></div>}
     <div className="my-4 flex flex-wrap gap-2">
@@ -792,7 +368,7 @@ function pickRateCardForMode(
         </div>
         <Field label="Camera framing" value={shot.spec.camera.framing} onChange={v=>updateShot(s=>{s.camera.framing=v;})}/><Field label="Camera movement" value={shot.spec.camera.movement} onChange={v=>updateShot(s=>{s.camera.movement=v;})}/>
         {(['locationId','styleRefId'] as const).map(field=><label key={field} className="block text-sm">{field==='locationId'?'Shot location':'Visual style'}<select className={inputClass} value={shot.spec[field]} onChange={e=>updateShot(s=>{s[field]=e.target.value;if(field==='locationId'){s.continuity.start.locationId=e.target.value;s.continuity.end.locationId=e.target.value;}})}>{content.storyBible[field==='locationId'?'locations':'styleRefs'].map(d=><option value={d.id} key={d.id}>{d.name}</option>)}</select></label>)}
-        <section aria-label="Media Generation & Review" className="space-y-3 rounded border border-zinc-800 bg-zinc-900/50 p-3">
+        <section id="production" tabIndex={-1} aria-label="Media Generation & Review" className="space-y-3 rounded border border-zinc-800 bg-zinc-900/50 p-3 scroll-mt-40">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">Media Generation & Review</h3>
             <div className="flex items-center gap-1.5">
@@ -1139,6 +715,7 @@ function pickRateCardForMode(
           onClose={() => setKeyframeModalOpen(false)}
           onReviewSubmitted={() => {
             void load();
+            void refreshBudget();
             if (content) void refreshShotMedia(content.scenes.flatMap(s => s.shots));
           }}
         />
@@ -1151,10 +728,18 @@ function pickRateCardForMode(
           onClose={() => setVideoModalOpen(false)}
           onReviewSubmitted={() => {
             void load();
+            void refreshBudget();
             if (content) void refreshShotMedia(content.scenes.flatMap(s => s.shots));
           }}
         />
       </>
     )}
-  </div>;
+      </div>
+    </FilmShell>
+  );
+}
+
+/** Three-pane G1 editor wrapped in BudgetProvider and FilmShell (UI-01 strangler foundation). */
+export function StoryboardWorkspace({filmId}:{filmId:string}){
+  return <BudgetProvider filmId={filmId}><StoryboardWorkspaceInner filmId={filmId}/></BudgetProvider>;
 }
