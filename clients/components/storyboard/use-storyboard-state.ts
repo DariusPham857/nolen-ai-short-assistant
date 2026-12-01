@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   cameraAngleSchema,
@@ -21,8 +21,20 @@ import {
   type StoryProposalMeta,
 } from '@nolen/contracts';
 import { errorMessage } from '../../lib/api';
+import {
+  EMPTY_SHOT_MEDIA_SUMMARY,
+  buildShotMediaSummary,
+  pickRateCardForMode,
+  type ProductionLens,
+  type RateCardLike,
+  type ShotAssetSnapshotInput,
+  type ShotAttemptSnapshotInput,
+  type ShotMediaSummary,
+} from '../../lib/production-stage';
 import type { LockCtx } from '../../lib/stage-lock';
 import { useBudget } from '../workstation/budget-context';
+
+export { pickRateCardForMode, type ProductionLens, type ShotMediaSummary };
 
 export const CAMERA_ANGLES = cameraAngleSchema.options;
 
@@ -42,23 +54,7 @@ export type PendingAttempt = {
   createdAt: number;
 };
 
-export type RateCardSummary = {
-  id: string;
-  provider: string;
-  model: string;
-  operation: string;
-  rateType: string;
-  unitPriceUsdMicros: string;
-  sourceRef?: string;
-};
-
-export type ShotMediaSummary = {
-  keyframeApproved: boolean;
-  keyframePending: boolean;
-  videoApproved: boolean;
-  videoPending: boolean;
-  attemptsCount: number;
-};
+export type RateCardSummary = RateCardLike;
 
 const ROUTES = ['revisions', 'mark-planned', 'submit-review', 'approve', 'waivers'];
 
@@ -98,20 +94,6 @@ export function manualStory(brief: string): StoryContent {
       },
     ],
   });
-}
-
-export function pickRateCardForMode(
-  cards: RateCardSummary[],
-  operation: 'IMAGE' | 'VIDEO',
-  provider: string,
-  mode: 'REPLAY' | 'LIVE',
-): RateCardSummary | undefined {
-  const matches = cards.filter(rc => rc.operation === operation && rc.provider === provider);
-  if (mode === 'LIVE') {
-    if (provider !== 'LOCAL_PAN_ZOOM') return undefined;
-    return matches.find(rc => rc.sourceRef && !rc.sourceRef.includes('MODELED_ONLY'));
-  }
-  return matches.find(rc => !rc.sourceRef || rc.sourceRef.includes('MODELED_ONLY')) ?? matches[0];
 }
 
 /** Restore only recognized command routes and request identities from tab-local storage. */
@@ -154,6 +136,7 @@ export function useStoryboardState(filmId: string) {
   const [storageBlocked, setStorageBlocked] = useState(false);
   const [historical, setHistorical] = useState(false);
   const [selected, setSelected] = useState({ scene: 0, shot: 0 });
+  const [selectedLens, setSelectedLens] = useState<ProductionLens>('keyframe');
   const [proposalMeta, setProposalMeta] = useState<StoryProposalMeta | null>(null);
   const [keyframeModalOpen, setKeyframeModalOpen] = useState(false);
   const [videoModalOpen, setVideoModalOpen] = useState(false);
@@ -181,6 +164,41 @@ export function useStoryboardState(filmId: string) {
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewLoadingKind, setPreviewLoadingKind] = useState<'IMAGE' | 'VIDEO' | null>(null);
 
+  const refreshTokensRef = useRef<Record<string, number>>({});
+  const boardRef = useRef<Storyboard | null>(null);
+  const contentRef = useRef<StoryContent | null>(null);
+  const selectedShotIdRef = useRef<string | null>(null);
+  const previewTokensRef = useRef<{ IMAGE: number; VIDEO: number }>({ IMAGE: 0, VIDEO: 0 });
+
+  boardRef.current = board;
+  contentRef.current = content;
+  const activeSelectedShotId = content?.scenes[selected.scene]?.shots[selected.shot]?.id ?? null;
+  selectedShotIdRef.current = activeSelectedShotId;
+
+  const selectShotById = useCallback((shotId: string, lens?: ProductionLens) => {
+    const curContent = contentRef.current;
+    if (curContent) {
+      for (let si = 0; si < curContent.scenes.length; si++) {
+        const qi = curContent.scenes[si].shots.findIndex(s => s.id === shotId);
+        if (qi !== -1) {
+          setSelected({ scene: si, shot: qi });
+          selectedShotIdRef.current = shotId;
+          break;
+        }
+      }
+    }
+    if (lens !== undefined) {
+      setSelectedLens(lens);
+    }
+  }, []);
+
+  const goToKeyframe = useCallback(
+    (shotId: string) => {
+      selectShotById(shotId, 'keyframe');
+    },
+    [selectShotById],
+  );
+
   const refreshReferenceAssets = useCallback(async () => {
     try {
       const res = await fetch(`${base}/reference-assets`, { cache: 'no-store' });
@@ -192,57 +210,43 @@ export function useStoryboardState(filmId: string) {
     }
   }, [base]);
 
-  const refreshShotMedia = useCallback(
-    async (shots: { id?: string }[]) => {
-      const validShots = shots.filter(s => Boolean(s.id));
-      if (validShots.length === 0) return;
-      const map: Record<string, ShotMediaSummary> = {};
+  /** D4: Refresh only the acted-on shot, dropping out-of-order responses via monotonic per-shot tokens. */
+  const refreshShot = useCallback(
+    async (shotId: string, shotRevisionIdOverride?: string | null) => {
+      const tokenVal = (refreshTokensRef.current[shotId] = (refreshTokensRef.current[shotId] ?? 0) + 1);
+      try {
+        const [assetsRes, attemptsRes] = await Promise.all([
+          fetch(`${base}/shots/${shotId}/assets`, { cache: 'no-store' }),
+          fetch(`${base}/shots/${shotId}/attempts`, { cache: 'no-store' }),
+        ]);
+        if (refreshTokensRef.current[shotId] !== tokenVal) return;
 
-      await Promise.all(
-        validShots.map(async s => {
-          try {
-            const [assetsRes, attemptsRes] = await Promise.all([
-              fetch(`${base}/shots/${s.id}/assets`, { cache: 'no-store' }),
-              fetch(`${base}/shots/${s.id}/attempts`, { cache: 'no-store' }),
-            ]);
-            let keyframeApproved = false;
-            let keyframePending = false;
-            let videoApproved = false;
-            let videoPending = false;
-            let attemptsCount = 0;
+        const assets = assetsRes.ok ? ((await assetsRes.json()) as ShotAssetSnapshotInput[]) : [];
+        const attempts = attemptsRes.ok ? ((await attemptsRes.json()) as ShotAttemptSnapshotInput[]) : [];
+        const currentShotRevisionId =
+          shotRevisionIdOverride !== undefined
+            ? shotRevisionIdOverride
+            : (boardRef.current?.revision?.shotRevisions[shotId]?.id ?? null);
+        const summary = buildShotMediaSummary({ assets, attempts, currentShotRevisionId });
 
-            if (assetsRes.ok) {
-              const assets = (await assetsRes.json()) as {
-                kind: string;
-                latestReviewDecision: string | null;
-                isSelected: boolean;
-              }[];
-              keyframeApproved = assets.some(
-                a => a.kind === 'IMAGE' && a.latestReviewDecision === 'APPROVED' && a.isSelected,
-              );
-              keyframePending =
-                !keyframeApproved &&
-                assets.some(a => a.kind === 'IMAGE' && (!a.latestReviewDecision || a.latestReviewDecision === 'PENDING_REVIEW'));
-              videoApproved = assets.some(
-                a => a.kind === 'VIDEO' && a.latestReviewDecision === 'APPROVED' && a.isSelected,
-              );
-              videoPending =
-                !videoApproved &&
-                assets.some(a => a.kind === 'VIDEO' && (!a.latestReviewDecision || a.latestReviewDecision === 'PENDING_REVIEW'));
-            }
-            if (attemptsRes.ok) {
-              const attempts = (await attemptsRes.json()) as unknown[];
-              attemptsCount = attempts.length;
-            }
-            map[s.id!] = { keyframeApproved, keyframePending, videoApproved, videoPending, attemptsCount };
-          } catch {
-            // Non-blocking for badge display
-          }
-        }),
-      );
-      setShotMediaMap(prev => ({ ...prev, ...map }));
+        if (refreshTokensRef.current[shotId] !== tokenVal) return;
+        setShotMediaMap(prev => ({ ...prev, [shotId]: summary }));
+      } catch {
+        // Non-blocking for badge display
+      }
     },
     [base],
+  );
+
+  const refreshShotMedia = useCallback(
+    async (shots: { id?: string }[], shotRevisionsMap?: Record<string, { id: string }>) => {
+      const validShots = shots.filter((s): s is { id: string } => Boolean(s.id));
+      if (validShots.length === 0) return;
+      await Promise.all(
+        validShots.map(s => refreshShot(s.id, shotRevisionsMap?.[s.id]?.id)),
+      );
+    },
+    [refreshShot],
   );
 
   /** Reload authoritative state; populate expected Shot tokens for subsequent full-snapshot save. */
@@ -257,9 +261,9 @@ export function useStoryboardState(filmId: string) {
       }
       if (!response.ok) throw new Error(await errorMessage(response));
       const b = (await response.json()) as Storyboard;
+      boardRef.current = b;
       setBoard(b);
       setHistorical(Boolean(revisionId));
-      setSelected({ scene: 0, shot: 0 });
       const r = b.revision;
       let next = r ? structuredClone(r.content) : null;
       if (next && r) {
@@ -280,13 +284,27 @@ export function useStoryboardState(filmId: string) {
           restored = true;
         }
       }
+
+      // Preserve selected shotId across same-film reloads unless viewing historical revision or removed.
+      let nextSelected = { scene: 0, shot: 0 };
+      const preferredShotId = !revisionId ? selectedShotIdRef.current : null;
+      if (preferredShotId && next) {
+        for (let si = 0; si < next.scenes.length; si++) {
+          const qi = next.scenes[si].shots.findIndex(s => s.id === preferredShotId);
+          if (qi !== -1) {
+            nextSelected = { scene: si, shot: qi };
+            break;
+          }
+        }
+      }
+      setSelected(nextSelected);
       setContent(next);
       setToken(expected);
       setDirty(restored);
       setProposalMeta(nextMeta);
       if (next) {
         const allShots = next.scenes.flatMap(sc => sc.shots);
-        void refreshShotMedia(allShots);
+        void refreshShotMedia(allShots, r?.shotRevisions);
       }
       void refreshReferenceAssets();
     },
@@ -489,6 +507,7 @@ export function useStoryboardState(filmId: string) {
       const targetCard = pickRateCardForMode(rateCards, kind, targetProvider, executionMode);
       if (!targetCard) return null;
 
+      const previewToken = (previewTokensRef.current[kind] += 1);
       setPreviewLoadingKind(kind);
       setPreviewError(null);
       try {
@@ -504,6 +523,7 @@ export function useStoryboardState(filmId: string) {
             executionMode,
           }),
         });
+        if (previewTokensRef.current[kind] !== previewToken) return null;
         if (!res.ok) {
           const msg = await errorMessage(res);
           setPreviewError(msg);
@@ -512,14 +532,19 @@ export function useStoryboardState(filmId: string) {
           return null;
         }
         const data = (await res.json()) as GenerationPreviewResponse;
+        if (previewTokensRef.current[kind] !== previewToken) return null;
         if (kind === 'IMAGE') setImagePreview(data);
         else setVideoPreview(data);
         return data;
       } catch {
-        setPreviewError('Failed to fetch server generation preview.');
+        if (previewTokensRef.current[kind] === previewToken) {
+          setPreviewError('Failed to fetch server generation preview.');
+        }
         return null;
       } finally {
-        setPreviewLoadingKind(null);
+        if (previewTokensRef.current[kind] === previewToken) {
+          setPreviewLoadingKind(null);
+        }
       }
     },
     [base, board, executionMode, rateCards, selectedVideoProvider, shot],
@@ -624,13 +649,7 @@ export function useStoryboardState(filmId: string) {
     const shotRev = board.revision.shotRevisions[shot.id];
     if (!shotRev) return;
 
-    const currentMedia = shotMediaMap[shot.id] ?? {
-      keyframeApproved: false,
-      videoApproved: false,
-      keyframePending: false,
-      videoPending: false,
-      attemptsCount: 0,
-    };
+    const currentMedia = shotMediaMap[shot.id] ?? EMPTY_SHOT_MEDIA_SUMMARY;
     if (kind === 'VIDEO' && !currentMedia.keyframeApproved) {
       setGenerationError(
         'All available video providers (Runway I2V, fal Kling I2V, Local Pan/Zoom) require an approved reference keyframe before video generation.',
@@ -761,6 +780,8 @@ export function useStoryboardState(filmId: string) {
         // Ignore
       }
 
+      void refreshShot(record.shotId, record.shotRevisionId);
+
       let finalState = 'QUEUED';
       for (let i = 0; i < 40; i++) {
         await new Promise(r => setTimeout(r, 1500));
@@ -776,10 +797,13 @@ export function useStoryboardState(filmId: string) {
       void refreshBudget();
 
       if (finalState === 'SUCCEEDED') {
-        if (content) void refreshShotMedia(content.scenes.flatMap(s => s.shots));
-        if (kind === 'IMAGE') setKeyframeModalOpen(true);
-        else setVideoModalOpen(true);
-      } else if (finalState === 'FAILED') {
+        await refreshShot(record.shotId, record.shotRevisionId);
+        if (selectedShotIdRef.current === record.shotId) {
+          if (kind === 'IMAGE') setKeyframeModalOpen(true);
+          else setVideoModalOpen(true);
+        }
+      } else if (finalState === 'FAILED' || finalState === 'CANCELED') {
+        await refreshShot(record.shotId, record.shotRevisionId);
         throw new Error('Generation failed in background worker.');
       } else {
         throw new Error('Generation timed out. Check review modal later.');
@@ -801,14 +825,8 @@ export function useStoryboardState(filmId: string) {
   };
 
   const currentMedia = shot?.id
-    ? shotMediaMap[shot.id] ?? {
-        keyframeApproved: false,
-        videoApproved: false,
-        keyframePending: false,
-        videoPending: false,
-        attemptsCount: 0,
-      }
-    : { keyframeApproved: false, videoApproved: false, keyframePending: false, videoPending: false, attemptsCount: 0 };
+    ? (shotMediaMap[shot.id] ?? EMPTY_SHOT_MEDIA_SUMMARY)
+    : EMPTY_SHOT_MEDIA_SUMMARY;
   const shotRev = shot?.id && board?.revision ? board.revision.shotRevisions[shot.id] : null;
   const isStoryApproved = board?.active?.state === 'APPROVED';
   const isKeyframeRequired = shotRev?.policy.effectiveRequirement === 'REQUIRED';
@@ -835,6 +853,11 @@ export function useStoryboardState(filmId: string) {
     historical,
     selected,
     setSelected,
+    selectedLens,
+    setSelectedLens,
+    selection: { shotId: shot?.id ?? null, lens: selectedLens },
+    selectShotById,
+    goToKeyframe,
     proposalMeta,
     keyframeModalOpen,
     setKeyframeModalOpen,
@@ -901,6 +924,7 @@ export function useStoryboardState(filmId: string) {
     handleReferenceUpload,
     handleBindReference,
     handleGenerate,
+    refreshShot,
     refreshShotMedia,
     refreshBudget,
   };

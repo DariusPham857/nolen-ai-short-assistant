@@ -1,5 +1,6 @@
 import { expect, test, type Cookie } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { openProduction, production } from './helpers';
 import { approveStoryViaDialog } from './helpers/dialogs';
 
 const token = 'test-only-operator-token-32-bytes-minimum';
@@ -58,9 +59,10 @@ test('LP-AT-07: REPLAY keyframe -> LIVE LOCAL_PAN_ZOOM video render -> VideoRevi
   await expect(page.getByTestId('story-state')).toHaveText('IN_REVIEW');
   await approveStoryViaDialog(page);
   await expect(page.getByTestId('story-state')).toHaveText('APPROVED');
+  await openProduction(page);
 
   // 2. Generate REPLAY Keyframe on Shot 1 (auto-opens KeyframeReviewModal on completion) and approve it
-  await page.getByRole('button', { name: 'Generate Keyframe', exact: true }).click();
+  await production(page).getByRole('button', { name: 'Generate Keyframe', exact: true }).click();
   const kfApproveBtn = page.getByRole('button', { name: 'Approve Keyframe', exact: true });
   await expect(kfApproveBtn).toBeEnabled({ timeout: 30000 });
   await kfApproveBtn.click();
@@ -68,14 +70,14 @@ test('LP-AT-07: REPLAY keyframe -> LIVE LOCAL_PAN_ZOOM video render -> VideoRevi
   await page.getByRole('button', { name: 'Done', exact: true }).click();
 
   // 3. Toggle to LIVE mode and verify remote I2V providers are gated
-  await page.getByRole('button', { name: 'REPLAY', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'LIVE', exact: true })).toBeVisible();
-  await expect(page.getByText('LIVE mode supports verified LOCAL_PAN_ZOOM video synthesis only')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Generate Video', exact: true })).toBeDisabled();
+  await production(page).getByRole('button', { name: 'REPLAY', exact: true }).click();
+  await expect(production(page).getByRole('button', { name: 'LIVE', exact: true })).toBeVisible();
+  await expect(production(page).getByText('LIVE mode supports verified LOCAL_PAN_ZOOM video synthesis only')).toBeVisible();
+  await expect(production(page).getByRole('button', { name: 'Generate Video', exact: true })).toBeDisabled();
 
   // 4. Select LOCAL_PAN_ZOOM and dispatch LIVE local render
-  await page.getByLabel('Provider / Model').selectOption('LOCAL_PAN_ZOOM');
-  const genVideoBtn = page.getByRole('button', { name: 'Generate Video', exact: true });
+  await production(page).getByLabel('Provider / Model').selectOption('LOCAL_PAN_ZOOM');
+  const genVideoBtn = production(page).getByRole('button', { name: 'Generate Video', exact: true });
   await expect(genVideoBtn).toBeEnabled({ timeout: 15000 });
 
   let videoAttemptBody: Record<string, unknown> | null = null;

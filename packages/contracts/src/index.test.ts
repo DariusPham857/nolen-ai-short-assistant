@@ -10,6 +10,12 @@ it('preserves integer money at zero, beyond safe integers and BIGINT max', () =>
   }
 });
 
+it('formats exact six decimal places for 0, 3500, and 120000 micros without floating conversion', () => {
+  expect(formatMicros('0')).toBe('0.000000');
+  expect(formatMicros('3500')).toBe('0.003500');
+  expect(formatMicros('120000')).toBe('0.120000');
+});
+
 it('normalizes equivalent content with stable field order, rejects unsafe input', () => {
   const input = { title: ' Test ', brief: ' Brief ', budgetLimitUsdMicros: '0', durationTargetSeconds: 30, aspectRatio: '9:16' };
   expect(normalizeFilm(input)).toEqual(normalizeFilm({ styleNotes: ' ', ...input }));

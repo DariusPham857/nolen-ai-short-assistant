@@ -1,5 +1,6 @@
 import { test, expect, type Cookie, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { openProduction, production, story } from './helpers';
 import { approveStoryViaDialog } from './helpers/dialogs';
 
 const token = 'test-only-operator-token-32-bytes-minimum';
@@ -270,4 +271,379 @@ test('UI-01: Budget page uses single GET source and delayed GET cannot overwrite
   await expect(page.getByTestId('budget-bar')).toContainText('Limit $25.000000');
   await expect(page.getByTestId('budget-bar')).not.toContainText('Limit $10.000000');
   await expect(page.locator('section', { hasText: 'Limit' }).first()).toContainText('$25.000000');
+});
+
+async function approveFixtureStory(page: Page): Promise<string> {
+  const filmId = await createFilm(page);
+  await page.goto(`/films/${filmId}/storyboard`);
+  await expect(story(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Load 45s fixture proposal', exact: true }).click();
+  await expect(page.getByText(/FIXTURE proposal —/)).toBeVisible();
+  await page.getByRole('button', { name: 'Save new revision', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Mark planned', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Mark planned', exact: true }).click();
+  await expect(page.getByTestId('story-state')).toHaveText('PLANNED');
+  await page.getByRole('button', { name: 'Submit for review', exact: true }).click();
+  await expect(page.getByTestId('story-state')).toHaveText('IN_REVIEW');
+  await approveStoryViaDialog(page);
+  await expect(page.getByTestId('story-state')).toHaveText('APPROVED');
+  return filmId;
+}
+
+test('UI-04 (1-2): Direct open #production and reload keep Production stage mounted without Story DOM', async ({ page }) => {
+  const filmId = await approveFixtureStory(page);
+
+  // 1. Direct open /films/:id/storyboard#production
+  await page.goto('about:blank');
+  await page.goto(`/films/${filmId}/storyboard#production`);
+  await expect(production(page)).toBeVisible();
+  await expect(production(page).getByTestId('production-matrix')).toBeVisible();
+  await expect(story(page)).toHaveCount(0);
+
+  // 2. Reload keeps Production stage active
+  await page.reload();
+  await expect(production(page)).toBeVisible();
+  await expect(production(page).getByTestId('production-matrix')).toBeVisible();
+  await expect(story(page)).toHaveCount(0);
+});
+
+test('UI-04 (3): #production while story is not APPROVED shows lock banner and no matrix', async ({ page }) => {
+  const filmId = await createFilm(page);
+
+  await page.goto('about:blank');
+  await page.goto(`/films/${filmId}/storyboard#production`);
+  await expect(production(page)).toBeVisible();
+  await expect(production(page).getByTestId('production-lock-banner')).toContainText('Approve the story (Gate 1)');
+  await expect(production(page).getByTestId('production-matrix')).toHaveCount(0);
+
+  await production(page).getByRole('button', { name: 'Go to Story & Bible', exact: true }).click();
+  await expect(story(page)).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/films/${filmId}/storyboard#story$`));
+});
+
+test('UI-04 (4): Go to Production -> CTA appears after Approve story without auto-switching, and navigates to #production', async ({ page }) => {
+  const filmId = await createFilm(page);
+  await page.goto(`/films/${filmId}/storyboard`);
+  await page.getByRole('button', { name: 'Load 45s fixture proposal', exact: true }).click();
+  await expect(page.getByText(/FIXTURE proposal —/)).toBeVisible();
+  await page.getByRole('button', { name: 'Save new revision', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Mark planned', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Mark planned', exact: true }).click();
+  await page.getByRole('button', { name: 'Submit for review', exact: true }).click();
+  await approveStoryViaDialog(page);
+
+  // Remains on Story stage after approval
+  await expect(story(page)).toBeVisible();
+  await expect(production(page)).toHaveCount(0);
+
+  const cta = story(page).getByRole('button', { name: 'Go to Production →', exact: true });
+  await expect(cta).toBeVisible();
+  await cta.click();
+
+  await expect(page).toHaveURL(new RegExp(`/films/${filmId}/storyboard#production$`));
+  await expect(production(page)).toBeVisible();
+  await expect(story(page)).toHaveCount(0);
+});
+
+test('UI-04 (5-6): Dirty draft and selected shot survive Story -> Production -> Story switches', async ({ page }) => {
+  await approveFixtureStory(page);
+
+  // Select Shot 3 and dirty Story draft
+  await story(page).getByRole('button', { name: /Shot 3/i }).click();
+  await story(page).getByLabel('Shot prompt', { exact: true }).fill('Unsaved draft surviving stage switch');
+  await expect(story(page).getByRole('status').filter({ hasText: 'Unsaved changes' })).toBeVisible();
+
+  // Switch to Production -> Shot 3 stays selected
+  await openProduction(page);
+  await expect(production(page).getByTestId('production-inspector')).toContainText('Shot 3 of 8');
+
+  // Select Shot 5 in Production -> switch back to Story -> both Shot 5 selection and dirty draft survive
+  await production(page).getByRole('button', { name: /Shot 5/i }).click();
+  await expect(production(page).getByTestId('production-inspector')).toContainText('Shot 5 of 8');
+
+  await page.getByTestId('pipeline-stepper').getByRole('button', { name: /Story & Bible/ }).click();
+  await expect(story(page)).toBeVisible();
+  await expect(story(page).getByRole('button', { name: /Shot 5/i })).toHaveAttribute('aria-pressed', 'true');
+  await expect(story(page).getByRole('status').filter({ hasText: 'Unsaved changes' })).toBeVisible();
+
+  await story(page).getByRole('button', { name: /Shot 3/i }).click();
+  await expect(story(page).getByLabel('Shot prompt', { exact: true })).toHaveValue('Unsaved draft surviving stage switch');
+});
+
+test('UI-04 (7): Go to Keyframe on Shot N opens Shot N inspector in keyframe lens even when Shot M is selected', async ({ page }) => {
+  await approveFixtureStory(page);
+  await openProduction(page);
+
+  // Select Shot 2 and switch inspector lens to Video
+  await production(page).getByRole('button', { name: /Shot 2/i }).click();
+  await production(page).getByRole('button', { name: 'Video', exact: true }).click();
+  await expect(production(page).getByTestId('production-inspector')).toContainText('Shot 2 of 8');
+  await expect(production(page).getByTestId('inspector-video-card')).toHaveAttribute('data-active-lens', 'true');
+
+  // Click Go to Keyframe inside Shot 4's row
+  const row4 = production(page).locator('[data-testid^="matrix-row-"]').nth(3);
+  await row4.getByRole('button', { name: 'Go to Keyframe', exact: true }).click();
+
+  await expect(production(page).getByTestId('production-inspector')).toContainText('Shot 4 of 8');
+  await expect(production(page).getByTestId('inspector-keyframe-card')).toHaveAttribute('data-active-lens', 'true');
+});
+
+test('UI-04 (8): Refresh race updates acted-on Shot A cell without changing newly selected Shot B', async ({ page }) => {
+  const filmId = await approveFixtureStory(page);
+  await openProduction(page);
+  await expect(production(page).getByTestId('image-preview-panel')).toBeVisible();
+
+  const row1 = production(page).locator('[data-testid^="matrix-row-"]').nth(0);
+  const row2 = production(page).locator('[data-testid^="matrix-row-"]').nth(1);
+  const row1TestId = await row1.getAttribute('data-testid');
+  const row2TestId = await row2.getAttribute('data-testid');
+  const shot1Id = row1TestId!.replace('matrix-row-', '');
+  const shot2Id = row2TestId!.replace('matrix-row-', '');
+
+  const fakeAttemptId = randomUUID();
+  let releasePoll: (() => void) | null = null;
+  let shot1GeneratedDone = false;
+  let shot2RefreshesAfterStart = 0;
+  let generateStarted = false;
+
+  await page.route(`**/api/films/${filmId}/attempts`, async route => {
+    generateStarted = true;
+    await route.fulfill({
+      status: 201,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        attemptId: fakeAttemptId,
+        jobState: 'QUEUED',
+        reservedMicros: '67000',
+        budgetVersion: 1,
+      }),
+    });
+  });
+
+  await page.route(`**/api/attempts/${fakeAttemptId}/financials`, async route => {
+    await new Promise<void>(resolve => {
+      releasePoll = resolve;
+    });
+    shot1GeneratedDone = true;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ state: 'SUCCEEDED' }),
+    });
+  });
+
+  await page.route(`**/api/films/${filmId}/shots/${shot1Id}/assets`, async route => {
+    if (!shot1GeneratedDone) {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: randomUUID(),
+          filmId,
+          attemptId: fakeAttemptId,
+          shotRevisionId: null,
+          kind: 'IMAGE',
+          mediaUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+          sha256Hash: 'a'.repeat(64),
+          mimeType: 'image/png',
+          byteSize: '68',
+          metadata: {},
+          createdAt: new Date().toISOString(),
+          latestReviewDecision: 'APPROVED',
+          isSelected: true,
+        },
+      ]),
+    });
+  });
+
+  await page.route(`**/api/films/${filmId}/shots/${shot1Id}/attempts`, async route => {
+    if (!shot1GeneratedDone) {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: fakeAttemptId,
+          filmId,
+          storyRevisionId: null,
+          shotRevisionId: null,
+          kind: 'IMAGE',
+          state: 'SUCCEEDED',
+          executionMode: 'REPLAY',
+          provider: 'GEMINI',
+          createdAt: new Date().toISOString(),
+        },
+      ]),
+    });
+  });
+
+  await page.route(`**/api/films/${filmId}/shots/${shot2Id}/*`, async route => {
+    if (generateStarted) shot2RefreshesAfterStart += 1;
+    await route.continue();
+  });
+
+  // Start generate on Shot 1, then immediately select Shot 2 before completion
+  await production(page).getByRole('button', { name: 'Generate Keyframe', exact: true }).click();
+  await expect.poll(() => releasePoll).not.toBeNull();
+
+  await production(page).getByRole('button', { name: /Shot 2/i }).click();
+  await expect(production(page).getByTestId('production-inspector')).toContainText('Shot 2 of 8');
+
+  // Complete Shot 1's attempt while Shot 2 stays selected
+  releasePoll!();
+
+  await expect(row1).toContainText('APPROVED');
+  await expect(row1).toContainText('SUCCEEDED');
+  await expect(row2).toContainText('Requires approved keyframe');
+  await expect(row2).not.toContainText('APPROVED');
+  await expect(production(page).getByTestId('production-inspector')).toContainText('Shot 2 of 8');
+  expect(shot2RefreshesAfterStart).toBe(0);
+});
+
+test('UI-04 (9): Matrix renders LOCAL_PAN_ZOOM as $0.000000 and unavailable provider estimate as em-dash', async ({ page }) => {
+  const filmId = await approveFixtureStory(page);
+
+  const boardRes = await page.request.get(`/api/films/${filmId}/storyboard`);
+  expect(boardRes.status()).toBe(200);
+  const board = (await boardRes.json()) as {
+    revision: {
+      content: { scenes: Array<{ shots: Array<{ id: string }> }> };
+      shotRevisions: Record<string, { id: string }>;
+    };
+  };
+  const flatShots = board.revision.content.scenes.flatMap(s => s.shots);
+  const shot1Id = flatShots[0].id;
+  const shot2Id = flatShots[1].id;
+  const shot1RevId = board.revision.shotRevisions[shot1Id].id;
+  const shot2RevId = board.revision.shotRevisions[shot2Id].id;
+
+  // Omit FAL_KLING rate card so FAL_KLING has no estimate while LOCAL_PAN_ZOOM ($0.000000) & RUNWAY exist
+  await page.route('**/api/rate-cards', async route => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: '00000000-0000-4000-a000-000000000001',
+          provider: 'GEMINI',
+          model: 'gemini-3.1-flash-image',
+          operation: 'IMAGE',
+          rateType: 'FIXED_PER_REQUEST',
+          unitPriceUsdMicros: '67000',
+          sourceRef: 'MODELED_ONLY',
+        },
+        {
+          id: '00000000-0000-4000-a000-000000000002',
+          provider: 'RUNWAY',
+          model: 'gen4_turbo',
+          operation: 'VIDEO',
+          rateType: 'PER_SECOND',
+          unitPriceUsdMicros: '50000',
+          sourceRef: 'MODELED_ONLY',
+        },
+        {
+          id: '00000000-0000-4000-a000-000000000004',
+          provider: 'LOCAL_PAN_ZOOM',
+          model: 'ffmpeg-pan-zoom',
+          operation: 'VIDEO',
+          rateType: 'FIXED_PER_REQUEST',
+          unitPriceUsdMicros: '0',
+          sourceRef: 'MODELED_ONLY',
+        },
+      ]),
+    });
+  });
+
+  // Shot 1 has approved keyframe + LOCAL_PAN_ZOOM latest video attempt
+  await page.route(`**/api/films/${filmId}/shots/${shot1Id}/assets`, async route => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: randomUUID(),
+          shotRevisionId: shot1RevId,
+          kind: 'IMAGE',
+          mediaUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+          latestReviewDecision: 'APPROVED',
+          isSelected: true,
+        },
+      ]),
+    });
+  });
+  await page.route(`**/api/films/${filmId}/shots/${shot1Id}/attempts`, async route => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: randomUUID(),
+          shotRevisionId: shot1RevId,
+          kind: 'VIDEO',
+          state: 'SUCCEEDED',
+          provider: 'LOCAL_PAN_ZOOM',
+          createdAt: new Date().toISOString(),
+        },
+      ]),
+    });
+  });
+
+  // Shot 2 has approved keyframe + FAL_KLING latest video attempt (missing rate card -> '—')
+  await page.route(`**/api/films/${filmId}/shots/${shot2Id}/assets`, async route => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: randomUUID(),
+          shotRevisionId: shot2RevId,
+          kind: 'IMAGE',
+          mediaUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+          latestReviewDecision: 'APPROVED',
+          isSelected: true,
+        },
+      ]),
+    });
+  });
+  await page.route(`**/api/films/${filmId}/shots/${shot2Id}/attempts`, async route => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: randomUUID(),
+          shotRevisionId: shot2RevId,
+          kind: 'VIDEO',
+          state: 'FAILED',
+          provider: 'FAL_KLING',
+          createdAt: new Date().toISOString(),
+        },
+      ]),
+    });
+  });
+
+  await page.goto('about:blank');
+  await page.goto(`/films/${filmId}/storyboard#production`);
+  await expect(production(page)).toBeVisible();
+
+  const row1 = production(page).getByTestId(`matrix-row-${shot1Id}`);
+  const row2 = production(page).getByTestId(`matrix-row-${shot2Id}`);
+  await expect(row1).toContainText('LOCAL_PAN_ZOOM');
+  await expect(row1).toContainText('$0.000000');
+  await expect(row2).toContainText('FAL_KLING');
+  await expect(row2).toContainText('—');
+  await expect(row2).not.toContainText('$0.000000');
+
+  const comparison = production(page).getByTestId('provider-cost-comparison');
+  await expect(comparison).toContainText('LOCAL_PAN_ZOOM');
+  await expect(comparison).toContainText('Cheapest');
+  await expect(comparison).toContainText('$0.000000');
+  await expect(comparison).toContainText('—');
 });

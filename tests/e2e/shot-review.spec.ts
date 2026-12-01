@@ -1,5 +1,6 @@
 import { test, expect, type Page, type Cookie } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { openProduction, production } from './helpers';
 import { approveStoryViaDialog, confirmReasonDialog } from './helpers/dialogs';
 
 const token = 'test-only-operator-token-32-bytes-minimum';
@@ -59,6 +60,7 @@ async function openStoryboard(page: Page): Promise<string> {
   await expect(page.getByTestId('story-state')).toHaveText('IN_REVIEW');
   await approveStoryViaDialog(page);
   await expect(page.getByTestId('story-state')).toHaveText('APPROVED');
+  await openProduction(page);
 
   return film.id;
 }
@@ -224,17 +226,17 @@ test('EP-05: Pending attempt on Shot 1 locks fresh generation on Shot 2 and pres
   const parsedBefore = JSON.parse(recordBefore!);
   expect(parsedBefore.key).toBe(shot1Key);
 
-  // 3. Switch to Shot 2 in the scenes/shots list
-  const shot2Btn = page.getByRole('button', { name: /Shot 2/i });
+  // 3. Switch to Shot 2 in the Production matrix
+  const shot2Btn = production(page).getByRole('button', { name: /Shot 2/i });
   await shot2Btn.click();
 
   // 4. Assert cross-shot pending banner is visible on Shot 2
-  const crossBanner = page.getByTestId('cross-shot-pending-banner');
+  const crossBanner = production(page).getByTestId('cross-shot-pending-banner');
   await expect(crossBanner).toBeVisible();
 
   // 5. Assert generation buttons on Shot 2 are disabled
-  await expect(page.getByRole('button', { name: 'Generate Keyframe', exact: true })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Generate Video', exact: true })).toBeDisabled();
+  await expect(production(page).getByRole('button', { name: 'Generate Keyframe', exact: true })).toBeDisabled();
+  await expect(production(page).getByRole('button', { name: 'Generate Video', exact: true })).toBeDisabled();
 
   // POST count must NOT increase
   expect(postCount).toBe(1);
@@ -247,10 +249,10 @@ test('EP-05: Pending attempt on Shot 1 locks fresh generation on Shot 2 and pres
   expect(parsedAfter.shotId).toBe(parsedBefore.shotId);
 
   // 7. Return to Shot 1 and verify original retry banner is intact
-  const shot1Btn = page.getByRole('button', { name: /Shot 1/i });
+  const shot1Btn = production(page).getByRole('button', { name: /Shot 1/i });
   await shot1Btn.click();
-  await expect(page.getByTestId('pending-attempt-banner')).toBeVisible();
-  await expect(page.getByTestId('pending-attempt-banner')).toContainText(shot1Key);
+  await expect(production(page).getByTestId('pending-attempt-banner')).toBeVisible();
+  await expect(production(page).getByTestId('pending-attempt-banner')).toContainText(shot1Key);
 });
 
 test('UI-AT-04: ReasonDialog enforces non-empty/length rules, traps Tab/Shift+Tab above KeyframeReviewModal, restores focus on Escape, and confirms discard', async ({ page }) => {

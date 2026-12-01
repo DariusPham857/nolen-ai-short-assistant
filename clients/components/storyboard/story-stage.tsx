@@ -120,7 +120,7 @@ export interface StoryStageProps {
   onUpdateShot: (change: (spec: ShotSpec) => void) => void;
   onReferenceUpload: (e: React.FormEvent) => Promise<void>;
   onBindReference: (group: BibleGroup, defId: string) => void;
-  productionSlot: React.ReactNode;
+  onGoToProduction: () => void;
 }
 
 /**
@@ -180,10 +180,11 @@ export function StoryStage({
   onUpdateShot,
   onReferenceUpload,
   onBindReference,
-  productionSlot,
+  onGoToProduction,
 }: StoryStageProps) {
   const flatShots = content?.scenes.flatMap(s => s.shots) ?? [];
   const shot = content?.scenes[selected.scene]?.shots[selected.shot];
+  const shotRev = shot?.id && board?.revision ? board.revision.shotRevisions[shot.id] : null;
 
   let flatIndex = 0;
   if (content && shot) {
@@ -224,7 +225,7 @@ export function StoryStage({
       : [];
 
   return (
-    <div data-story-workspace id="story-top" className="space-y-4">
+    <section aria-label="Story & Bible" data-story-workspace id="story-top" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-3">
         <h1 className="text-2xl font-bold">Story Planning</h1>
         <div className="flex flex-wrap gap-4 text-sm items-center">
@@ -324,6 +325,11 @@ export function StoryStage({
               onClick={onApproveStory}
             >
               Approve story
+            </Button>
+          )}
+          {board?.active?.state === 'APPROVED' && !historical && (
+            <Button type="button" onClick={onGoToProduction}>
+              Go to Production →
             </Button>
           )}
         </div>
@@ -730,7 +736,9 @@ export function StoryStage({
                   );
                 })}
 
-                {productionSlot}
+                <p className="text-xs text-zinc-400">
+                  Keyframe: {shotRev?.policy.effectiveRequirement ?? 'Classified on save'}
+                </p>
 
                 <label className="block text-sm">
                   <input
@@ -1095,6 +1103,6 @@ export function StoryStage({
           ))}
         </div>
       </section>
-    </div>
+    </section>
   );
 }

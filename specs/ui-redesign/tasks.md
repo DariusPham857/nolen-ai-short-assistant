@@ -10,7 +10,7 @@ Source: [spec](spec.md)
 | UI-01 | R1 | REQUIRED | Pure `stageLock` + `resolveStageBanner` + `computeBudgetSegments` (BigInt) + `createBudgetSyncGuard` + unit tests, `BudgetProvider`, `StateBadges`, `PinnedBudgetBar`, `FilmShell`, `useStoryboardState`, wrap `/brief`, `/budget`, `/storyboard` | `stage-lock.test.mjs` (7/7), `typecheck`, `lint`, `build`, `test:boundary` (2/2), `test:guardrails` (4/4), `check:evidence` (40 docs), Playwright E2E (23/23 across 6 suites), `compose-smoke` PASS (`UI-AT-01`, `UI-AT-02`, `UI-AT-03`) | DONE |
 | UI-02 | R1 | REQUIRED (depends on UI-01) | `ReasonDialog` replacing `window.confirm` / `window.prompt` + inline rejection forms + migrate 6 E2E dialog handlers across 5 suites (`story`, `generation-inputs`, `local-pan-zoom`, `shot-review`, `ui-navigation` x2) | `reason-dialog.test.mjs` (4/4), `typecheck`, `lint`, `build`, `test:boundary` (2/2), `test:guardrails` (4/4), `check:evidence` (40 docs), Playwright E2E (25/25 across 6 suites) PASS (`UI-AT-04`) | DONE |
 | UI-03 | R1 | REQUIRED (depends on UI-02) | `StoryStage`: phase-grouped actions, top findings drawer, 5-group Bible cards with reference thumbnails, `computeGate1`, $N-1 \rightarrow N$ continuity strip, Impact Preview | `gate1.test.mjs` (7/7), `typecheck`, `lint`, `build`, `test:boundary` (2/2), `test:guardrails` (4/4), `check:evidence` (40 docs), Playwright E2E (26/26 across 6 suites) PASS (`UI-AT-05`) | DONE |
-| UI-04 | R1 | REQUIRED (depends on UI-03) | `ProductionStage` matrix (Continuity / Keyframe / Video) + side-by-side inspector + prev/next shot navigation | E2E `ui-navigation.spec.ts` + retained suites | PENDING |
+| UI-04 | R1 | REQUIRED (depends on UI-03) | [UI-04 Plan](ui-04-plan.md): `ProductionStage` matrix (Continuity / Keyframe / Video) + side-by-side inspector + prev/next shot navigation + D1–D7 stage split | `production-stage.test.mjs` (4/4), `@nolen/contracts` (24/24), `typecheck`, `lint`, `build`, `test:boundary` (2/2), `test:guardrails` (4/4), `check:evidence` (41 docs), Playwright E2E (33/33 across 6 suites, `ui-navigation.spec.ts` 11 covering UI-04 cases 1–9) PASS | DONE |
 | UI-05 | R2 | DEFERRED (optional) | `/dashboard` + `GET /api/films` | PG16 + E2E | DEFERRED |
 | UI-06 | R2 | REQUIRED (depends on UI-04) | Mobile (`390px`) review/approve polish, Anti-Slop audit, evidence check | `pnpm check:evidence`, screenshots | PENDING |
 
@@ -57,6 +57,19 @@ Source: [spec](spec.md)
   - `pnpm --filter @nolen/server test:guardrails`: **PASS** (4/4)
   - `pnpm check:evidence`: **PASS** (40 engineering documents)
   - `pnpm test:e2e`: **PASS** (26/26 in 1.8m across `film.spec.ts` 6, `generation-inputs.spec.ts` 1, `local-pan-zoom.spec.ts` 1, `shot-review.spec.ts` 6, `story.spec.ts` 8, `ui-navigation.spec.ts` 4 against Compose `ui03-e2e` PG16 + worker + shared storage, including shot deletion/reordering Impact Preview and selective `Sync mismatches` preserving `INTENDED_TRANSITION`).
+- **Test**: `clients/scripts/production-stage.test.mjs` & `packages/contracts/src/index.test.ts` (`UI-04`)
+  - **Command**: `node --experimental-strip-types --test clients/scripts/production-stage.test.mjs`
+  - **GREEN Evidence**: `4/4` tests PASS (`formatProviderEstimate` for `LOCAL_PAN_ZOOM` `$0.000000` & em-dash `—`, `computeVideoProviderOptions` D5 `Cheapest` badge with `>=2` eligible & ties, D4 `buildShotMediaSummary` revision scoping, `matchesProductionFilter` / `adjacentShotSelection`), plus `3/3` `formatMicros` tests in `packages/contracts/src/index.test.ts`.
+- **Phase 4 Post-Edit Verification (`feature/ui-redesign`)**:
+  - `node --experimental-strip-types --test clients/scripts/production-stage.test.mjs clients/scripts/gate1.test.mjs clients/scripts/reason-dialog.test.mjs clients/scripts/stage-lock.test.mjs`: **PASS** (22/22: 4 `production-stage` + 7 `gate1` + 4 `reason-dialog` + 7 `stage-lock`)
+  - `pnpm --filter @nolen/contracts test`: **PASS** (24/24 across 5 files)
+  - `pnpm --filter @nolen/web typecheck`: **PASS**
+  - `pnpm --filter @nolen/web lint`: **PASS** (0 warnings, 0 errors)
+  - `pnpm --filter @nolen/web build`: **PASS** (Next.js 16.4.6 webpack production build in `Dockerfile`, all 8 routes)
+  - `pnpm --filter @nolen/web test:boundary`: **PASS** (2/2)
+  - `pnpm --filter @nolen/server test:guardrails`: **PASS** (4/4)
+  - `pnpm check:evidence`: **PASS** (41 engineering documents)
+  - `pnpm test:e2e`: **PASS** (33/33 in 1.9m across `film.spec.ts` 6, `generation-inputs.spec.ts` 1, `local-pan-zoom.spec.ts` 1, `shot-review.spec.ts` 6, `story.spec.ts` 8, `ui-navigation.spec.ts` 11 covering UI-04 cases 1–9 against Compose `ui04-e2e` PG16 + worker + shared storage).
 
 ### Registered files and interfaces (Phase 1 / UI-01)
 
@@ -94,8 +107,19 @@ Source: [spec](spec.md)
 - `clients/components/storyboard.tsx`: delegates Story & Bible rendering to `<StoryStage ... />` while retaining `#production` slot, `ReasonDialog`, and media review modals until `UI-04`.
 - `tests/e2e/story.spec.ts`: added `UI-AT-05` E2E test verifying non-blocking `TARGET_DURATION` warning, Impact Preview (edits, removals, reorderings), $N-1 \rightarrow N$ continuity strip + selective sync preserving `INTENDED_TRANSITION`, and blocking `ERROR` gating until waived.
 
+### Registered files and interfaces (Phase 4 / UI-04)
+
+- `specs/ui-redesign/ui-04-plan.md`: locked UI-04 D1–D7 stage-split and matrix architecture plan.
+- `clients/lib/production-stage.ts`: pure `formatProviderEstimate()`, `computeVideoProviderOptions()`, `buildShotMediaSummary()`, `matchesProductionFilter()`, `adjacentShotSelection()`, `pickRateCardForMode()`, `estimateRateCardCostMicros()`, and `EMPTY_SHOT_MEDIA_SUMMARY`.
+- `clients/scripts/production-stage.test.mjs`, `packages/contracts/src/index.test.ts`: R1 unit tests for D4 revision scoping, D5 `$0.000000`/`—`/`Cheapest` rules, filter/navigation, and `formatMicros`.
+- `clients/components/storyboard/production-stage.tsx`: `ProductionStage` readiness matrix (Continuity / Keyframe / Video), filter pills, side-by-side inspector with `Continuity` / `Keyframe` / `Video` lenses, D5 provider cost comparison strip, previous/next shot navigation, and Gate 1 lock banner.
+- `clients/components/storyboard/story-stage.tsx`: removed `productionSlot` prop; added `Go to Production →` CTA (`onGoToProduction`).
+- `clients/components/storyboard/use-storyboard-state.ts`: added `selectedLens`, `selectShotById()`, `goToKeyframe()`, and monotonic-token per-shot `refreshShot()` scoped via `buildShotMediaSummary`.
+- `clients/components/storyboard.tsx`: client-only hash routing (`#story` / `#production`), single-stage rendering (D1), and workspace-level `ReasonDialog`, `KeyframeReviewModal`, and `VideoReviewModal`.
+- `tests/e2e/helpers.ts`, `tests/e2e/ui-navigation.spec.ts`, `tests/e2e/generation-inputs.spec.ts`, `tests/e2e/local-pan-zoom.spec.ts`, `tests/e2e/shot-review.spec.ts`: added `openProduction()`, `production()`, `story()` helpers, migrated production locators, and added UI-04 cases 1–9 E2E coverage.
+
 ## Handoff
 
 Use the [canonical workflow](../../.agents/rules/plan-breakdown-handoff.md).
-Branch: `feature/ui-redesign` (branched from `origin/main@55cc2aa`, Phase 1 committed at `47f34d4`, Phase 2 committed at `66104af`).
-Phase 3 (`UI-03`) extracts `StoryStage` cleanly while keeping `#production` slotted, unblocked for Phase 4 (`UI-04`).
+Branch: `feature/ui-redesign` (branched from `origin/main@55cc2aa`, Phase 1 committed at `47f34d4`, Phase 2 committed at `66104af`, Phase 3 committed at `5479931`).
+Phase 4 (`UI-04`) completes the Story & Bible vs Production stage split (`D1`–`D7`), unblocked for Phase 6 (`UI-06`).
