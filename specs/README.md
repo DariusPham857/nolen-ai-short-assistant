@@ -15,5 +15,6 @@ Source: [ENG-DEC-001](../docs/development/ENG-DEC-001.md).
 - [Shared Compose Storage Prerequisite](compose-storage/spec.md) and [implementation tasks](compose-storage/tasks.md)
 - [Local FFmpeg Pan/Zoom Static Video](local-pan-zoom/spec.md) and [implementation tasks](local-pan-zoom/tasks.md)
 - [UI/UX Redesign: Staged Cinematic Workstation](ui-redesign/spec.md) and [implementation tasks](ui-redesign/tasks.md)
+- [Export Snapshot](export-snapshot/spec.md) and [implementation tasks](export-snapshot/tasks.md)
 
 Commands and gate limitations: [verification](../docs/development/verification.md).
