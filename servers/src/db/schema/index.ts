@@ -13,6 +13,7 @@ export * from "./sessions.js";
 export * from './stories.js';
 export * from './financial.js';
 export * from './assets.js';
+export * from './exports.js';
 // Future schema exports (EP-01, EP-02):
 // export * from "./story-revisions.js";
 // export * from "./scenes.js";
