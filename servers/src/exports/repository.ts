@@ -73,35 +73,41 @@ export async function previewExportSelection(filmId: string, operatorId: string,
 export async function createExportSnapshot(
   filmId: string, operatorId: string, input: { storyRevisionId: string; expectedSelectedAssetsHash: string },
 ): Promise<ExportSnapshot> {
-  return pgClient.begin(async tx => {
-    const selection = await resolveSelection(tx, filmId, operatorId, input.storyRevisionId, true);
-    if (selection.selectedAssetsHash !== input.expectedSelectedAssetsHash) {
-      throw new ApiFailure(409, 'STALE_SELECTION', 'Review the current clip selection before exporting');
-    }
-    const { storyRevisionId, selectedAssetsHash, clips } = selection;
-    const [existing] = await tx<{ id: string }[]>`
-      SELECT id FROM export_snapshots WHERE film_id = ${filmId}
-      AND story_revision_id = ${storyRevisionId} AND selected_assets_hash = ${selectedAssetsHash}
-    `;
-    if (existing) return { id: existing.id, ...selection };
-    const id = randomUUID();
-    await tx`INSERT INTO export_snapshots (id, film_id, story_revision_id, selected_assets_hash, clip_count)
-      VALUES (${id}, ${filmId}, ${storyRevisionId}, ${selectedAssetsHash}, ${clips.length})`;
-    const rows = clips.map(clip => ({
-      export_id: id,
-      film_id: filmId,
-      clip_count: clips.length,
-      position: clip.position,
-      scene_id: clip.sceneId,
-      shot_id: clip.shotId,
-      shot_revision_id: clip.shotRevisionId,
-      asset_id: clip.assetId,
-      sha256_hash: clip.sha256Hash,
-      review_id: clip.reviewId,
-      execution_mode: clip.executionMode,
-      duration_seconds: clip.durationSeconds,
-    }));
-    await tx`INSERT INTO export_snapshot_items ${tx(rows)}`;
-    return { id, ...selection };
-  });
+  return pgClient.begin(tx => persistExportSnapshot(tx, filmId, operatorId, input));
+}
+
+/** Freeze the selection inside the caller's admission transaction. */
+export async function persistExportSnapshot(
+  tx: TransactionSql, filmId: string, operatorId: string,
+  input: { storyRevisionId: string; expectedSelectedAssetsHash: string },
+): Promise<ExportSnapshot> {
+  const selection = await resolveSelection(tx, filmId, operatorId, input.storyRevisionId, true);
+  if (selection.selectedAssetsHash !== input.expectedSelectedAssetsHash) {
+    throw new ApiFailure(409, 'STALE_SELECTION', 'Review the current clip selection before exporting');
+  }
+  const { storyRevisionId, selectedAssetsHash, clips } = selection;
+  const [existing] = await tx<{ id: string }[]>`
+    SELECT id FROM export_snapshots WHERE film_id = ${filmId}
+    AND story_revision_id = ${storyRevisionId} AND selected_assets_hash = ${selectedAssetsHash}
+  `;
+  if (existing) return { id: existing.id, ...selection };
+  const id = randomUUID();
+  await tx`INSERT INTO export_snapshots (id, film_id, story_revision_id, selected_assets_hash, clip_count)
+    VALUES (${id}, ${filmId}, ${storyRevisionId}, ${selectedAssetsHash}, ${clips.length})`;
+  const rows = clips.map(clip => ({
+    export_id: id,
+    film_id: filmId,
+    clip_count: clips.length,
+    position: clip.position,
+    scene_id: clip.sceneId,
+    shot_id: clip.shotId,
+    shot_revision_id: clip.shotRevisionId,
+    asset_id: clip.assetId,
+    sha256_hash: clip.sha256Hash,
+    review_id: clip.reviewId,
+    execution_mode: clip.executionMode,
+    duration_seconds: clip.durationSeconds,
+  }));
+  await tx`INSERT INTO export_snapshot_items ${tx(rows)}`;
+  return { id, ...selection };
 }
