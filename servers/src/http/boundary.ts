@@ -50,11 +50,10 @@ export interface ParsedReferenceUpload {
  * Stream-bound multipart upload reader: enforces byte cap before delegating
  * boundary/CRLF/quoting parsing to Web API FormData. Never trusts client MIME/filename.
  */
-export async function boundedMultipart(
+export async function boundedFormData(
   request: Request,
   maxBodyBytes = MAX_MULTIPART_BODY_BYTES,
-  maxFileBytes = MAX_MULTIPART_FILE_BYTES,
-): Promise<ParsedReferenceUpload> {
+): Promise<FormData> {
   const rawContentType = request.headers.get('content-type') ?? '';
   if (rawContentType.split(';')[0].trim().toLowerCase() !== 'multipart/form-data') {
     throw new ApiFailure(415, 'UNSUPPORTED_MEDIA_TYPE', 'Use multipart/form-data');
@@ -63,7 +62,7 @@ export async function boundedMultipart(
   if (declaredLen !== null) {
     const len = Number(declaredLen);
     if (Number.isFinite(len) && len > maxBodyBytes) {
-      throw new ApiFailure(413, 'PAYLOAD_TOO_LARGE', 'Multipart upload exceeds 10 MiB limit');
+      throw new ApiFailure(413, 'PAYLOAD_TOO_LARGE', 'Multipart upload exceeds its byte limit');
     }
   }
 
@@ -77,7 +76,7 @@ export async function boundedMultipart(
       totalBytes += next.value.byteLength;
       if (totalBytes > maxBodyBytes) {
         await reader.cancel();
-        throw new ApiFailure(413, 'PAYLOAD_TOO_LARGE', 'Multipart upload exceeds 10 MiB limit');
+      throw new ApiFailure(413, 'PAYLOAD_TOO_LARGE', 'Multipart upload exceeds its byte limit');
       }
       chunks.push(next.value);
     }
@@ -95,7 +94,16 @@ export async function boundedMultipart(
   } catch {
     throw new ApiFailure(400, 'INVALID_MULTIPART', 'Malformed multipart/form-data payload');
   }
+  return form;
+}
 
+/** Parse and validate the single reference image and its rights attestation. */
+export async function boundedMultipart(
+  request: Request,
+  maxBodyBytes = MAX_MULTIPART_BODY_BYTES,
+  maxFileBytes = MAX_MULTIPART_FILE_BYTES,
+): Promise<ParsedReferenceUpload> {
+  const form = await boundedFormData(request, maxBodyBytes);
   const fileEntries = form.getAll('file');
   if (fileEntries.length !== 1 || !(fileEntries[0] instanceof File)) {
     throw new ApiFailure(422, 'VALIDATION_ERROR', 'Exactly one reference image file is required');

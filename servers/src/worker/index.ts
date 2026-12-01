@@ -31,6 +31,7 @@ import { completeLocalPanZoomAttempt } from "../dispatch/local-completion.js";
 import { completeLiveAttempt, type CompleteLiveAttemptOptions, type PollScheduler } from "../dispatch/live-completion.js";
 import { pollContinuationPayloadSchema } from "@nolen/contracts";
 import { ApiFailure } from "../http/errors.js";
+import { processNextExport } from '../exports/render-jobs.js';
 
 const env = getEnv();
 
@@ -262,13 +263,19 @@ export async function startWorker(options: WorkerOptions = {}): Promise<RunningW
 
   relayRunner.start();
   sweepRunner.start();
+  const exportRunner = new WorkerLoopRunner({
+    intervalMs: 1_000,
+    passFn: async () => { await processNextExport(); },
+    onError: () => console.error('[worker] Export queue pass failed'),
+  });
+  exportRunner.start();
   console.log("[worker] Background runners started (relay, sweeper).");
 
   console.log("[worker] Ready and waiting for jobs.");
 
   // ── Coordinated Graceful Shutdown ─────────────────────
   const coordinator = new WorkerShutdownCoordinator({
-    runners: [relayRunner, sweepRunner],
+    runners: [relayRunner, sweepRunner, exportRunner],
     tracker,
     boss,
   });
