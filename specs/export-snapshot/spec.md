@@ -22,6 +22,13 @@ The producer request supplies the active revision ID and the selection fingerpri
 - **EX-AT-02 / AT-P01-06** — Missing VIDEO selections or rejected/pending clips block the whole snapshot, with per-shot reasons.
 - **EX-AT-03 / AT-P04-22** — A stale story, superseded selection fingerprint or incompatible ShotRevision blocks creation.
 
+## Assembly and export (T-029–030)
+
+- [DECIDED] The Producer confirms the revision and selection fingerprint with source and commercial-use attestations for a voice-over WAV and a BGM WAV, plus timed captions. PostgreSQL stores one job for the frozen snapshot, execution mode and normalized settings.
+- [DECIDED] The worker claims one job using its PostgreSQL row lock. It stages verified bytes, normalizes clips to their storyboard durations in snapshot order, mixes both audio tracks to the timeline, and verifies H.264/AAC, 9:16 and duration before exposing the result. Captions are embedded in the MP4 and stored as a separately hashed SRT.
+- [DECIDED] LIVE rejects REPLAY or unknown clip lineage. Local renders carry start-frame provenance in their output metadata. Remote renders must trace the frozen dispatch request to a verified LIVE start frame. REPLAY downloads carry the mode in their filename and proof.
+- [DECIDED] The operator API exposes the selection preview, confirmation, status, and MP4/SRT/proof downloads. Proof records the Story approval, per-clip review evidence, audio attestations and hashes for the delivered MP4 and SRT.
+
 ## Open Questions / Blocked Contracts
 
-T-029 owns settings, operator export endpoint, render admission and verifying stored file bytes against the frozen hashes before rendering.
+[DEFER] Paid voice-over generation requires a provider and billing decision. T-032 owns the complete AI usage and licensing manifest.

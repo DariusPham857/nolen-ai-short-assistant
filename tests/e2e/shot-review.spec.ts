@@ -1,7 +1,30 @@
 import { test, expect, type Page, type Cookie } from '@playwright/test';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { openProduction, production } from './helpers';
 import { approveStoryViaDialog, confirmReasonDialog } from './helpers/dialogs';
+
+/** Build a small real PCM WAV fixture without provider calls. */
+function fixtureWav(seconds: number) {
+  const sampleRate = 8000;
+  const length = sampleRate * seconds * 2;
+  const data = Buffer.alloc(44 + length);
+  data.write('RIFF', 0);
+  data.writeUInt32LE(data.length - 8, 4);
+  data.write('WAVEfmt ', 8);
+  data.writeUInt32LE(16, 16);
+  data.writeUInt16LE(1, 20);
+  data.writeUInt16LE(1, 22);
+  data.writeUInt32LE(sampleRate, 24);
+  data.writeUInt32LE(sampleRate * 2, 28);
+  data.writeUInt16LE(2, 32);
+  data.writeUInt16LE(16, 34);
+  data.write('data', 36);
+  data.writeUInt32LE(length, 40);
+  for (let offset = 0; offset < length; offset += 2) {
+    data.writeInt16LE(Math.round(2000 * Math.sin(offset * Math.PI * 440 / sampleRate)), 44 + offset);
+  }
+  return data;
+}
 
 const token = 'test-only-operator-token-32-bytes-minimum';
 let cookies: Cookie[] = [];
@@ -77,6 +100,91 @@ test('EP-05: Keyframe gating blocks video generation before keyframe approval', 
   await expect(
     page.getByText('An approved keyframe is required before video generation', { exact: false })
   ).toBeVisible();
+});
+
+test('EP-06: export approved replay clips with WAV provenance, subtitles, and approval proof', async ({ page }, testInfo) => {
+  test.setTimeout(150000);
+  const filmId = await openStoryboard(page);
+  const base = `/api/films/${filmId}`;
+  const headers = { Origin: 'http://127.0.0.1:3000' };
+  await page.goto(`/films/${filmId}/export`);
+  await expect(page.getByRole('region', { name: 'Export' }).getByRole('alert')).toContainText('shot(s) blocked');
+  await expect(page.getByRole('button', { name: 'Confirm and export' })).toHaveCount(0);
+  const { active } = await (await page.request.get(`${base}/storyboard`)).json() as { active: {
+    id: string;
+    content: { scenes: { shots: { id: string; spec: { durationSeconds: number } }[] }[] };
+    shotRevisions: Record<string, { id: string }>;
+  } };
+  const cards = await (await page.request.get('/api/rate-cards')).json() as { id: string; provider: string; operation: string }[];
+  const shots = active.content.scenes.flatMap(scene => scene.shots);
+  async function reviewFixture(shot: typeof shots[number], kind: 'IMAGE' | 'VIDEO') {
+    const shotRevisionId = active.shotRevisions[shot.id].id;
+    const rateCardSnapshotId = cards.find(card => card.operation === kind &&
+      card.provider === (kind === 'IMAGE' ? 'GEMINI' : 'RUNWAY'))!.id;
+    const input = {
+      storyRevisionId: active.id, shotRevisionId, rateCardSnapshotId, kind, executionMode: 'REPLAY',
+      pricingUnits: kind === 'IMAGE' ? 1 : shot.spec.durationSeconds,
+    };
+    const preview = await page.request.post(`${base}/generation-previews`, { data: input, headers });
+    expect(preview.status(), await preview.text()).toBe(200);
+    const { previewHash } = await preview.json() as { previewHash: string };
+    const dispatch = await page.request.post(`${base}/attempts`, {
+      headers: { ...headers, 'Idempotency-Key': randomUUID() }, data: { ...input, expectedPreviewHash: previewHash },
+    });
+    expect(dispatch.status(), await dispatch.text()).toBe(201);
+    const { attemptId } = await dispatch.json() as { attemptId: string };
+    const shotPath = `${base}/shots/${shot.id}`;
+    let assetId = '';
+    await expect.poll(async () => {
+      const assets = await (await page.request.get(`${shotPath}/assets`)).json() as { id: string; attemptId: string }[];
+      assetId = assets.find(asset => asset.attemptId === attemptId)?.id ?? '';
+      return assetId;
+    }, { timeout: 45_000 }).not.toBe('');
+    const review = await page.request.post(`/api/assets/${assetId}/review`, { headers, data: {
+      decision: 'APPROVED', expectedShotRevisionId: shotRevisionId, expectedReviewCount: 0,
+    } });
+    expect(review.status(), await review.text()).toBe(200);
+    const select = await page.request.post(`${shotPath}/selections`, { headers, data: { assetId, kind } });
+    expect(select.status(), await select.text()).toBe(200);
+  }
+  // Run the approval phases separately so VIDEO admission sees all required keyframes.
+  await Promise.all(shots.map(shot => reviewFixture(shot, 'IMAGE')));
+  await Promise.all(shots.map(shot => reviewFixture(shot, 'VIDEO')));
+  await page.goto(`/films/${filmId}/storyboard#production`);
+  await page.getByRole('link', { name: '5. Export' }).click();
+  await expect(page.getByRole('heading', { name: 'Approved clips' })).toBeVisible();
+  for (const [name, duration] of [['Voice-over', 2], ['Background music', 20]] as const) {
+    const track = page.getByRole('group', { name });
+    await track.getByLabel('WAV file').setInputFiles({ name: 'fixture.wav', mimeType: 'audio/wav', buffer: fixtureWav(duration) });
+    await track.getByLabel('Source').fill('Generated PCM fixture');
+    await track.getByLabel('License or rights evidence').fill('Original synthetic QA fixture');
+    await track.getByRole('checkbox').check();
+  }
+  await page.getByLabel(/^Subtitles/).fill('0 --> 2500 Fixture caption.');
+  const [receipt] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith(`${base}/export`) && response.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Confirm and export' }).click(),
+  ]);
+  expect(receipt.status(), await receipt.text()).toBe(202);
+  await expect(page.getByRole('heading', { name: 'REPLAY export ready · 45s' })).toBeVisible({ timeout: 90_000 });
+  const proofUrl = await page.getByRole('link', { name: 'Download approval proof' }).getAttribute('href');
+  const proofResponse = await page.request.get(proofUrl!);
+  expect(proofResponse.status()).toBe(200);
+  const proof = await proofResponse.json() as {
+    clips: { reviewId: string }[]; result: { mp4Sha256: string; srtSha256: string }; executionMode: string;
+  };
+  expect(proof.executionMode).toBe('REPLAY');
+  expect(proof.clips).toHaveLength(shots.length);
+  expect(proof.clips.every(clip => !!clip.reviewId)).toBe(true);
+  for (const [label, checksum] of [['Download MP4', proof.result.mp4Sha256], ['Download subtitles', proof.result.srtSha256]]) {
+    const url = await page.getByRole('link', { name: label }).getAttribute('href');
+    const response = await page.request.get(url!);
+    expect(response.status()).toBe(200);
+    expect(createHash('sha256').update(await response.body()).digest('hex')).toBe(checksum);
+  }
+  await page.screenshot({ path: testInfo.outputPath('export-result.png') });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'REPLAY export ready · 45s' })).toBeVisible();
 });
 
 test('EP-05: Exact provider selection dispatches matching rate card without silent fallback', async ({ page }) => {

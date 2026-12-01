@@ -139,7 +139,7 @@ export function FilmShell({
       onSelect: onJumpToStage ? () => onJumpToStage('production') : undefined,
       available: true,
     },
-    { id: 'export', label: '5. Export', available: false },
+    { id: 'export', label: '5. Export', href: `/films/${filmId}/export`, available: true },
     { id: 'costs', label: '6. Costs', available: false },
   ];
 

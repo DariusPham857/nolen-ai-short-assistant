@@ -29,4 +29,23 @@ Source: [Export snapshot spec](spec.md)
 - [Snapshot repository](../../servers/src/exports/repository.ts) exposes `previewExportSelection` and `createExportSnapshot`. The confirmation uses `storyRevisionId` and `expectedSelectedAssetsHash`. Storage preserves exact asset and review IDs, SHA-256, execution mode, planned duration and order.
 - [Selection validation](../../servers/src/exports/domain.ts) reports all blocked shots and computes the fingerprint from ordered evidence.
 - [Migration](../../servers/src/db/migrations/0008_export_snapshot.sql), [Drizzle model](../../servers/src/db/schema/exports.ts) and [catalog fingerprint](../../servers/src/db/migrations/meta/state-9.json) preserve immutable rows and clip positions. Drizzle Kit rejected the existing custom catalog fingerprints as input to generation. The SQL follows the existing migration convention and the catalog fingerprint was exported from the applied PG16 schema.
-- [DEFER] T-029 consumes the snapshot and checks stored bytes against the frozen hashes before FFmpeg. The [canonical workflow](../../.agents/rules/plan-breakdown-handoff.md) governs acceptance and handoff.
+- T-029 consumes the snapshot and checks stored bytes against the frozen hashes before FFmpeg. The [canonical workflow](../../.agents/rules/plan-breakdown-handoff.md) governs acceptance and handoff.
+
+## T-029–030 — Assembly and Producer export
+
+Status: IMPLEMENTED_VERIFIED_PENDING_OWNER_SIGNOFF
+
+- [DECIDED] T-029 (IT2, R1) uses the confirmed T-028 snapshot and a durable render job. Verify clip bytes and LIVE lineage, then assemble a 30–60s 9:16 MP4 with VO, BGM, and separately hashed subtitles. Verify playback metadata and duration before publishing. FR-10, FR-11, AT-P08-24.
+- [DECIDED] T-030 (IT2, R1) adds the film Export screen, local WAV uploads with source and rights confirmation, and downloadable approval evidence tied to the rendered inputs and output hashes. FR-12, AT-P08-27, AT-P08-28.
+- [VERIFY] Exercise fixture rendering with real FFmpeg, job admission and ownership on PostgreSQL 16, and the Producer path on Compose. Reject corrupt inputs and replay-derived LIVE clips. Test unequal audio lengths and distinct sidecar hashes.
+- [DEFER] Paid TTS and the cross-provider usage manifest (T-032).
+
+### Assembly handoff
+
+- [Queue and proof repository](../../servers/src/exports/render-jobs.ts), [database migration](../../servers/src/db/migrations/0009_export_render_jobs.sql), and [worker loop](../../servers/src/worker/index.ts) persist the Producer confirmation and serialize each render. A worker crash releases the database job lock. The next worker can retry the same local job.
+- [FFmpeg assembler](../../servers/src/exports/assembler.ts) verifies clip and WAV checksums before use. The result records duration, dimensions, and one SHA-256 per artifact. Downloads are bound to the operator and verified against the result.
+- [Export API](../../servers/src/http/export-api.ts) serves preview, confirmation, status, and proof. [Producer workspace](../../clients/components/workstation/export-workspace.tsx) shows the confirmed clip order and collects audio provenance.
+- [Database fixtures](../../servers/src/exports/repository.integration.test.ts) and [media fixtures](../../servers/src/exports/assembler.media.test.ts) cover duplicate admissions, ownership, LIVE lineage, tampered bytes, subtitle hashes and background audio after voice-over. The four-suite integration set passed 46/46 on PostgreSQL 16, including 7 export cases. Real FFmpeg export fixtures passed 2/2.
+- The production image build passed with `/films/[id]/export`. With `NODE_ENV=test`, `pnpm test` passed 143/143 in that image (24 contract tests and 119 server and media tests). Server and web typecheck and lint, boundary checks, and documentation evidence also passed.
+- [Browser flow](../../tests/e2e/shot-review.spec.ts) passed on Compose with PostgreSQL 16, the worker, and shared media storage. `pnpm test:e2e` passed 36/36 across all six suites. The export case blocked missing clips, generated and approved the eight-shot fixture, downloaded the 45-second REPLAY MP4 and SRT, matched both hashes against the approval proof, and reloaded the completed result.
+- [VERIFY] T-031 can consume the confirmed film and render evidence when adding the cost breakdown. T-032 owns the complete AI usage and licensing manifest.
