@@ -28,7 +28,9 @@ type StoryDialogAction =
   | null;
 
 function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
-  const state = useStoryboardState(filmId);
+  // D3: Client-only hash routing avoids SSR hydration mismatches in Next.js.
+  const [stage, setStage] = useState<'story' | 'production'>('story');
+  const state = useStoryboardState(filmId, stage);
   const {
     film,
     board,
@@ -47,6 +49,9 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
     historical,
     selected,
     setSelected,
+    productionContent,
+    productionSelection,
+    productionShot,
     selectedLens,
     setSelectedLens,
     selectShotById,
@@ -91,7 +96,6 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
     slot,
     disabled,
     historicalValidation,
-    shot,
     total,
     lockCtx,
     load,
@@ -112,8 +116,6 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
     refreshBudget,
   } = state;
 
-  // D3: Client-only hash routing avoids SSR hydration mismatches in Next.js.
-  const [stage, setStage] = useState<'story' | 'production'>('story');
   const [dialogAction, setDialogAction] = useState<StoryDialogAction>(null);
 
   useEffect(() => {
@@ -147,8 +149,9 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
     );
   }
 
-  const modalShotId = shot?.id;
-  const modalShotRev = modalShotId && board?.revision ? board.revision.shotRevisions[modalShotId] : undefined;
+  const modalShotId = productionShot?.id;
+  const activeRevision = board?.active;
+  const modalShotRev = modalShotId && activeRevision?.shotRevisions[modalShotId];
 
   return (
     <FilmShell
@@ -164,10 +167,10 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
       {stage === 'production' ? (
         <ProductionStage
           board={board}
-          content={content}
+          content={productionContent}
           dirty={dirty}
           disabled={disabled}
-          selected={selected}
+          selected={productionSelection}
           selectedLens={selectedLens}
           setSelectedLens={setSelectedLens}
           onSelectShot={(shotId, lens) => selectShotById(shotId, lens)}
@@ -359,7 +362,7 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
         }}
       />
 
-      {modalShotId && modalShotRev && (
+      {stage === 'production' && activeRevision && modalShotId && modalShotRev && (
         <>
           <KeyframeReviewModal
             filmId={filmId}
@@ -369,7 +372,7 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
             isOpen={keyframeModalOpen}
             onClose={() => setKeyframeModalOpen(false)}
             onReviewSubmitted={() => {
-              void refreshShot(modalShotId, modalShotRev.id);
+              void refreshShot(modalShotId, activeRevision.id, modalShotRev.id);
               void refreshBudget();
             }}
           />
@@ -377,11 +380,11 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
             filmId={filmId}
             shotId={modalShotId}
             shotRevisionId={modalShotRev.id}
-            shotPrompt={shot?.spec.prompt ?? ''}
+            shotPrompt={productionShot?.spec.prompt ?? ''}
             isOpen={videoModalOpen}
             onClose={() => setVideoModalOpen(false)}
             onReviewSubmitted={() => {
-              void refreshShot(modalShotId, modalShotRev.id);
+              void refreshShot(modalShotId, activeRevision.id, modalShotRev.id);
               void refreshBudget();
             }}
           />

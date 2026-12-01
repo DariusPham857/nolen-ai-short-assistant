@@ -118,6 +118,25 @@ Source: [spec](spec.md)
 - `clients/components/storyboard.tsx`: client-only hash routing (`#story` / `#production`), single-stage rendering (D1), and workspace-level `ReasonDialog`, `KeyframeReviewModal`, and `VideoReviewModal`.
 - `tests/e2e/helpers.ts`, `tests/e2e/ui-navigation.spec.ts`, `tests/e2e/generation-inputs.spec.ts`, `tests/e2e/local-pan-zoom.spec.ts`, `tests/e2e/shot-review.spec.ts`: added `openProduction()`, `production()`, `story()` helpers, migrated production locators, and added UI-04 cases 1–9 E2E coverage.
 
+### UI-04 regression follow-up (R1, DEC-P01, DEC-P02, DEC-P06)
+
+[DECIDED] Production reads the active saved story. Story keeps its local draft. Media summaries and automatic review opening must match the active story and shot revision. A completed attempt releases generation controls independently of media refresh.
+
+| Case in [ui-navigation.spec.ts](../../tests/e2e/ui-navigation.spec.ts) | RED on UI-04 base `dedf244` |
+|---|---|
+| Dirty draft and selected shot survive stage switches | Expected the Production inspector to omit the unsaved prompt. It displayed the unsaved prompt and the draft duration. |
+| An older attempt cannot replace successor shot media or open its review | Expected the successor row to retain `APPROVED`. It was unavailable after the older attempt completed. |
+| A completed attempt releases Generate while its media refresh is pending | Expected Keyframe Review & Approval to be visible after `SUCCEEDED`. It was absent while the attempts GET was held. |
+
+RED command on Compose PG16 with web, worker and shared storage: `pnpm test:e2e tests/e2e/ui-navigation.spec.ts --grep 'Dirty draft|older attempt|completed attempt' --reporter=line`.
+
+GREEN: `pnpm test:e2e '--reporter=line,json'` passed **35/35** on all six suites in 2.0 minutes (6 film, 1 generation-inputs, 1 local-pan-zoom, 6 shot-review, 8 story, 13 ui-navigation). The `ui04-p2-isolated` stack used PostgreSQL 16, a worker and shared media storage. Its application image was built from `dedf244` plus the UI-04 fixes in this follow-up. Only the temporary test stack exposed a loopback database port for Playwright's direct database check.
+
+Other gates: **PASS** for Docker build, web typecheck and lint, client unit tests (22/22), contracts (24/24), runtime boundary (2/2), server guardrails (4/4), evidence tests (4/4), and documentation evidence checks (41 files).
+
+- [StoryboardWorkspace](../../clients/components/storyboard.tsx) and [ProductionStage](../../clients/components/storyboard/production-stage.tsx) render the saved production projection and map the selected shot by ID.
+- [useStoryboardState](../../clients/components/storyboard/use-storyboard-state.ts) uses saved specs for previews and dispatch, scopes media results to their story and shot revision, and handles terminal attempt status before the media refresh finishes.
+
 ## Handoff
 
 Use the [canonical workflow](../../.agents/rules/plan-breakdown-handoff.md).

@@ -350,12 +350,20 @@ test('UI-04 (5-6): Dirty draft and selected shot survive Story -> Production -> 
 
   // Select Shot 3 and dirty Story draft
   await story(page).getByRole('button', { name: /Shot 3/i }).click();
+  const approvedPrompt = await story(page).getByLabel('Shot prompt', { exact: true }).inputValue();
+  const duration = story(page).getByLabel('Duration seconds', { exact: true });
+  const approvedDuration = Number(await duration.inputValue());
   await story(page).getByLabel('Shot prompt', { exact: true }).fill('Unsaved draft surviving stage switch');
+  await duration.fill(String(approvedDuration + 1));
   await expect(story(page).getByRole('status').filter({ hasText: 'Unsaved changes' })).toBeVisible();
 
   // Switch to Production -> Shot 3 stays selected
   await openProduction(page);
-  await expect(production(page).getByTestId('production-inspector')).toContainText('Shot 3 of 8');
+  const inspector = production(page).getByTestId('production-inspector');
+  await expect(inspector).toContainText('Shot 3 of 8');
+  await expect(inspector).toContainText(approvedPrompt);
+  await expect(inspector).not.toContainText('Unsaved draft surviving stage switch');
+  await expect(inspector).toContainText(`Estimated shot cost (${approvedDuration}s)`);
 
   // Select Shot 5 in Production -> switch back to Story -> both Shot 5 selection and dirty draft survive
   await production(page).getByRole('button', { name: /Shot 5/i }).click();
@@ -368,6 +376,74 @@ test('UI-04 (5-6): Dirty draft and selected shot survive Story -> Production -> 
 
   await story(page).getByRole('button', { name: /Shot 3/i }).click();
   await expect(story(page).getByLabel('Shot prompt', { exact: true })).toHaveValue('Unsaved draft surviving stage switch');
+});
+
+/** Holds an IMAGE attempt at the polling boundary so tests can control when it succeeds. */
+async function holdKeyframeCompletion(page: Page, filmId: string) {
+  const attemptId = randomUUID();
+  let finish!: () => void;
+  const completed = new Promise<void>(resolve => { finish = resolve; });
+  await page.route(`**/api/films/${filmId}/attempts`, route => route.fulfill({
+    json: { attemptId, jobState: 'QUEUED', reservedMicros: '0', budgetVersion: 1 },
+    status: 201,
+  }));
+  const polling = page.waitForRequest(`**/api/attempts/${attemptId}/financials`);
+  await page.route(`**/api/attempts/${attemptId}/financials`, async route => {
+    await completed;
+    await route.fulfill({ json: { state: 'SUCCEEDED' } });
+  });
+  const generate = production(page).getByRole('button', { name: 'Generate Keyframe', exact: true });
+  await generate.click();
+  await polling;
+  return finish;
+}
+
+test('UI-04: An older attempt cannot replace the successor shot media or open its review', async ({ page }) => {
+  const filmId = await approveFixtureStory(page);
+  await openProduction(page);
+  await expect(production(page).getByTestId('image-preview-panel')).toBeVisible();
+  const firstRow = production(page).locator('[data-testid^="matrix-row-"]').first();
+  const rowId = (await firstRow.getAttribute('data-testid'))!;
+  const shotId = rowId.replace('matrix-row-', '');
+  const finish = await holdKeyframeCompletion(page, filmId);
+
+  await page.getByTestId('pipeline-stepper').getByRole('button', { name: /Story & Bible/ }).click();
+  await story(page).getByLabel('Shot prompt', { exact: true }).fill('Successor shot prompt');
+  await story(page).getByRole('button', { name: 'Save new revision', exact: true }).click();
+  await expect(page.getByTestId('story-state')).toHaveText('DRAFT');
+  const board = await (await page.request.get(`/api/films/${filmId}/storyboard`)).json();
+  const successorShotRevisionId = board.revision.shotRevisions[shotId].id;
+  await page.route(`**/api/films/${filmId}/shots/${shotId}/assets`, route => route.fulfill({ json: [{
+    kind: 'IMAGE', shotRevisionId: successorShotRevisionId, latestReviewDecision: 'APPROVED', isSelected: true,
+  }] }));
+  await story(page).getByRole('button', { name: 'Mark planned', exact: true }).click();
+  await story(page).getByRole('button', { name: 'Submit for review', exact: true }).click();
+  await approveStoryViaDialog(page);
+  await openProduction(page);
+  const successorRow = production(page).getByTestId(rowId);
+  await expect(successorRow).toContainText('APPROVED');
+
+  finish();
+  await expect(production(page).getByRole('button', { name: 'Generate Keyframe', exact: true })).toBeEnabled();
+  await expect(page.getByText('Keyframe Review & Approval', { exact: true })).toHaveCount(0);
+  await expect(successorRow).toContainText('APPROVED');
+});
+
+test('UI-04: A completed attempt releases Generate while its media refresh is pending', async ({ page }) => {
+  const filmId = await approveFixtureStory(page);
+  await openProduction(page);
+  await expect(production(page).getByTestId('image-preview-panel')).toBeVisible();
+  const finish = await holdKeyframeCompletion(page, filmId);
+  const attemptsUrl = `**/api/films/${filmId}/shots/*/attempts`;
+  await page.route(attemptsUrl, () => { /* Keep terminal media refresh pending. */ });
+  const refreshing = page.waitForRequest(attemptsUrl);
+
+  finish();
+  await refreshing;
+  const review = page.getByRole('dialog', { name: 'Keyframe Review & Approval' });
+  await expect(review).toBeVisible();
+  await review.getByRole('button', { name: 'Close dialog', exact: true }).click();
+  await expect(production(page).getByRole('button', { name: 'Generate Keyframe', exact: true })).toBeEnabled();
 });
 
 test('UI-04 (7): Go to Keyframe on Shot N opens Shot N inspector in keyframe lens even when Shot M is selected', async ({ page }) => {

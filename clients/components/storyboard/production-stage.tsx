@@ -119,6 +119,7 @@ export function ProductionStage({
   const [filter, setFilter] = useState<ProductionMatrixFilter>('ALL');
 
   const isStoryApproved = board?.active?.state === 'APPROVED';
+  const activeEvidence = board?.revision?.id === board?.active?.id ? board : null;
 
   const matrixRows = useMemo<MatrixRowData[]>(() => {
     if (!content) return [];
@@ -138,14 +139,14 @@ export function ProductionStage({
           previousShot,
           s,
           content.storyBible,
-          board?.waivers ?? [],
+          activeEvidence?.waivers ?? [],
           flatIndex,
-          dirty,
-          board?.validation?.findings ?? [],
+          false,
+          activeEvidence?.validation?.findings ?? [],
         );
         const continuityMismatchCount = diffRows.filter(r => r.status === 'MISMATCH').length;
         const continuityWaivedCount = diffRows.filter(r => r.status === 'WAIVED').length;
-        const shotRev = board?.revision?.shotRevisions[s.id];
+        const shotRev = board?.active?.shotRevisions[s.id];
 
         rows.push({
           shotId: s.id,
@@ -161,7 +162,7 @@ export function ProductionStage({
       }
     }
     return rows;
-  }, [board, content, dirty, shotMediaMap]);
+  }, [activeEvidence, board, content, shotMediaMap]);
 
   const flatShotRefs = useMemo<FlatShotRef[]>(
     () => matrixRows.map(r => ({ shotId: r.shotId, scene: r.sceneIndex, shot: r.shotIndex })),
@@ -225,7 +226,7 @@ export function ProductionStage({
   const activeRow =
     matrixRows.find(r => r.sceneIndex === selected.scene && r.shotIndex === selected.shot) ?? matrixRows[0];
   const activeShot = content.scenes[activeRow.sceneIndex]?.shots[activeRow.shotIndex];
-  const activeShotRev = board?.revision ? board.revision.shotRevisions[activeRow.shotId] : null;
+  const activeShotRev = board?.active?.shotRevisions[activeRow.shotId];
   const activeMedia = activeRow.media;
   const activeKeyframeRequired = activeRow.keyframeRequirement === 'REQUIRED';
   const isVideoBlockedByKeyframe = !activeMedia.keyframeApproved;
@@ -258,10 +259,10 @@ export function ProductionStage({
         previousShot,
         activeShot,
         content.storyBible,
-        board?.waivers ?? [],
+        activeEvidence?.waivers ?? [],
         activeRow.flatIndex,
-        dirty,
-        board?.validation?.findings ?? [],
+        false,
+        activeEvidence?.validation?.findings ?? [],
       )
     : [];
 
