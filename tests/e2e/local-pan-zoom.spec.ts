@@ -1,7 +1,14 @@
-import { expect, test, type Cookie } from '@playwright/test';
+import { expect, test, type Cookie, type Locator } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { openProduction, production } from './helpers';
-import { approveStoryViaDialog } from './helpers/dialogs';
+
+test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+
+/** Checks that a mobile action is fully visible and has a 44px touch target. */
+async function expectMobileAction(action: Locator) {
+  await expect(action).toBeInViewport({ ratio: 1 });
+  expect((await action.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+}
 
 const token = 'test-only-operator-token-32-bytes-minimum';
 let cookies: Cookie[] = [];
@@ -28,7 +35,7 @@ test.beforeAll(async ({ browser }) => {
   }
 });
 
-test('LP-AT-07: REPLAY keyframe -> LIVE LOCAL_PAN_ZOOM video render -> VideoReviewModal lineage & $0.00 spent', async ({ page }) => {
+test('LP-AT-07 / UI-06: approve a REPLAY keyframe and local video at 390px with $0.00 spent', async ({ page }, testInfo) => {
   test.setTimeout(120000);
   await page.context().addCookies(cookies);
 
@@ -57,16 +64,34 @@ test('LP-AT-07: REPLAY keyframe -> LIVE LOCAL_PAN_ZOOM video render -> VideoRevi
   await expect(page.getByTestId('story-state')).toHaveText('PLANNED');
   await page.getByRole('button', { name: 'Submit for review', exact: true }).click();
   await expect(page.getByTestId('story-state')).toHaveText('IN_REVIEW');
-  await approveStoryViaDialog(page);
+  await page.getByRole('button', { name: 'Approve story', exact: true }).click();
+  const storyApproval = page.getByRole('dialog', { name: /^Approve story revision/ });
+  const confirmStory = storyApproval.getByRole('button', { name: 'Confirm approval', exact: true });
+  await expectMobileAction(confirmStory);
+  await page.screenshot({ path: testInfo.outputPath('01-story-approval.png') });
+  await confirmStory.click();
   await expect(page.getByTestId('story-state')).toHaveText('APPROVED');
   await openProduction(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: testInfo.outputPath('02-production.png') });
+  const firstShot = production(page).locator('[data-testid^="matrix-row-"]').first();
+  await firstShot.getByRole('button', { name: 'Go to Keyframe', exact: true }).click();
+  const inspector = production(page).getByTestId('production-inspector');
+  await expect(inspector).toBeFocused();
+  await expect(inspector.getByRole('heading', { name: 'Shot 1 of 8', exact: true })).toBeInViewport({ ratio: 1 });
 
   // 2. Generate REPLAY Keyframe on Shot 1 (auto-opens KeyframeReviewModal on completion) and approve it
   await production(page).getByRole('button', { name: 'Generate Keyframe', exact: true }).click();
   const kfApproveBtn = page.getByRole('button', { name: 'Approve Keyframe', exact: true });
   await expect(kfApproveBtn).toBeEnabled({ timeout: 30000 });
+  await expectMobileAction(kfApproveBtn);
+  const keyframeReview = page.getByRole('dialog', { name: 'Keyframe Review & Approval' });
+  await expect(keyframeReview.getByRole('img', { name: 'Keyframe preview 9:16' })).toBeInViewport();
+  await expect(keyframeReview.getByText('REPLAY · PRE-RECORDED FIXTURES')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('03-keyframe-review.png') });
   await kfApproveBtn.click();
-  await expect(page.getByText('✓ Keyframe approved — video generation enabled')).toBeVisible();
+  await expect(page.getByText('Keyframe approved — video generation enabled', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
 
   // 3. Toggle to LIVE mode and verify remote I2V providers are gated
@@ -101,11 +126,30 @@ test('LP-AT-07: REPLAY keyframe -> LIVE LOCAL_PAN_ZOOM video render -> VideoRevi
 
   const videoEl = dialog.locator('video');
   await expect(videoEl).toBeVisible();
+  await expect(videoEl).toBeInViewport();
   const videoSrc = await videoEl.getAttribute('src');
   expect(videoSrc).toMatch(/^\/api\/assets\/.+\/media$/);
   const mediaRes = await page.request.get(videoSrc!);
   expect(mediaRes.status()).toBe(200);
   expect(mediaRes.headers()['content-type']).toContain('video/mp4');
+  await expect.poll(() => videoEl.evaluate(video => video.readyState)).toBeGreaterThanOrEqual(2);
+  const approveVideo = dialog.getByRole('button', { name: 'Approve Video', exact: true });
+  await expectMobileAction(approveVideo);
+  await videoEl.evaluate(video => { video.pause(); });
+  await page.screenshot({ path: testInfo.outputPath('04-video-review.png') });
+
+  await dialog.getByRole('button', { name: 'Reject Video…', exact: true }).click();
+  const rejection = page.getByRole('dialog', { name: 'Reject Video', exact: true });
+  const confirmRejection = rejection.getByRole('button', { name: 'Confirm Rejection', exact: true });
+  await expect(confirmRejection).toBeDisabled();
+  await rejection.getByRole('textbox').fill('The camera move distracts from the lamp.');
+  await expectMobileAction(confirmRejection);
+  await page.screenshot({ path: testInfo.outputPath('05-rejection-reason.png') });
+  await rejection.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(rejection).toBeHidden();
+  await expect(approveVideo).toBeEnabled();
+  await approveVideo.click();
+  await expect(dialog.getByText('Approved video selected for timeline assembly', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Done', exact: true }).click();
 
   // 6. Verify $0.00 Spent / Reserved / Pending on Budget page

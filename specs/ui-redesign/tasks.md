@@ -12,7 +12,7 @@ Source: [spec](spec.md)
 | UI-03 | R1 | REQUIRED (depends on UI-02) | `StoryStage`: phase-grouped actions, top findings drawer, 5-group Bible cards with reference thumbnails, `computeGate1`, $N-1 \rightarrow N$ continuity strip, Impact Preview | `gate1.test.mjs` (7/7), `typecheck`, `lint`, `build`, `test:boundary` (2/2), `test:guardrails` (4/4), `check:evidence` (40 docs), Playwright E2E (26/26 across 6 suites) PASS (`UI-AT-05`) | DONE |
 | UI-04 | R1 | REQUIRED (depends on UI-03) | [UI-04 Plan](ui-04-plan.md): `ProductionStage` matrix (Continuity / Keyframe / Video) + side-by-side inspector + prev/next shot navigation + D1–D7 stage split | `production-stage.test.mjs` (4/4), `@nolen/contracts` (24/24), `typecheck`, `lint`, `build`, `test:boundary` (2/2), `test:guardrails` (4/4), `check:evidence` (41 docs), Playwright E2E (33/33 across 6 suites, `ui-navigation.spec.ts` 11 covering UI-04 cases 1–9) PASS | DONE |
 | UI-05 | R2 | DEFERRED (optional) | `/dashboard` + `GET /api/films` | PG16 + E2E | DEFERRED |
-| UI-06 | R2 | REQUIRED (depends on UI-04) | Mobile (`390px`) review/approve polish, Anti-Slop audit, evidence check | `pnpm check:evidence`, screenshots | PENDING |
+| UI-06 | R2 | REQUIRED (depends on UI-04) | Mobile (`390px`) review/approve polish, Anti-Slop audit, evidence check | `pnpm check:evidence` PASS, five reviewed screenshots, Compose E2E 35/35 on six suites | DONE |
 
 ### Test-First Evidence (R0 / R1)
 
@@ -137,8 +137,42 @@ Other gates: **PASS** for Docker build, web typecheck and lint, client unit test
 - [StoryboardWorkspace](../../clients/components/storyboard.tsx) and [ProductionStage](../../clients/components/storyboard/production-stage.tsx) render the saved production projection and map the selected shot by ID.
 - [useStoryboardState](../../clients/components/storyboard/use-storyboard-state.ts) uses saved specs for previews and dispatch, scopes media results to their story and shot revision, and handles terminal attempt status before the media refresh finishes.
 
+### UI-06 short plan
+
+[DECIDED] Scope is Producer review and approval at 390 CSS pixels, covering the Story confirmation, Production navigation, keyframe and video review, and rejection reason. Sources are [UI-001 spec](spec.md), [DESIGN.md](../../docs/design/DESIGN.md) and [DEC-P01](../../docs/PRD/PRD_AI_Short_Film_Assistant_v1.0.md#16-dec-p01--ai-co-pilot-operating-model-approved-2026-11-18).
+
+1. Verify the existing review flow at 390px. Keep the preview and review controls reachable without horizontal scrolling. Use a persistent action area in each asset review and a viewport-bounded reason dialog.
+2. Audit the touched flows against DESIGN.md §5 and keep Story, Attempt, and Asset Review states distinct. Check touch targets, focus and mobile inspector navigation.
+3. Exercise the 390px approval/rejection paths in the existing Playwright suites, capture screenshots, and run all six suites on isolated Compose PG16 with worker and shared media storage. Record actual results before closing UI-06.
+
+#### UI-06 Anti-Slop audit
+
+The audit covers Story approval confirmation, Production matrix and inspector, keyframe/video review, and the rejection reason dialog. Criteria are from [DESIGN.md §5](../../docs/design/DESIGN.md#5-non-negotiable-anti-slop-craft-floor).
+
+| Criterion | Observed change |
+|---|---|
+| Matte surfaces | Zinc panels and fine borders, amber primary actions, rose rejection actions. The budget's reserved stripe retains its financial meaning. |
+| Honest metrics and mode | Review decisions, attempt state, and budget remain distinct. Removed the repeated Production mode badge and retained the pinned shell badge. Keyframe review identifies REPLAY fixtures from asset provenance. |
+| Purposeful grouping | The media and metadata scroll inside the review panel. The approval controls stay outside that scrolling area. Video history uses simple dividers instead of individually framed rows. |
+| Loading feedback | Asset loading uses an aspect-ratio-matched skeleton and a screen-reader status. Existing generation stays asynchronous. |
+| Icons and touch targets | Review and dismissal use existing outlined icons with accessible names. Approval, rejection, and dialog close targets are 44px. Selecting a mobile matrix row moves focus to the named inspector region. |
+
+#### UI-06 mobile evidence
+
+Chromium touch viewport at 390 × 844 CSS pixels. The blue media is the repository REPLAY fixture and a local FFmpeg render made from that fixture.
+
+- [Story approval](../../docs/design/evidence/ui-06/01-story-approval.png)
+- [Production matrix](../../docs/design/evidence/ui-06/02-production.png)
+- [Keyframe review](../../docs/design/evidence/ui-06/03-keyframe-review.png)
+- [Video review](../../docs/design/evidence/ui-06/04-video-review.png)
+- [Rejection reason](../../docs/design/evidence/ui-06/05-rejection-reason.png)
+
+[LP-AT-07 / UI-06](../../tests/e2e/local-pan-zoom.spec.ts) exercises confirmation, Production navigation without horizontal overflow, 44px actions in the viewport, keyframe approval, rejection reason validation and cancellation, and local video approval. On baseline `d504aa6`, the first confirm target measured 40px against the 44px assertion.
+
+`pnpm test:e2e '--reporter=line,json'` **PASS** on `ui06-e2e` (PostgreSQL 16, worker, shared media storage), 35/35 in 2.1 minutes across all six suites. The final application image used `d504aa6` plus the scoped UI-06 changes. The direct-database test used a dedicated loopback port. Docker build, web typecheck and lint, client unit tests (22/22), runtime boundary (2/2), server guardrails (4/4), evidence tests (4/4), and documentation evidence (41 files) also passed.
+
 ## Handoff
 
 Use the [canonical workflow](../../.agents/rules/plan-breakdown-handoff.md).
 Branch: `feature/ui-redesign` (branched from `origin/main@55cc2aa`, Phase 1 committed at `47f34d4`, Phase 2 committed at `66104af`, Phase 3 committed at `5479931`).
-Phase 4 (`UI-04`) completes the Story & Bible vs Production stage split (`D1`–`D7`), unblocked for Phase 6 (`UI-06`).
+Phase 6 (`UI-06`) completes the 390px review polish. The mobile evidence uses Chromium touch emulation.

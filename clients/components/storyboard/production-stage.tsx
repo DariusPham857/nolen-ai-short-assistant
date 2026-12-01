@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   formatMicros,
   type GenerationPreviewResponse,
@@ -26,10 +26,9 @@ import { Button } from '../ui/button';
 import {
   AssetReviewBadge,
   AttemptStateBadge,
-  ExecutionModeBadge,
   KeyframePolicyBadge,
 } from '../workstation/state-badges';
-import { CheckCircleIcon, FilmIcon, ImageIcon, LockIcon } from '../workstation/icons';
+import { CheckCircleIcon, FilmIcon, ImageIcon, LockIcon, XIcon } from '../workstation/icons';
 import type { PendingAttempt, RateCardSummary } from './use-storyboard-state';
 
 const selectClass = 'w-full rounded border border-zinc-700 bg-zinc-950 px-2 py-1 text-xs text-zinc-100 h-8';
@@ -117,6 +116,15 @@ export function ProductionStage({
   onOpenVideoModal,
 }: ProductionStageProps) {
   const [filter, setFilter] = useState<ProductionMatrixFilter>('ALL');
+  const inspectorRef = useRef<HTMLDivElement>(null);
+
+  /** On stacked layouts, bring the selected shot's review controls into reach. */
+  function focusMobileInspector() {
+    if (window.matchMedia('(min-width: 768px)').matches) return;
+    const inspector = inspectorRef.current;
+    inspector?.scrollIntoView({ block: 'start' });
+    inspector?.focus({ preventScroll: true });
+  }
 
   const isStoryApproved = board?.active?.state === 'APPROVED';
   const activeEvidence = board?.revision?.id === board?.active?.id ? board : null;
@@ -182,7 +190,6 @@ export function ProductionStage({
       >
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-3">
           <h1 className="text-2xl font-bold">Production</h1>
-          <ExecutionModeBadge mode={executionMode} />
         </div>
         <div
           data-testid="production-lock-banner"
@@ -282,7 +289,6 @@ export function ProductionStage({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <ExecutionModeBadge mode={executionMode} />
           <Button type="button" variant="outline" onClick={onGoToStory} className="text-xs h-8 border-zinc-700">
             ← Story &amp; Bible
           </Button>
@@ -330,10 +336,10 @@ export function ProductionStage({
       </div>
 
       {/* Main Split Workstation: Matrix (Left) + Inspector (Right) */}
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(360px,1fr)] items-start">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(360px,1fr)] items-start">
         {/* Shot Readiness Matrix */}
         <div className="rounded-lg border border-zinc-800 bg-zinc-900/40 overflow-hidden" data-testid="production-matrix">
-          <div className="grid grid-cols-[minmax(120px,1fr)_minmax(96px,0.8fr)_minmax(140px,1fr)_minmax(180px,1.2fr)] gap-2 border-b border-zinc-800 bg-zinc-950/70 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+          <div className="hidden md:grid grid-cols-[minmax(120px,1fr)_minmax(96px,0.8fr)_minmax(140px,1fr)_minmax(180px,1.2fr)] gap-2 border-b border-zinc-800 bg-zinc-950/70 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
             <span>Shot</span>
             <span>Continuity</span>
             <span>Keyframe</span>
@@ -363,7 +369,10 @@ export function ProductionStage({
                     <button
                       type="button"
                       aria-pressed={isSelected}
-                      onClick={() => onSelectShot(row.shotId)}
+                      onClick={() => {
+                        onSelectShot(row.shotId);
+                        focusMobileInspector();
+                      }}
                       className={`text-left rounded px-2 py-1.5 border transition-colors ${
                         isSelected
                           ? 'border-amber-500/70 bg-zinc-950/90 text-amber-200'
@@ -378,6 +387,7 @@ export function ProductionStage({
 
                     {/* Continuity Cell */}
                     <div className="space-y-1 text-xs">
+                      <span className="mr-2 text-xs text-zinc-400 md:hidden">Continuity</span>
                       {row.continuityMismatchCount > 0 ? (
                         <span className="inline-flex items-center rounded border border-rose-700/60 bg-rose-950/50 px-1.5 py-0.5 text-[10px] font-mono text-rose-300">
                           {row.continuityMismatchCount} mismatch
@@ -396,6 +406,7 @@ export function ProductionStage({
 
                     {/* Keyframe Cell */}
                     <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-xs text-zinc-400 md:hidden">Keyframe</span>
                       {row.media.keyframeMediaUrl ? (
                         <img
                           src={row.media.keyframeMediaUrl}
@@ -426,6 +437,7 @@ export function ProductionStage({
 
                     {/* Video Cell */}
                     <div className="space-y-1 min-w-0">
+                      <span className="text-xs text-zinc-400 md:hidden">Video</span>
                       {!row.media.keyframeApproved ? (
                         <div className="space-y-1">
                           <div className="flex items-center gap-1 text-[11px] text-amber-300/90">
@@ -435,8 +447,11 @@ export function ProductionStage({
                           <Button
                             type="button"
                             variant="outline"
-                            onClick={() => onGoToKeyframe(row.shotId)}
-                            className="h-6 px-2 text-[11px] border-amber-700/60 text-amber-300 hover:bg-amber-950/40"
+                            onClick={() => {
+                              onGoToKeyframe(row.shotId);
+                              focusMobileInspector();
+                            }}
+                            className="h-11 px-3 text-xs border-amber-700/60 text-amber-300 hover:bg-amber-950/40 md:h-6 md:px-2 md:text-[11px]"
                           >
                             Go to Keyframe
                           </Button>
@@ -479,8 +494,12 @@ export function ProductionStage({
 
         {/* Right Side-by-Side Inspector */}
         <div
+          ref={inspectorRef}
+          tabIndex={-1}
+          role="region"
+          aria-label="Shot inspector"
           data-testid="production-inspector"
-          className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-4 space-y-4"
+          className="min-w-0 scroll-mt-56 rounded-lg border border-zinc-800 bg-zinc-900/50 p-3 space-y-4 sm:p-4"
         >
           {/* Inspector Header + Prev/Next Navigation */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
@@ -664,7 +683,7 @@ export function ProductionStage({
                 </p>
               )}
 
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
                   type="button"
@@ -677,7 +696,7 @@ export function ProductionStage({
                     previewLoadingKind === 'IMAGE'
                   }
                   onClick={() => void onFetchPreview('IMAGE')}
-                  className="text-xs h-8 border-zinc-700"
+                  className="h-11 text-xs border-zinc-700 sm:h-8"
                 >
                   {previewLoadingKind === 'IMAGE' ? 'Previewing…' : 'Preview Keyframe'}
                 </Button>
@@ -696,7 +715,7 @@ export function ProductionStage({
                     )
                   }
                   onClick={() => void onGenerate('IMAGE')}
-                  className="flex-1 text-xs h-8 border-zinc-700 hover:border-zinc-500"
+                  className="h-11 flex-1 text-xs border-zinc-700 hover:border-zinc-500 sm:h-8"
                 >
                   {generatingKind === 'IMAGE' ? `Generating (${generatingProgress})…` : 'Generate Keyframe'}
                 </Button>
@@ -705,7 +724,7 @@ export function ProductionStage({
                     variant="outline"
                     type="button"
                     onClick={onOpenKeyframeModal}
-                    className="text-xs h-8 border-amber-600/50 text-amber-300 hover:bg-amber-950/40"
+                    className="h-11 text-xs border-amber-600/50 text-amber-300 hover:bg-amber-950/40 sm:h-8"
                   >
                     Review KF
                   </Button>
@@ -834,7 +853,7 @@ export function ProductionStage({
                 </p>
               ) : null}
 
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
                   type="button"
@@ -848,7 +867,7 @@ export function ProductionStage({
                     previewLoadingKind === 'VIDEO'
                   }
                   onClick={() => void onFetchPreview('VIDEO')}
-                  className="text-xs h-8 border-zinc-700"
+                  className="h-11 text-xs border-zinc-700 sm:h-8"
                 >
                   {previewLoadingKind === 'VIDEO' ? 'Previewing…' : 'Preview Video'}
                 </Button>
@@ -869,7 +888,7 @@ export function ProductionStage({
                     )
                   }
                   onClick={() => void onGenerate('VIDEO')}
-                  className="flex-1 text-xs h-8 border-zinc-700 hover:border-zinc-500 disabled:opacity-50"
+                  className="h-11 flex-1 text-xs border-zinc-700 hover:border-zinc-500 disabled:opacity-50 sm:h-8"
                 >
                   {generatingKind === 'VIDEO' ? `Generating (${generatingProgress})…` : 'Generate Video'}
                 </Button>
@@ -878,7 +897,7 @@ export function ProductionStage({
                     variant="outline"
                     type="button"
                     onClick={onOpenVideoModal}
-                    className="text-xs h-8 border-amber-600/50 text-amber-300 hover:bg-amber-950/40"
+                    className="h-11 text-xs border-amber-600/50 text-amber-300 hover:bg-amber-950/40 sm:h-8"
                   >
                     Review Video
                   </Button>
@@ -990,9 +1009,10 @@ export function ProductionStage({
                   <button
                     type="button"
                     onClick={() => setGenerationError(null)}
-                    className="text-zinc-500 hover:text-zinc-300 ml-2"
+                    aria-label="Dismiss generation error"
+                    className="ml-2 flex size-11 shrink-0 items-center justify-center rounded text-zinc-300 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-amber-400"
                   >
-                    ✕
+                    <XIcon />
                   </button>
                 </div>
               </div>

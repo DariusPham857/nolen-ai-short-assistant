@@ -323,12 +323,13 @@ export function StoryStage({
               disabled={disabled || dirty || !gate1.canApprove}
               title={!gate1.canApprove ? gate1.blockingReasons[0] : undefined}
               onClick={onApproveStory}
+              className="h-11"
             >
               Approve story
             </Button>
           )}
           {board?.active?.state === 'APPROVED' && !historical && (
-            <Button type="button" onClick={onGoToProduction}>
+            <Button type="button" onClick={onGoToProduction} className="h-11">
               Go to Production →
             </Button>
           )}

@@ -192,11 +192,11 @@ export function ReasonDialog({
           onCancel();
         }
       }}
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-2 backdrop-blur-sm sm:p-4"
     >
       <form
         onSubmit={handleSubmit}
-        className={`w-full max-w-md rounded-lg border ${borderTone} bg-zinc-950 p-6 text-zinc-100 shadow-2xl space-y-4`}
+        className={`max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-lg border ${borderTone} bg-zinc-950 p-4 text-zinc-100 shadow-2xl space-y-4 sm:p-6`}
       >
         <header className="flex items-start justify-between gap-3 border-b border-zinc-800 pb-3">
           <div className="flex items-start gap-2.5 min-w-0">
@@ -214,7 +214,7 @@ export function ReasonDialog({
             disabled={busy}
             onClick={onCancel}
             aria-label="Close dialog"
-            className="rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:pointer-events-none disabled:opacity-50"
+            className="flex size-11 shrink-0 items-center justify-center rounded text-zinc-300 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-amber-400 disabled:pointer-events-none disabled:opacity-50"
           >
             <XIcon className="size-4" />
           </button>
@@ -244,7 +244,7 @@ export function ReasonDialog({
                 if (submitError) setSubmitError(null);
               }}
               placeholder={reasonPlaceholder}
-              className="w-full rounded border border-zinc-700 bg-zinc-900 p-2.5 text-sm text-zinc-100 placeholder:text-zinc-500"
+              className="w-full rounded border border-zinc-700 bg-zinc-900 p-2.5 text-base text-zinc-100 placeholder:text-zinc-400 sm:text-sm"
             />
             <div className="flex items-center justify-between gap-2 text-[11px]">
               <p className="text-zinc-500">
@@ -264,7 +264,7 @@ export function ReasonDialog({
         )}
 
         <footer className="flex flex-wrap justify-end gap-2 border-t border-zinc-800 pt-3">
-          <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
+          <Button type="button" variant="outline" disabled={busy} onClick={onCancel} className="h-11">
             {cancelLabel}
           </Button>
           <Button
@@ -272,7 +272,7 @@ export function ReasonDialog({
             type="submit"
             variant={tone === 'danger' ? 'outline' : 'default'}
             disabled={busy || (requireReason && !validation.valid)}
-            className={confirmClass}
+            className={`h-11 ${confirmClass ?? ''}`}
           >
             {busy ? 'Submitting…' : confirmLabel}
           </Button>
