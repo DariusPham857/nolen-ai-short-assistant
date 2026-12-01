@@ -137,6 +137,12 @@ Other gates: **PASS** for Docker build, web typecheck and lint, client unit test
 - [StoryboardWorkspace](../../clients/components/storyboard.tsx) and [ProductionStage](../../clients/components/storyboard/production-stage.tsx) render the saved production projection and map the selected shot by ID.
 - [useStoryboardState](../../clients/components/storyboard/use-storyboard-state.ts) uses saved specs for previews and dispatch, scopes media results to their story and shot revision, and handles terminal attempt status before the media refresh finishes.
 
+### UI-04 approval timing in CI (R1)
+
+[CI run #120](https://github.com/DariusPham857/nolen-ai-short-assistant/actions/runs/46655407463) recorded the second Production click before the successor Storyboard refresh completed. Gate 1 still held the previous state at the click. The final failure snapshot showed the approved successor while the Story stage was still mounted.
+
+The [UI-04 regression](../../tests/e2e/ui-navigation.spec.ts) holds the approval refresh, checks that Production stays locked after the dialog closes, and waits for the visible `APPROVED` state before navigating. The original assertions still verify that the older attempt cannot replace successor media or open its review. The focused case passed 3/3 on a Compose build of `c3be4d6` with PostgreSQL 16 and the worker.
+
 ### UI-06 short plan
 
 [DECIDED] Scope is Producer review and approval at 390 CSS pixels, covering the Story confirmation, Production navigation, keyframe and video review, and rejection reason. Sources are [UI-001 spec](spec.md), [DESIGN.md](../../docs/design/DESIGN.md) and [DEC-P01](../../docs/PRD/PRD_AI_Short_Film_Assistant_v1.0.md#16-dec-p01--ai-co-pilot-operating-model-approved-2026-11-18).

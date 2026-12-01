@@ -418,7 +418,25 @@ test('UI-04: An older attempt cannot replace the successor shot media or open it
   }] }));
   await story(page).getByRole('button', { name: 'Mark planned', exact: true }).click();
   await story(page).getByRole('button', { name: 'Submit for review', exact: true }).click();
-  await approveStoryViaDialog(page);
+  await expect(story(page).getByTestId('story-state')).toHaveText('IN_REVIEW');
+  const storyboardUrl = `**/api/films/${filmId}/storyboard`;
+  let releaseApprovalRefresh!: () => void;
+  const approvalRefresh = new Promise<void>(resolve => { releaseApprovalRefresh = resolve; });
+  // Reproduce a slow approval refresh after the confirmation dialog has closed.
+  await page.route(storyboardUrl, async route => {
+    await approvalRefresh;
+    await route.continue();
+  }, { times: 1 });
+  try {
+    const approvalReloadStarted = page.waitForRequest(storyboardUrl);
+    await Promise.all([approveStoryViaDialog(page), approvalReloadStarted]);
+    await expect(story(page).getByTestId('story-state')).toHaveText('IN_REVIEW');
+    await expect(page.getByTestId('pipeline-stepper').getByRole('button', { name: /Production/ }))
+      .toHaveAttribute('title', /Approve the story/);
+  } finally {
+    releaseApprovalRefresh();
+  }
+  await expect(story(page).getByTestId('story-state')).toHaveText('APPROVED');
   await openProduction(page);
   const successorRow = production(page).getByTestId(rowId);
   await expect(successorRow).toContainText('APPROVED');
