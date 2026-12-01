@@ -1,6 +1,8 @@
 import { test, expect, type Cookie } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
+import { openProduction, production } from './helpers';
+import { approveStoryViaDialog } from './helpers/dialogs';
 
 const token = 'test-only-operator-token-32-bytes-minimum';
 let cookies: Cookie[] = [];
@@ -124,12 +126,12 @@ test('GI-AT-11: upload reference -> bind to Bible -> set camera angle -> approve
   await expect(page.getByTestId('story-state')).toHaveText('PLANNED');
   await page.getByRole('button', { name: 'Submit for review', exact: true }).click();
   await expect(page.getByTestId('story-state')).toHaveText('IN_REVIEW');
-  page.once('dialog', d => d.accept());
-  await page.getByRole('button', { name: 'Approve story', exact: true }).click();
+  await approveStoryViaDialog(page);
   await expect(page.getByTestId('story-state')).toHaveText('APPROVED');
+  await openProduction(page);
 
   // 6. Verify authoritative server preview includes LOW_ANGLE, Hero, and bound reference
-  const previewPanel = page.getByTestId('image-preview-panel');
+  const previewPanel = production(page).getByTestId('image-preview-panel');
   await expect(previewPanel).toBeVisible();
   await expect(previewPanel).toContainText('angle=LOW_ANGLE');
   await expect(previewPanel).toContainText('CHARACTER_REFERENCE');
@@ -142,7 +144,7 @@ test('GI-AT-11: upload reference -> bind to Bible -> set camera angle -> approve
     await route.fulfill({ response: realRes });
   });
 
-  await page.getByRole('button', { name: 'Generate Keyframe', exact: true }).click();
+  await production(page).getByRole('button', { name: 'Generate Keyframe', exact: true }).click();
   await expect.poll(() => admittedBody).not.toBeNull();
   expect(String(admittedBody?.expectedPreviewHash ?? '')).toMatch(/^[a-f0-9]{64}$/);
 });

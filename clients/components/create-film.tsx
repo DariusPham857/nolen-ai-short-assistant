@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { normalizeFilm, usdToMicros, formatMicros, filmDtoSchema, type CreateFilm } from '@nolen/contracts';
 import { Button } from './ui/button';
 import { Navigation } from './navigation';
+import { ReasonDialog } from './workstation/reason-dialog';
 import { errorMessage } from '../lib/api';
 
 const storageKey='nolen-pending-film';
@@ -15,6 +16,7 @@ export function CreateFilmForm() {
   const [pending,setPending]=useState<Pending|null>(null);const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [ready,setReady]=useState(false);
   const [storageBlocked,setStorageBlocked]=useState(false);
   const [draft,setDraft]=useState<CreateFilm|null>(null);
+  const [confirmAction,setConfirmAction]=useState<'cancel-pending'|'discard-unreadable'|null>(null);
   useEffect(()=>{
     try { const stored=sessionStorage.getItem(storageKey);
       if(stored){const parsed:unknown=JSON.parse(stored);
@@ -39,7 +41,7 @@ export function CreateFilmForm() {
 
   return <><div className="flex flex-wrap justify-between gap-4 mb-10"><div><p className="text-xs uppercase tracking-widest text-zinc-400 mb-2">Film / Brief</p><h1 className="text-2xl font-bold">Create Film</h1></div><Navigation/></div>
     <p className="text-zinc-400 text-sm mb-8">Set the brief and production constraints. Your Film starts as a draft.</p>
-    {pending?<section className="border border-amber-700 bg-zinc-900 rounded-lg p-6 space-y-4"><h2 className="font-semibold">Unconfirmed create request</h2><p className="text-sm text-zinc-300">{pending.payload.title} · ${formatMicros(pending.payload.budgetLimitUsdMicros)}</p><p className="text-sm text-zinc-400">A Film may already exist. Retry this request to retrieve the same Film.</p><div className="flex gap-3"><Button disabled={busy} onClick={()=>{void send(pending);}}>{busy?'Confirming…':'Retry saved request'}</Button><Button variant="outline" disabled={busy} onClick={()=>{if(window.confirm('A Film may already have been created. Cancelling does not delete it. Continue?')){sessionStorage.removeItem(storageKey);setPending(null);setError('');}}}>Cancel saved request</Button></div></section>:
+    {pending?<section className="border border-amber-700 bg-zinc-900 rounded-lg p-6 space-y-4"><h2 className="font-semibold">Unconfirmed create request</h2><p className="text-sm text-zinc-300">{pending.payload.title} · ${formatMicros(pending.payload.budgetLimitUsdMicros)}</p><p className="text-sm text-zinc-400">A Film may already exist. Retry this request to retrieve the same Film.</p><div className="flex gap-3"><Button disabled={busy} onClick={()=>{void send(pending);}}>{busy?'Confirming…':'Retry saved request'}</Button><Button variant="outline" disabled={busy} onClick={()=>setConfirmAction('cancel-pending')}>Cancel saved request</Button></div></section>:
     <form className="space-y-6 max-w-2xl" onSubmit={event=>{event.preventDefault();const form=new FormData(event.currentTarget);setError('');
       try {const payload=normalizeFilm({title:form.get('title'),brief:form.get('brief'),budgetLimitUsdMicros:usdToMicros(String(form.get('budget'))),durationTargetSeconds:Number(form.get('duration')),aspectRatio:'9:16',styleNotes:form.get('style')});
         const request={key:crypto.randomUUID(),payload};sessionStorage.setItem(storageKey,JSON.stringify(request));setPending(request);void send(request);
@@ -52,6 +54,30 @@ export function CreateFilmForm() {
       <Button type="submit" disabled={!ready||busy||storageBlocked}>Create draft Film</Button>
     </form>}
     {error&&<p role="alert" aria-label="Create Film error" className="text-sm text-rose-300 mt-5">{error}</p>}
-    {storageBlocked&&<Button variant="outline" onClick={()=>{if(window.confirm('A Film may already exist. Discard unreadable pending data?')){try{sessionStorage.removeItem(storageKey);setStorageBlocked(false);setError('');}catch{setError('Browser storage unavailable. Enable session storage to create a Film.');}}}}>Discard unreadable pending request</Button>}
+    {storageBlocked&&<Button variant="outline" onClick={()=>setConfirmAction('discard-unreadable')}>Discard unreadable pending request</Button>}
+    <ReasonDialog
+      open={confirmAction!==null}
+      title={confirmAction==='cancel-pending'?'Cancel saved Film request':'Discard unreadable pending request'}
+      description={confirmAction==='cancel-pending'?'A Film may already have been created on the server. Cancelling removes only the local retry record and does not delete any created Film.':'A Film may already exist on the server. Discard unreadable pending data from tab storage?'}
+      confirmLabel="Confirm discard"
+      tone="danger"
+      onCancel={()=>setConfirmAction(null)}
+      onConfirm={()=>{
+        if(confirmAction==='cancel-pending'){
+          sessionStorage.removeItem(storageKey);
+          setPending(null);
+          setError('');
+        } else if(confirmAction==='discard-unreadable'){
+          try {
+            sessionStorage.removeItem(storageKey);
+            setStorageBlocked(false);
+            setError('');
+          } catch {
+            setError('Browser storage unavailable. Enable session storage to create a Film.');
+          }
+        }
+        setConfirmAction(null);
+      }}
+    />
   </>;
 }

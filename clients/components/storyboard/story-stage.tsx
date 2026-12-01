@@ -1,0 +1,1109 @@
+'use client';
+import { useId } from 'react';
+import {
+  createShotSpecV2,
+  formatMicros,
+  type BibleGroup,
+  type CameraAngle,
+  type Finding,
+  type ReferenceAssetDto,
+  type ShotSpec,
+  type Storyboard,
+  type StoryContent,
+  type StoryProposalMeta,
+} from '@nolen/contracts';
+import {
+  computeContinuityDiff,
+  computeEditImpact,
+  computeGate1,
+  syncStartFromPreviousEnd,
+} from '../../lib/gate1';
+import { Button } from '../ui/button';
+import { SparklesIcon } from '../workstation/icons';
+import { ContinuityStrip } from './continuity-strip';
+import { ImpactPreviewBanner } from './impact-preview-banner';
+import { StoryBiblePanel } from './story-bible-panel';
+import { TopFindingsDrawer } from './top-findings-drawer';
+import {
+  CAMERA_ANGLES,
+  manualStory,
+  type Pending,
+  type ShotMediaSummary,
+} from './use-storyboard-state';
+
+const inputClass = 'w-full rounded border border-zinc-700 bg-zinc-950 p-2 text-sm text-zinc-100';
+
+function Field({
+  label,
+  value,
+  onChange,
+  multiline = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  multiline?: boolean;
+}) {
+  const id = useId();
+  return (
+    <div className="text-xs text-zinc-400 space-y-1">
+      <label htmlFor={id}>{label}</label>
+      {multiline ? (
+        <textarea
+          id={id}
+          className={inputClass}
+          rows={3}
+          value={value}
+          onChange={e => onChange(e.target.value)}
+        />
+      ) : (
+        <input
+          id={id}
+          className={inputClass}
+          value={value}
+          onChange={e => onChange(e.target.value)}
+        />
+      )}
+    </div>
+  );
+}
+
+export interface StoryStageProps {
+  board: Storyboard | null;
+  content: StoryContent | null;
+  budget: string;
+  error: string;
+  setError: (v: string) => void;
+  busy: boolean;
+  dirty: boolean;
+  pending: Pending | null;
+  storageBlocked: boolean;
+  historical: boolean;
+  disabled: boolean;
+  historicalValidation: boolean;
+  selected: { scene: number; shot: number };
+  setSelected: React.Dispatch<React.SetStateAction<{ scene: number; shot: number }>>;
+  proposalMeta: StoryProposalMeta | null;
+  shotMediaMap: Record<string, ShotMediaSummary>;
+  referenceAssets: ReferenceAssetDto[];
+  refLabel: string;
+  setRefLabel: (v: string) => void;
+  refSourceNote: string;
+  setRefSourceNote: (v: string) => void;
+  refLicenseUrl: string;
+  setRefLicenseUrl: (v: string) => void;
+  refRightsConfirmed: boolean;
+  setRefRightsConfirmed: (v: boolean) => void;
+  setRefFile: (f: File | null) => void;
+  refUploading: boolean;
+  refError: string | null;
+  bindSelections: Record<string, string>;
+  setBindSelections: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  addShotPrompt: { sceneIndex: number; angle: CameraAngle } | null;
+  setAddShotPrompt: React.Dispatch<React.SetStateAction<{ sceneIndex: number; angle: CameraAngle } | null>>;
+  duplicateV1Angle: CameraAngle | null;
+  setDuplicateV1Angle: React.Dispatch<React.SetStateAction<CameraAngle | null>>;
+  total: number;
+  onStartManualPlan: () => void;
+  onRequestProposal: (mode: 'FIXTURE' | 'GEMINI_FREE_PLANNER') => Promise<void>;
+  onSaveRevision: () => void;
+  onValidateStory: () => Promise<void>;
+  onMarkPlanned: () => void;
+  onSubmitReview: () => void;
+  onApproveStory: () => void;
+  onReloadRevision: () => void;
+  onRetryPending: () => void;
+  onDiscardStory: () => void;
+  onWaiveFinding: (finding: Finding) => void;
+  onLoadRevision: (revisionId: string) => Promise<void>;
+  onEdit: (change: (draft: StoryContent) => void) => void;
+  onUpdateShot: (change: (spec: ShotSpec) => void) => void;
+  onReferenceUpload: (e: React.FormEvent) => Promise<void>;
+  onBindReference: (group: BibleGroup, defId: string) => void;
+  onGoToProduction: () => void;
+}
+
+/**
+ * Staged Story Planning & Continuity Workstation (UI-03):
+ * phase-grouped toolbar, TopFindingsDrawer, computeGate1 checklist, 5-group Bible cards,
+ * N-1 -> N continuity strip, and edit Impact Preview.
+ */
+export function StoryStage({
+  board,
+  content,
+  budget,
+  error,
+  setError,
+  busy,
+  dirty,
+  pending,
+  storageBlocked,
+  historical,
+  disabled,
+  historicalValidation,
+  selected,
+  setSelected,
+  proposalMeta,
+  shotMediaMap,
+  referenceAssets,
+  refLabel,
+  setRefLabel,
+  refSourceNote,
+  setRefSourceNote,
+  refLicenseUrl,
+  setRefLicenseUrl,
+  refRightsConfirmed,
+  setRefRightsConfirmed,
+  setRefFile,
+  refUploading,
+  refError,
+  bindSelections,
+  setBindSelections,
+  addShotPrompt,
+  setAddShotPrompt,
+  duplicateV1Angle,
+  setDuplicateV1Angle,
+  total,
+  onStartManualPlan,
+  onRequestProposal,
+  onSaveRevision,
+  onValidateStory,
+  onMarkPlanned,
+  onSubmitReview,
+  onApproveStory,
+  onReloadRevision,
+  onRetryPending,
+  onDiscardStory,
+  onWaiveFinding,
+  onLoadRevision,
+  onEdit,
+  onUpdateShot,
+  onReferenceUpload,
+  onBindReference,
+  onGoToProduction,
+}: StoryStageProps) {
+  const flatShots = content?.scenes.flatMap(s => s.shots) ?? [];
+  const shot = content?.scenes[selected.scene]?.shots[selected.shot];
+  const shotRev = shot?.id && board?.revision ? board.revision.shotRevisions[shot.id] : null;
+
+  let flatIndex = 0;
+  if (content && shot) {
+    let cursor = 0;
+    for (let si = 0; si < content.scenes.length; si++) {
+      if (si === selected.scene) {
+        flatIndex = cursor + selected.shot;
+        break;
+      }
+      cursor += content.scenes[si].shots.length;
+    }
+  }
+  const previousShot = flatIndex > 0 ? (flatShots[flatIndex - 1] ?? null) : null;
+
+  const gate1 = computeGate1({ board, dirty, totalDurationSeconds: total });
+  const impact = dirty
+    ? computeEditImpact(board?.revision?.content ?? null, content, board?.active?.state ?? null, shotMediaMap)
+    : {
+        hasChanges: false,
+        willForkApprovedRevision: false,
+        affectedShots: [],
+        removedShots: [],
+        reorderedShots: [],
+        unaffectedCount: 0,
+        approvedMediaAffectedCount: 0,
+      };
+  const continuityRows =
+    shot && content
+      ? computeContinuityDiff(
+          previousShot,
+          shot,
+          content.storyBible,
+          board?.waivers ?? [],
+          flatIndex,
+          dirty,
+          board?.validation?.findings ?? [],
+        )
+      : [];
+
+  return (
+    <section aria-label="Story & Bible" data-story-workspace id="story-top" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-3">
+        <h1 className="text-2xl font-bold">Story Planning</h1>
+        <div className="flex flex-wrap gap-4 text-sm items-center">
+          <span
+            data-testid="story-state"
+            className="rounded border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-xs font-medium"
+          >
+            {historical ? 'History · ' : ''}
+            {board?.revision?.state ?? 'No plan'}
+          </span>
+          <span className="font-mono">
+            {total}s · {flatShots.length} shots · 9:16
+          </span>
+          {budget && <span className="font-mono text-zinc-400">Budget limit: ${formatMicros(budget)}</span>}
+          <span role="status" className="text-zinc-400">
+            {pending ? 'Uncertain / pending' : dirty ? 'Unsaved changes' : 'Saved'}
+          </span>
+        </div>
+      </div>
+
+      {error && (
+        <p role="alert" className="text-rose-300">
+          {error}
+        </p>
+      )}
+
+      {(pending || storageBlocked) && (
+        <div className="flex gap-3">
+          <Button disabled={busy || !pending} onClick={onRetryPending}>
+            Retry same request
+          </Button>
+          <Button variant="outline" onClick={onDiscardStory}>
+            Discard local state
+          </Button>
+        </div>
+      )}
+
+      {/* Phase-Grouped Action Bar */}
+      <div
+        data-testid="story-phase-toolbar"
+        className="flex flex-wrap items-center gap-3 rounded-lg border border-zinc-800 bg-zinc-900/50 p-3"
+      >
+        <div className="flex flex-wrap items-center gap-2 pr-3 border-r border-zinc-800">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">1. Plan</span>
+          {!content && (
+            <Button disabled={disabled} onClick={onStartManualPlan}>
+              Start manual plan
+            </Button>
+          )}
+          <Button variant="outline" disabled={disabled || dirty} onClick={() => void onRequestProposal('FIXTURE')}>
+            Load 45s fixture proposal
+          </Button>
+          <Button
+            variant="outline"
+            disabled={disabled || dirty}
+            onClick={() => void onRequestProposal('GEMINI_FREE_PLANNER')}
+            className="inline-flex items-center gap-1.5"
+          >
+            <SparklesIcon className="size-3.5 text-amber-400" />
+            <span>Generate story with Gemini</span>
+          </Button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pr-3 border-r border-zinc-800">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">2. Revision</span>
+          <Button
+            variant={dirty ? 'default' : 'outline'}
+            disabled={disabled || !dirty || !content}
+            onClick={onSaveRevision}
+          >
+            Save new revision
+          </Button>
+          <Button variant="outline" disabled={busy || Boolean(pending)} onClick={onReloadRevision}>
+            Reload current revision
+          </Button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">3. Gate 1</span>
+          <Button variant="outline" disabled={disabled || dirty || !board?.active} onClick={() => void onValidateStory()}>
+            Validate story
+          </Button>
+          {board?.active?.state === 'DRAFT' && (
+            <Button disabled={disabled || dirty} onClick={onMarkPlanned}>
+              Mark planned
+            </Button>
+          )}
+          {board?.active?.state === 'PLANNED' && (
+            <Button disabled={disabled || dirty} onClick={onSubmitReview}>
+              Submit for review
+            </Button>
+          )}
+          {board?.active?.state === 'IN_REVIEW' && (
+            <Button
+              disabled={disabled || dirty || !gate1.canApprove}
+              title={!gate1.canApprove ? gate1.blockingReasons[0] : undefined}
+              onClick={onApproveStory}
+              className="h-11"
+            >
+              Approve story
+            </Button>
+          )}
+          {board?.active?.state === 'APPROVED' && !historical && (
+            <Button type="button" onClick={onGoToProduction} className="h-11">
+              Go to Production →
+            </Button>
+          )}
+        </div>
+
+        {dirty && !disabled && (
+          <p role="status" className="w-full text-xs text-amber-300 pt-1 border-t border-zinc-800/70">
+            Unsaved edits active — click Save new revision before validating or advancing Gate 1.
+          </p>
+        )}
+        {board?.active?.state === 'IN_REVIEW' && !dirty && !gate1.canApprove && gate1.blockingReasons.length > 0 && (
+          <p role="status" className="w-full text-xs text-rose-300 pt-1 border-t border-zinc-800/70">
+            Gate 1 blocked: {gate1.blockingReasons[0]}
+          </p>
+        )}
+      </div>
+
+      {proposalMeta?.provenance.source === 'FIXTURE' && (
+        <p className="text-sm text-amber-300">
+          FIXTURE proposal — The Last Light, 45s / 8 shots. No LIVE AI inference. Review before saving.
+        </p>
+      )}
+      {proposalMeta?.provenance.source === 'LIVE_LLM' && (
+        <div
+          data-testid="proposal-banner"
+          className="rounded border border-sky-800 bg-sky-950/40 p-3 text-sm text-sky-200 space-y-2"
+        >
+          <p>
+            LIVE_LLM proposal · {proposalMeta.provenance.model} · liveInference: true. Review, edit, and save before
+            story approval.
+          </p>
+          {proposalMeta.findings.length > 0 && (
+            <div className="text-xs space-y-1">
+              <p className="font-semibold text-amber-300">
+                Proposal continuity findings ({proposalMeta.findings.length})
+                {proposalMeta.findingsStale ? ' · stale (edited since proposal)' : ''}:
+              </p>
+              <ul className="list-disc pl-5 space-y-0.5 text-zinc-300">
+                {proposalMeta.findings.map(f => (
+                  <li key={f.fingerprint}>
+                    [{f.severity}] {f.code}: {f.message}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
+      {dirty && <ImpactPreviewBanner impact={impact} currentRevisionNo={board?.active?.revisionNo} />}
+
+      <TopFindingsDrawer
+        board={board}
+        gate1={gate1}
+        disabled={disabled}
+        dirty={dirty}
+        historicalValidation={historicalValidation}
+        onWaiveFinding={onWaiveFinding}
+      />
+
+      {content && (
+        <fieldset disabled={disabled} className="grid gap-6 xl:grid-cols-[220px_minmax(0,1fr)_minmax(280px,1fr)]">
+          <legend className="sr-only">Storyboard editor</legend>
+
+          {/* Left Pane: Scene & Shot Tree */}
+          <aside className="space-y-4 border-r border-zinc-800 pr-4">
+            <h2 className="font-semibold">Scenes and shots</h2>
+            {content.scenes.map((scene, si) => (
+              <section key={scene.clientRef} className="space-y-2">
+                <Field
+                  label={`Scene ${si + 1} title`}
+                  value={scene.title}
+                  onChange={v =>
+                    onEdit(c => {
+                      c.scenes[si].title = v;
+                    })
+                  }
+                />
+                {scene.shots.map((s, qi) => {
+                  const m = s.id ? shotMediaMap[s.id] : undefined;
+                  return (
+                    <button
+                      type="button"
+                      key={s.clientRef}
+                      aria-pressed={selected.scene === si && selected.shot === qi}
+                      onClick={() => setSelected({ scene: si, shot: qi })}
+                      className={`flex items-center justify-between w-full text-left rounded px-2 py-2 text-sm ${
+                        selected.scene === si && selected.shot === qi ? 'bg-zinc-800 text-amber-300' : 'text-zinc-400'
+                      }`}
+                    >
+                      <span>
+                        Shot {qi + 1} · {s.spec.durationSeconds}s
+                      </span>
+                      <span className="flex items-center gap-1 text-[10px] font-mono">
+                        {m?.keyframeApproved ? (
+                          <span
+                            className="bg-emerald-950/80 text-emerald-400 px-1 py-0.5 rounded border border-emerald-800/60"
+                            title="Keyframe approved"
+                          >
+                            KF✓
+                          </span>
+                        ) : m?.keyframePending ? (
+                          <span
+                            className="bg-amber-950/80 text-amber-400 px-1 py-0.5 rounded border border-amber-800/60"
+                            title="Keyframe pending review"
+                          >
+                            KF?
+                          </span>
+                        ) : null}
+                        {m?.videoApproved ? (
+                          <span
+                            className="bg-emerald-950/80 text-emerald-400 px-1 py-0.5 rounded border border-emerald-800/60"
+                            title="Video approved"
+                          >
+                            VID✓
+                          </span>
+                        ) : m?.videoPending ? (
+                          <span
+                            className="bg-amber-950/80 text-amber-400 px-1 py-0.5 rounded border border-amber-800/60"
+                            title="Video pending review"
+                          >
+                            VID?
+                          </span>
+                        ) : null}
+                      </span>
+                    </button>
+                  );
+                })}
+                <Button variant="outline" onClick={() => setAddShotPrompt({ sceneIndex: si, angle: 'EYE_LEVEL' })}>
+                  Add shot
+                </Button>
+                {addShotPrompt && addShotPrompt.sceneIndex === si && (
+                  <div className="space-y-2 rounded border border-amber-700/60 bg-zinc-900/70 p-2 text-xs">
+                    <label className="block">
+                      New shot camera angle
+                      <select
+                        className={inputClass}
+                        value={addShotPrompt.angle}
+                        onChange={e => setAddShotPrompt({ ...addShotPrompt, angle: e.target.value as CameraAngle })}
+                      >
+                        {CAMERA_ANGLES.map(a => (
+                          <option key={a} value={a}>
+                            {a}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          onEdit(draft => {
+                            const baseSpec = structuredClone(
+                              draft.scenes[si].shots[0]?.spec ?? manualStory('New shot').scenes[0].shots[0].spec,
+                            );
+                            const nextSpec = createShotSpecV2({
+                              ...baseSpec,
+                              camera: {
+                                angle: addShotPrompt.angle,
+                                framing: baseSpec.camera.framing,
+                                movement: baseSpec.camera.movement,
+                              },
+                            });
+                            draft.scenes[si].shots.push({ clientRef: `shot-${crypto.randomUUID()}`, spec: nextSpec });
+                          });
+                          setAddShotPrompt(null);
+                        }}
+                      >
+                        Confirm add shot
+                      </Button>
+                      <Button type="button" variant="outline" onClick={() => setAddShotPrompt(null)}>
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                <Button
+                  variant="outline"
+                  disabled={content.scenes.length < 2}
+                  onClick={() => {
+                    onEdit(c => {
+                      c.scenes.splice(si, 1);
+                    });
+                    setSelected({ scene: 0, shot: 0 });
+                  }}
+                >
+                  Remove scene
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={si === 0}
+                  onClick={() => {
+                    onEdit(c => {
+                      [c.scenes[si - 1], c.scenes[si]] = [c.scenes[si], c.scenes[si - 1]];
+                    });
+                    setSelected({ scene: 0, shot: 0 });
+                  }}
+                >
+                  Move scene up
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={si === content.scenes.length - 1}
+                  onClick={() => {
+                    onEdit(c => {
+                      [c.scenes[si + 1], c.scenes[si]] = [c.scenes[si], c.scenes[si + 1]];
+                    });
+                    setSelected({ scene: 0, shot: 0 });
+                  }}
+                >
+                  Move scene down
+                </Button>
+              </section>
+            ))}
+            <Button
+              variant="outline"
+              onClick={() =>
+                onEdit(c => {
+                  const scene = manualStory('New shot').scenes[0];
+                  scene.shots[0].spec = structuredClone(c.scenes[0].shots[0]?.spec ?? scene.shots[0].spec);
+                  scene.clientRef = `scene-${crypto.randomUUID()}`;
+                  scene.shots[0].clientRef = `shot-${crypto.randomUUID()}`;
+                  c.scenes.push(scene);
+                })
+              }
+            >
+              Add scene
+            </Button>
+          </aside>
+
+          {/* Center Pane: Script & 5-Group Story Bible */}
+          <section aria-label="Script and Story Bible" className="space-y-6 min-w-0">
+            <Field
+              label="Script"
+              value={content.script}
+              onChange={v =>
+                onEdit(c => {
+                  c.script = v;
+                })
+              }
+              multiline
+            />
+            <StoryBiblePanel
+              storyBible={content.storyBible}
+              referenceAssets={referenceAssets}
+              refLabel={refLabel}
+              setRefLabel={setRefLabel}
+              refSourceNote={refSourceNote}
+              setRefSourceNote={setRefSourceNote}
+              refLicenseUrl={refLicenseUrl}
+              setRefLicenseUrl={setRefLicenseUrl}
+              refRightsConfirmed={refRightsConfirmed}
+              setRefRightsConfirmed={setRefRightsConfirmed}
+              setRefFile={setRefFile}
+              refUploading={refUploading}
+              refError={refError}
+              bindSelections={bindSelections}
+              setBindSelections={setBindSelections}
+              onReferenceUpload={onReferenceUpload}
+              onBindReference={onBindReference}
+              onEditBible={change =>
+                onEdit(c => {
+                  change(c.storyBible);
+                })
+              }
+            />
+          </section>
+
+          {/* Right Pane: Shot Inspector, Continuity Strip & Slotted Production Panel */}
+          <aside className="space-y-4 min-w-0">
+            <h2 className="font-semibold">Shot inspector</h2>
+            {shot && (
+              <>
+                <Field
+                  label="Shot prompt"
+                  value={shot.spec.prompt}
+                  onChange={v =>
+                    onUpdateShot(s => {
+                      s.prompt = v;
+                    })
+                  }
+                  multiline
+                />
+                <Field
+                  label="Negative prompt"
+                  value={shot.spec.negativePrompt}
+                  onChange={v =>
+                    onUpdateShot(s => {
+                      s.negativePrompt = v;
+                    })
+                  }
+                  multiline
+                />
+                <label className="block text-sm">
+                  Duration seconds
+                  <input
+                    className={inputClass}
+                    type="number"
+                    min={1}
+                    max={60}
+                    value={shot.spec.durationSeconds}
+                    onChange={e =>
+                      onUpdateShot(s => {
+                        s.durationSeconds = Number(e.target.value);
+                      })
+                    }
+                  />
+                </label>
+                <label className="block text-sm">
+                  Shot type
+                  <select
+                    className={inputClass}
+                    value={shot.spec.shotType}
+                    onChange={e =>
+                      onUpdateShot(s => {
+                        s.shotType = e.target.value as ShotSpec['shotType'];
+                      })
+                    }
+                  >
+                    {['CHARACTER', 'ACTION', 'DIALOGUE', 'ESTABLISHING', 'BROLL', 'INSERT', 'PRODUCT', 'OTHER'].map(
+                      t => (
+                        <option key={t}>{t}</option>
+                      ),
+                    )}
+                  </select>
+                </label>
+                <div className="block text-sm">
+                  <label htmlFor="shot-camera-angle" className="block text-sm">
+                    Camera angle
+                  </label>
+                  <select
+                    id="shot-camera-angle"
+                    className={inputClass}
+                    value={shot.spec.schemaVersion === '2' ? shot.spec.camera.angle : ''}
+                    onChange={e => {
+                      const chosen = e.target.value as CameraAngle | '';
+                      if (!chosen) return;
+                      onEdit(c => {
+                        const cur = c.scenes[selected.scene].shots[selected.shot];
+                        cur.spec = createShotSpecV2({
+                          ...cur.spec,
+                          camera: {
+                            angle: chosen,
+                            framing: cur.spec.camera.framing,
+                            movement: cur.spec.camera.movement,
+                          },
+                        });
+                      });
+                    }}
+                  >
+                    {shot.spec.schemaVersion === '1' && <option value="">Unspecified — legacy</option>}
+                    {CAMERA_ANGLES.map(a => (
+                      <option key={a} value={a}>
+                        {a}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <Field
+                  label="Camera framing"
+                  value={shot.spec.camera.framing}
+                  onChange={v =>
+                    onUpdateShot(s => {
+                      s.camera.framing = v;
+                    })
+                  }
+                />
+                <Field
+                  label="Camera movement"
+                  value={shot.spec.camera.movement}
+                  onChange={v =>
+                    onUpdateShot(s => {
+                      s.camera.movement = v;
+                    })
+                  }
+                />
+                {(['locationId', 'styleRefId'] as const).map(field => {
+                  const selectId = `shot-${field}`;
+                  return (
+                    <div key={field} className="block text-sm">
+                      <label htmlFor={selectId} className="block text-sm">
+                        {field === 'locationId' ? 'Shot location' : 'Visual style'}
+                      </label>
+                      <select
+                        id={selectId}
+                        className={inputClass}
+                        value={shot.spec[field]}
+                        onChange={e =>
+                          onUpdateShot(s => {
+                            s[field] = e.target.value;
+                            if (field === 'locationId') {
+                              s.continuity.start.locationId = e.target.value;
+                              s.continuity.end.locationId = e.target.value;
+                            }
+                          })
+                        }
+                      >
+                        {content.storyBible[field === 'locationId' ? 'locations' : 'styleRefs'].map(d => (
+                          <option value={d.id} key={d.id}>
+                            {d.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                })}
+
+                <p className="text-xs text-zinc-400">
+                  Keyframe: {shotRev?.policy.effectiveRequirement ?? 'Classified on save'}
+                </p>
+
+                <label className="block text-sm">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(shot.spec.keyframeOverride)}
+                    onChange={e =>
+                      onUpdateShot(s => {
+                        s.keyframeOverride = e.target.checked
+                          ? { requirement: 'REQUIRED', reason: '', riskAcknowledged: true }
+                          : null;
+                      })
+                    }
+                  />{' '}
+                  Explicit keyframe policy override (acknowledge risk)
+                </label>
+                {shot.spec.keyframeOverride && (
+                  <>
+                    <label className="block text-sm">
+                      Override requirement
+                      <select
+                        className={inputClass}
+                        value={shot.spec.keyframeOverride.requirement}
+                        onChange={e =>
+                          onUpdateShot(s => {
+                            if (s.keyframeOverride)
+                              s.keyframeOverride.requirement = e.target.value as 'REQUIRED' | 'OPTIONAL';
+                          })
+                        }
+                      >
+                        <option>REQUIRED</option>
+                        <option>OPTIONAL</option>
+                      </select>
+                    </label>
+                    <Field
+                      label="Override reason"
+                      value={shot.spec.keyframeOverride.reason}
+                      onChange={v =>
+                        onUpdateShot(s => {
+                          if (s.keyframeOverride) s.keyframeOverride.reason = v;
+                        })
+                      }
+                    />
+                  </>
+                )}
+
+                <ContinuityStrip
+                  flatShotIndex={flatIndex}
+                  rows={continuityRows}
+                  disabled={disabled}
+                  onSyncFromPreviousEnd={
+                    previousShot
+                      ? () =>
+                          onEdit(c => {
+                            const curr = c.scenes[selected.scene].shots[selected.shot];
+                            curr.spec = syncStartFromPreviousEnd(previousShot, curr, continuityRows);
+                          })
+                      : undefined
+                  }
+                />
+
+                <h3 className="font-semibold">Intentional transition from preceding shot</h3>
+                {(['wardrobe', 'heldProps', 'pose', 'location', 'lighting', 'props'] as const).map(field => (
+                  <div key={field}>
+                    <label className="text-sm">
+                      <input
+                        type="checkbox"
+                        checked={shot.spec.intendedTransitions.some(t => t.field === field)}
+                        onChange={e =>
+                          onUpdateShot(s => {
+                            s.intendedTransitions = e.target.checked
+                              ? [...s.intendedTransitions, { field, reason: '' }]
+                              : s.intendedTransitions.filter(t => t.field !== field);
+                          })
+                        }
+                      />{' '}
+                      Intentional {field} change
+                    </label>
+                    {shot.spec.intendedTransitions.find(t => t.field === field) && (
+                      <Field
+                        label={`${field} transition reason`}
+                        value={shot.spec.intendedTransitions.find(t => t.field === field)!.reason}
+                        onChange={v =>
+                          onUpdateShot(s => {
+                            s.intendedTransitions.find(t => t.field === field)!.reason = v;
+                          })
+                        }
+                      />
+                    )}
+                  </div>
+                ))}
+
+                {(['start', 'end'] as const).map(side => (
+                  <section key={side} className="space-y-2 border-t border-zinc-800 pt-3">
+                    <h3 className="font-semibold">Continuity {side}</h3>
+                    <Field
+                      label={`${side} lighting`}
+                      value={shot.spec.continuity[side].lighting}
+                      onChange={v =>
+                        onUpdateShot(s => {
+                          s.continuity[side].lighting = v;
+                        })
+                      }
+                    />
+                    <p className="text-sm text-zinc-400">
+                      Location:{' '}
+                      {content.storyBible.locations.find(d => d.id === shot.spec.locationId)?.name ??
+                        shot.spec.locationId}
+                    </p>
+                    {content.storyBible.props.map(p => (
+                      <label className="block text-sm" key={p.id}>
+                        <input
+                          type="checkbox"
+                          checked={shot.spec.continuity[side].propIds.includes(p.id)}
+                          onChange={e =>
+                            onUpdateShot(s => {
+                              s.continuity[side].propIds = e.target.checked
+                                ? [...s.continuity[side].propIds, p.id]
+                                : s.continuity[side].propIds.filter(id => id !== p.id);
+                            })
+                          }
+                        />{' '}
+                        {side} prop: {p.name}
+                      </label>
+                    ))}
+                    {shot.spec.continuity[side].characterStates.map((c, ci) => (
+                      <div key={c.characterId} className="space-y-2">
+                        <p className="text-sm">
+                          {content.storyBible.characters.find(d => d.id === c.characterId)?.name}
+                        </p>
+                        <Field
+                          label={`${side} ${c.characterId} pose`}
+                          value={c.pose}
+                          onChange={v =>
+                            onUpdateShot(s => {
+                              s.continuity[side].characterStates[ci].pose = v;
+                            })
+                          }
+                        />
+                        <label className="block text-sm">
+                          {side} wardrobe
+                          <select
+                            className={inputClass}
+                            value={c.wardrobeId}
+                            onChange={e =>
+                              onUpdateShot(s => {
+                                s.continuity[side].characterStates[ci].wardrobeId = e.target.value;
+                              })
+                            }
+                          >
+                            {content.storyBible.wardrobes.map(w => (
+                              <option key={w.id} value={w.id}>
+                                {w.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        {content.storyBible.props.map(p => (
+                          <label className="block text-sm" key={p.id}>
+                            <input
+                              type="checkbox"
+                              checked={c.heldPropIds.includes(p.id)}
+                              onChange={e =>
+                                onUpdateShot(s => {
+                                  const v = s.continuity[side].characterStates[ci];
+                                  v.heldPropIds = e.target.checked
+                                    ? [...v.heldPropIds, p.id]
+                                    : v.heldPropIds.filter(id => id !== p.id);
+                                })
+                              }
+                            />{' '}
+                            {side} held: {p.name}
+                          </label>
+                        ))}
+                      </div>
+                    ))}
+                  </section>
+                ))}
+
+                <h3 className="font-semibold">On-screen characters</h3>
+                {content.storyBible.characters.map(character => (
+                  <label className="block text-sm" key={character.id}>
+                    <input
+                      type="checkbox"
+                      checked={shot.spec.subjectIds.includes(character.id)}
+                      onChange={e =>
+                        onUpdateShot(s => {
+                          if (e.target.checked) {
+                            const wardrobe = content.storyBible.wardrobes[0];
+                            if (!wardrobe) {
+                              setError('Add a wardrobe before assigning a character.');
+                              return;
+                            }
+                            s.subjectIds.push(character.id);
+                            for (const side of ['start', 'end'] as const) {
+                              if (!s.continuity[side].characterStates.some(c => c.characterId === character.id)) {
+                                s.continuity[side].characterStates.push({
+                                  characterId: character.id,
+                                  wardrobeId: wardrobe.id,
+                                  pose: 'Standing',
+                                  heldPropIds: [],
+                                });
+                              }
+                            }
+                          } else {
+                            s.subjectIds = s.subjectIds.filter(id => id !== character.id);
+                            for (const side of ['start', 'end'] as const) {
+                              s.continuity[side].characterStates = s.continuity[side].characterStates.filter(
+                                c => c.characterId !== character.id,
+                              );
+                            }
+                          }
+                        })
+                      }
+                    />{' '}
+                    {character.name}
+                  </label>
+                ))}
+
+                <div className="flex gap-2 flex-wrap">
+                  <Button
+                    variant="outline"
+                    disabled={selected.shot === 0}
+                    onClick={() => {
+                      onEdit(c => {
+                        const a = c.scenes[selected.scene].shots;
+                        [a[selected.shot - 1], a[selected.shot]] = [a[selected.shot], a[selected.shot - 1]];
+                      });
+                      setSelected(s => ({ ...s, shot: s.shot - 1 }));
+                    }}
+                  >
+                    Move shot up
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={selected.shot === content.scenes[selected.scene].shots.length - 1}
+                    onClick={() => {
+                      onEdit(c => {
+                        const a = c.scenes[selected.scene].shots;
+                        [a[selected.shot + 1], a[selected.shot]] = [a[selected.shot], a[selected.shot + 1]];
+                      });
+                      setSelected(s => ({ ...s, shot: s.shot + 1 }));
+                    }}
+                  >
+                    Move shot down
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      if (shot.spec.schemaVersion === '1') {
+                        setDuplicateV1Angle('EYE_LEVEL');
+                        return;
+                      }
+                      onEdit(c => {
+                        c.scenes[selected.scene].shots.splice(selected.shot + 1, 0, {
+                          clientRef: `shot-${crypto.randomUUID()}`,
+                          spec: structuredClone(shot.spec),
+                        });
+                      });
+                    }}
+                  >
+                    Duplicate shot
+                  </Button>
+                  {duplicateV1Angle && shot.spec.schemaVersion === '1' && (
+                    <div className="w-full space-y-2 rounded border border-amber-700/60 bg-zinc-900/70 p-2 text-xs">
+                      <label className="block">
+                        Select camera angle to duplicate legacy shot
+                        <select
+                          className={inputClass}
+                          value={duplicateV1Angle}
+                          onChange={e => setDuplicateV1Angle(e.target.value as CameraAngle)}
+                        >
+                          {CAMERA_ANGLES.map(a => (
+                            <option key={a} value={a}>
+                              {a}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            const nextSpec = createShotSpecV2({
+                              ...shot.spec,
+                              camera: {
+                                angle: duplicateV1Angle,
+                                framing: shot.spec.camera.framing,
+                                movement: shot.spec.camera.movement,
+                              },
+                            });
+                            onEdit(c => {
+                              c.scenes[selected.scene].shots.splice(selected.shot + 1, 0, {
+                                clientRef: `shot-${crypto.randomUUID()}`,
+                                spec: nextSpec,
+                              });
+                            });
+                            setDuplicateV1Angle(null);
+                          }}
+                        >
+                          Confirm duplicate
+                        </Button>
+                        <Button type="button" variant="outline" onClick={() => setDuplicateV1Angle(null)}>
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                  <Button
+                    variant="outline"
+                    disabled={content.scenes[selected.scene].shots.length < 2}
+                    onClick={() => {
+                      onEdit(c => {
+                        c.scenes[selected.scene].shots.splice(selected.shot, 1);
+                      });
+                      setSelected(s => ({ ...s, shot: 0 }));
+                    }}
+                  >
+                    Remove shot
+                  </Button>
+                </div>
+                {content.scenes.length > 1 && (
+                  <label className="block text-sm">
+                    Move to scene
+                    <select
+                      className={inputClass}
+                      value={selected.scene}
+                      onChange={e => {
+                        const target = Number(e.target.value);
+                        onEdit(c => {
+                          const [moved] = c.scenes[selected.scene].shots.splice(selected.shot, 1);
+                          c.scenes[target].shots.push(moved);
+                        });
+                        setSelected({ scene: target, shot: content.scenes[target].shots.length });
+                      }}
+                    >
+                      {content.scenes.map((s, i) => (
+                        <option key={s.clientRef} value={i}>
+                          {s.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </>
+            )}
+          </aside>
+        </fieldset>
+      )}
+
+      <section className="border-t border-zinc-800 py-5">
+        <h2 className="font-semibold mb-3">Revision history</h2>
+        <div className="flex gap-2 flex-wrap">
+          {board?.history.map(r => (
+            <Button
+              key={r.id}
+              variant="outline"
+              disabled={busy || dirty || Boolean(pending)}
+              onClick={() => void onLoadRevision(r.id).catch(() => setError('Unable to read history.'))}
+            >
+              Revision {r.revisionNo} · {r.state}
+            </Button>
+          ))}
+        </div>
+      </section>
+    </section>
+  );
+}
