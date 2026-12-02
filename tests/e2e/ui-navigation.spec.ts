@@ -321,6 +321,69 @@ test('UI-04 (3): #production while story is not APPROVED shows lock banner and n
   await expect(page).toHaveURL(new RegExp(`/films/${filmId}/storyboard#story$`));
 });
 
+test('Production groups saved shots and opens media cards in the matching Inspector on mobile', async ({ page }) => {
+  const filmId = await approveFixtureStory(page);
+  const saved = await (await page.request.get(`/api/films/${filmId}/storyboard`)).json();
+  const shot4 = saved.active.content.scenes[0].shots[3];
+  const thumbnailUrl = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  await page.route(`**/api/films/${filmId}/shots/${shot4.id}/assets`, route => route.fulfill({
+    json: [{
+      id: randomUUID(), kind: 'IMAGE', shotRevisionId: saved.active.shotRevisions[shot4.id].id,
+      mediaUrl: thumbnailUrl, latestReviewDecision: 'PENDING_REVIEW', isSelected: false,
+    }],
+  }));
+  // The approved fixture has one scene. Split its saved presentation data into
+  // two scenes while keeping the same shot IDs, revisions, and canonical order.
+  await page.route(`**/api/films/${filmId}/storyboard`, async route => {
+    const response = await route.fetch();
+    const board = await response.json();
+    const first = board.active.content.scenes[0];
+    const scenes = [
+      { ...first, title: 'Opening', shots: first.shots.slice(0, 3) },
+      { ...first, id: randomUUID(), clientRef: 'closing', title: 'Closing', shots: first.shots.slice(3) },
+    ];
+    await route.fulfill({
+      response,
+      json: {
+        ...board,
+        active: { ...board.active, content: { ...board.active.content, scenes } },
+        revision: { ...board.revision, content: { ...board.revision.content, scenes } },
+      },
+    });
+  });
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto('about:blank');
+  await page.goto(`/films/${filmId}/storyboard#production`);
+  const matrix = production(page).getByTestId('production-matrix');
+  await expect(matrix.getByRole('button', { name: /Opening/ })).toBeVisible();
+  await expect(production(page).getByRole('navigation', { name: 'Production scenes' })).toBeVisible();
+  for (const width of [1440, 1024, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  const closing = matrix.getByRole('button', { name: /Closing/ });
+  await expect(closing).toHaveAttribute('aria-expanded', 'true');
+  await closing.click();
+  const keyframe = matrix.getByRole('button', { name: /Keyframe for Shot 4/ });
+  await expect(keyframe).toHaveCount(0);
+  await closing.click();
+  await expect(keyframe.locator('img')).toHaveAttribute('src', thumbnailUrl);
+  await keyframe.focus();
+  await page.keyboard.press('Enter');
+  const inspector = production(page).getByTestId('production-inspector');
+  await expect(inspector).toBeFocused();
+  await expect(inspector).toContainText('Shot 4 of 8');
+  await expect(inspector.getByTestId('inspector-keyframe-card')).toHaveAttribute('data-active-lens', 'true');
+  await expect(inspector.getByRole('button', { name: 'Generate Video' })).not.toBeVisible();
+  await matrix.getByRole('button', { name: /Video for Shot 4: Requires approved keyframe/ }).click();
+  await expect(inspector.getByRole('button', { name: 'Generate Video' })).toBeDisabled();
+  await expect(inspector.getByTestId('inspector-video-card')).toContainText('An approved keyframe is required');
+  await expect(matrix.locator('video')).toHaveCount(0);
+  await production(page).getByRole('button', { name: 'Ready (0)', exact: true }).click();
+  await expect(matrix.getByRole('status')).toContainText('Shot 4 in the Inspector is outside this filter');
+  await expect(inspector).toContainText('Shot 4 of 8');
+});
+
 test('UI-04 (4): Go to Production -> CTA appears after Approve story without auto-switching, and navigates to #production', async ({ page }) => {
   const filmId = await createFilm(page);
   await page.goto(`/films/${filmId}/storyboard`);
@@ -363,10 +426,11 @@ test('UI-04 (5-6): Dirty draft and selected shot survive Story -> Production -> 
   await expect(inspector).toContainText('Shot 3 of 8');
   await expect(inspector).toContainText(approvedPrompt);
   await expect(inspector).not.toContainText('Unsaved draft surviving stage switch');
+  await inspector.getByRole('button', { name: 'Video', exact: true }).click();
   await expect(inspector).toContainText(`Estimated shot cost (${approvedDuration}s)`);
 
   // Select Shot 5 in Production -> switch back to Story -> both Shot 5 selection and dirty draft survive
-  await production(page).getByRole('button', { name: /Shot 5/i }).click();
+  await production(page).getByRole('button', { name: 'Shot 5', exact: true }).click();
   await expect(production(page).getByTestId('production-inspector')).toContainText('Shot 5 of 8');
 
   await page.getByTestId('pipeline-stepper').getByRole('button', { name: /Story & Bible/ }).click();
@@ -469,7 +533,7 @@ test('UI-04 (7): Go to Keyframe on Shot N opens Shot N inspector in keyframe len
   await openProduction(page);
 
   // Select Shot 2 and switch inspector lens to Video
-  await production(page).getByRole('button', { name: /Shot 2/i }).click();
+  await production(page).getByRole('button', { name: 'Shot 2', exact: true }).click();
   await production(page).getByRole('button', { name: 'Video', exact: true }).click();
   await expect(production(page).getByTestId('production-inspector')).toContainText('Shot 2 of 8');
   await expect(production(page).getByTestId('inspector-video-card')).toHaveAttribute('data-active-lens', 'true');
@@ -587,7 +651,7 @@ test('UI-04 (8): Refresh race updates acted-on Shot A cell without changing newl
   await production(page).getByRole('button', { name: 'Generate Keyframe', exact: true }).click();
   await expect.poll(() => releasePoll).not.toBeNull();
 
-  await production(page).getByRole('button', { name: /Shot 2/i }).click();
+  await production(page).getByRole('button', { name: 'Shot 2', exact: true }).click();
   await expect(production(page).getByTestId('production-inspector')).toContainText('Shot 2 of 8');
 
   // Complete Shot 1's attempt while Shot 2 stays selected
@@ -655,7 +719,8 @@ test('UI-04 (9): Matrix renders LOCAL_PAN_ZOOM as $0.000000 and unavailable prov
     });
   });
 
-  // Shot 1 has approved keyframe + LOCAL_PAN_ZOOM latest video attempt
+  // Shot 1 has an approved keyframe and selected LOCAL_PAN_ZOOM clip.
+  const selectedVideoUrl = `/api/assets/${randomUUID()}/media`;
   await page.route(`**/api/films/${filmId}/shots/${shot1Id}/assets`, async route => {
     await route.fulfill({
       status: 200,
@@ -666,6 +731,14 @@ test('UI-04 (9): Matrix renders LOCAL_PAN_ZOOM as $0.000000 and unavailable prov
           shotRevisionId: shot1RevId,
           kind: 'IMAGE',
           mediaUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+          latestReviewDecision: 'APPROVED',
+          isSelected: true,
+        },
+        {
+          id: randomUUID(),
+          shotRevisionId: shot1RevId,
+          kind: 'VIDEO',
+          mediaUrl: selectedVideoUrl,
           latestReviewDecision: 'APPROVED',
           isSelected: true,
         },
@@ -735,7 +808,13 @@ test('UI-04 (9): Matrix renders LOCAL_PAN_ZOOM as $0.000000 and unavailable prov
   await expect(row2).toContainText('—');
   await expect(row2).not.toContainText('$0.000000');
 
+  await row1.getByRole('button', { name: /Video for Shot 1/ }).click();
+  const videoCard = production(page).getByTestId('inspector-video-card');
+  await expect(videoCard.locator('video')).toHaveAttribute('src', selectedVideoUrl);
+  await expect(videoCard).toContainText('Selected for export');
+  await expect(production(page).getByTestId('production-matrix').locator('video')).toHaveCount(0);
   const comparison = production(page).getByTestId('provider-cost-comparison');
+  await comparison.locator('summary').click();
   await expect(comparison).toContainText('LOCAL_PAN_ZOOM');
   await expect(comparison).toContainText('Cheapest');
   await expect(comparison).toContainText('$0.000000');

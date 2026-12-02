@@ -90,6 +90,7 @@ async function openStoryboard(page: Page): Promise<string> {
 
 test('EP-05: Keyframe gating blocks video generation before keyframe approval', async ({ page }) => {
   await openStoryboard(page);
+  await production(page).getByRole('button', { name: 'Video', exact: true }).click();
 
   // Inspector displays Media Generation & Review card
   await expect(page.getByRole('region', { name: 'Media Generation & Review' })).toBeVisible();
@@ -289,6 +290,7 @@ test('EP-05: Lost attempt response preserves retry identity across retries', asy
 
 test('EP-05: Video review modal opens and displays review controls', async ({ page }) => {
   await openStoryboard(page);
+  await production(page).getByRole('button', { name: 'Video', exact: true }).click();
 
   // Click Review Video
   const reviewVideoBtn = page.getByRole('button', { name: 'Review Video', exact: true });
@@ -335,7 +337,7 @@ test('EP-05: Pending attempt on Shot 1 locks fresh generation on Shot 2 and pres
   expect(parsedBefore.key).toBe(shot1Key);
 
   // 3. Switch to Shot 2 in the Production matrix
-  const shot2Btn = production(page).getByRole('button', { name: /Shot 2/i });
+  const shot2Btn = production(page).getByRole('button', { name: 'Shot 2', exact: true });
   await shot2Btn.click();
 
   // 4. Assert cross-shot pending banner is visible on Shot 2
@@ -344,6 +346,7 @@ test('EP-05: Pending attempt on Shot 1 locks fresh generation on Shot 2 and pres
 
   // 5. Assert generation buttons on Shot 2 are disabled
   await expect(production(page).getByRole('button', { name: 'Generate Keyframe', exact: true })).toBeDisabled();
+  await production(page).getByRole('button', { name: 'Video', exact: true }).click();
   await expect(production(page).getByRole('button', { name: 'Generate Video', exact: true })).toBeDisabled();
 
   // POST count must NOT increase
@@ -357,7 +360,7 @@ test('EP-05: Pending attempt on Shot 1 locks fresh generation on Shot 2 and pres
   expect(parsedAfter.shotId).toBe(parsedBefore.shotId);
 
   // 7. Return to Shot 1 and verify original retry banner is intact
-  const shot1Btn = production(page).getByRole('button', { name: /Shot 1/i });
+  const shot1Btn = production(page).getByRole('button', { name: 'Shot 1', exact: true });
   await shot1Btn.click();
   await expect(production(page).getByTestId('pending-attempt-banner')).toBeVisible();
   await expect(production(page).getByTestId('pending-attempt-banner')).toContainText(shot1Key);

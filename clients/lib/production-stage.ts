@@ -48,6 +48,8 @@ export interface ShotMediaSummary {
   attemptsCount: number;
   keyframeMediaUrl: string | null;
   videoMediaUrl: string | null;
+  pendingKeyframeMediaUrl: string | null;
+  pendingVideoMediaUrl: string | null;
   latestKeyframeAttemptState: AttemptStateSnapshot | null;
   latestVideoAttemptState: AttemptStateSnapshot | null;
   latestVideoProvider: string | null;
@@ -61,6 +63,8 @@ export const EMPTY_SHOT_MEDIA_SUMMARY: ShotMediaSummary = {
   attemptsCount: 0,
   keyframeMediaUrl: null,
   videoMediaUrl: null,
+  pendingKeyframeMediaUrl: null,
+  pendingVideoMediaUrl: null,
   latestKeyframeAttemptState: null,
   latestVideoAttemptState: null,
   latestVideoProvider: null,
@@ -212,7 +216,7 @@ function pickLatestAttempt<T extends ShotAttemptSnapshotInput>(
 /**
  * Builds D4-compliant per-shot media snapshot:
  * - Provider & attempt states come from the latest IMAGE/VIDEO attempt of `currentShotRevisionId`.
- * - Media URLs come from the selected asset of `currentShotRevisionId`.
+ * - Selected and pending media URLs are projected separately for preview.
  */
 export function buildShotMediaSummary(input: {
   assets: ShotAssetSnapshotInput[];
@@ -227,16 +231,15 @@ export function buildShotMediaSummary(input: {
 
   const selectedKf = scopedAssets.find(a => a.kind === 'IMAGE' && a.isSelected);
   const selectedVideo = scopedAssets.find(a => a.kind === 'VIDEO' && a.isSelected);
+  const pendingAssets = scopedAssets.filter(a => !a.latestReviewDecision || a.latestReviewDecision === 'PENDING_REVIEW');
+  const pendingKf = pendingAssets.find(a => a.kind === 'IMAGE');
+  const pendingVideo = pendingAssets.find(a => a.kind === 'VIDEO');
 
   const keyframeApproved = Boolean(selectedKf && selectedKf.latestReviewDecision === 'APPROVED');
-  const keyframePending =
-    !keyframeApproved &&
-    scopedAssets.some(a => a.kind === 'IMAGE' && (!a.latestReviewDecision || a.latestReviewDecision === 'PENDING_REVIEW'));
+  const keyframePending = !keyframeApproved && Boolean(pendingKf);
 
   const videoApproved = Boolean(selectedVideo && selectedVideo.latestReviewDecision === 'APPROVED');
-  const videoPending =
-    !videoApproved &&
-    scopedAssets.some(a => a.kind === 'VIDEO' && (!a.latestReviewDecision || a.latestReviewDecision === 'PENDING_REVIEW'));
+  const videoPending = !videoApproved && Boolean(pendingVideo);
 
   const latestKfAttempt = pickLatestAttempt(scopedAttempts, 'IMAGE');
   const latestVideoAttempt = pickLatestAttempt(scopedAttempts, 'VIDEO');
@@ -249,6 +252,8 @@ export function buildShotMediaSummary(input: {
     attemptsCount: scopedAttempts.length,
     keyframeMediaUrl: selectedKf?.mediaUrl ?? null,
     videoMediaUrl: selectedVideo?.mediaUrl ?? null,
+    pendingKeyframeMediaUrl: pendingKf?.mediaUrl ?? null,
+    pendingVideoMediaUrl: pendingVideo?.mediaUrl ?? null,
     latestKeyframeAttemptState: latestKfAttempt?.state ?? null,
     latestVideoAttemptState: latestVideoAttempt?.state ?? null,
     latestVideoProvider: latestVideoAttempt?.provider ?? null,

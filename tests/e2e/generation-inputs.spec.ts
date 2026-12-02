@@ -144,7 +144,13 @@ test('GI-AT-11: upload reference -> bind to Bible -> set camera angle -> approve
     await route.fulfill({ response: realRes });
   });
 
-  await production(page).getByRole('button', { name: 'Generate Keyframe', exact: true }).click();
-  await expect.poll(() => admittedBody).not.toBeNull();
+  const [admission] = await Promise.all([
+    page.waitForResponse(response =>
+      response.request().method() === 'POST' && response.url().endsWith(`/api/films/${film.id}/attempts`),
+    ),
+    production(page).getByRole('button', { name: 'Generate Keyframe', exact: true }).click(),
+  ]);
+  expect(admission.status()).toBe(201);
+  expect(admittedBody).not.toBeNull();
   expect(String(admittedBody?.expectedPreviewHash ?? '')).toMatch(/^[a-f0-9]{64}$/);
 });
