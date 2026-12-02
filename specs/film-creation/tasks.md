@@ -216,3 +216,13 @@ Source mapping: FR-01/MVP-01 and the approved spec above; topology clarification
   unmerged pending owner review; no release G0–G5 or independent-human-review claim.
 - Changed documentation only: this task record and spec status. Next step: owner
   review of PR #4, then Story Planning & Approval under its own approved plan.
+
+## Quick Create (R1, FR-01)
+
+[DECIDED] REQUIRED work covers the two entry modes, local draft preview, and shared FC-001 submission. The state flow is idea → prepared draft → explicit create → confirmed Film or saved retry. Detailed setup edits the same fields and uses the same confirmation boundary.
+
+- [Create Film form](../../clients/components/create-film.tsx) prepares the suggestion in the browser and reuses the existing canonical Film payload and pending request. The existing API and schema cover both modes.
+- [Playwright](../../tests/e2e/film.spec.ts) maps AT-FC-QUICK-01/02 to the preview, mobile layout, mode switches and submission. Existing cases exercise budget validation and uncertain create through Detailed setup.
+- RED on Compose REPLAY using `main@b91c5fc` with the new test. `pnpm test:e2e tests/e2e/film.spec.ts --grep 'AT-FC-QUICK'` reached the unlocked form and failed at `getByRole('button', { name: 'Quick Create' })` with “element(s) not found”.
+- GREEN on a fresh application build of `b91c5fc` plus Quick Create. `pnpm test:e2e` passed **37/37** across six suites on isolated Compose REPLAY with PostgreSQL 16, web, worker and shared storage. The 390px case confirmed a client-side preview, restored field edits across modes and sent one POST on confirmation.
+- Production Docker build, web typecheck and lint, and documentation evidence checks passed. The 390px preview uses the Brief screen's zinc and amber tokens, with a 44px primary action and a mobile flow that passed the horizontal overflow assertion. Status is IMPLEMENTED_VERIFIED_PENDING_OWNER_SIGNOFF.
