@@ -67,3 +67,11 @@ Only host 127.0.0.1:3000. Worker retains existing startup, no Film processing.
 ## Open Questions / Blocked Contracts
 None for FC-001. Unmanaged existing DB blocks only its own migration and must be
 preserved. Full G0–G5 outside scope.
+
+## Quick Create (FR-01)
+
+[DECIDED] Quick Create starts with an idea and prepares a local preview of the Film draft. Detailed setup edits the same fields. Only explicit confirmation uses the existing Film create request and retry identity.
+
+- **AT-FC-QUICK-01** — Prepare a Vietnamese idea without a create request. Review the draft defaults on a narrow screen and create one Film only after confirming.
+- **AT-FC-QUICK-02** — Reject blank ideas, cap the suggested title, and preserve edited fields when switching between modes.
+- **AT-FC-UI-01** continues to cover uncertain create, definitive refusal and explicit retry.

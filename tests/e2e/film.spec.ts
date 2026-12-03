@@ -6,11 +6,20 @@ const token='test-only-operator-token-32-bytes-minimum';
 /** Use the actual unlock form, never inject authenticated state into the app. */
 async function unlock(page:import('@playwright/test').Page) {
   await page.goto('/unlock');await page.getByLabel('Operator token').fill(token);
-  await page.getByRole('button',{name:'Unlock workspace',exact:true}).click();
+  const submit=page.getByRole('button',{name:'Unlock workspace',exact:true});
+  const [response]=await Promise.all([
+    page.waitForResponse(r=>r.url().endsWith('/api/operator/session')&&r.request().method()==='POST'),
+    submit.click(),
+  ]);
+  if(response.status()===429){
+    await page.waitForTimeout((Number(response.headers()['retry-after']??60)+1)*1000);
+    await submit.click();
+  }
   await expect(page).toHaveURL(/\/films\/new$/);
 }
 /** Populate the real production form. */
 async function fill(page:import('@playwright/test').Page,title:string) {
+  await page.getByRole('button',{name:'Detailed setup'}).click();
   await page.getByLabel('Film title').fill(title);
   await page.getByLabel('Production brief').fill('A product walks through a quiet scene.');
   await page.getByLabel('Budget limit (USD)').fill('9007199254.740993');
@@ -104,4 +113,56 @@ test('canonical Host covers pages and cross-origin mutation is rejected before a
   const rejected=await request.post('/api/operator/session',{headers:{Origin:'http://evil.invalid'},data:{token}});
   expect(rejected.status()).toBe(403);
   expect(rejected.headers()['set-cookie']).toBeUndefined();
+});
+
+test('AT-FC-QUICK-01/02: prepare an idea, edit shared fields, and confirm one Film at 390px', async ({page}, testInfo) => {
+  test.setTimeout(100000);
+  await page.setViewportSize({width:390,height:844});
+  await unlock(page);
+  const payloads: Record<string, unknown>[] = [];
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/api/films')) {
+      payloads.push(request.postDataJSON() as Record<string, unknown>);
+    }
+  });
+  await expect(page.getByRole('button', {name:'Quick Create'})).toHaveAttribute('aria-pressed','true');
+  const idea=page.getByLabel('Film idea');
+  const prepare=page.getByRole('button', {name:'Prepare draft'});
+  await idea.fill('   ');
+  await prepare.click();
+  await expect(page.getByRole('alert', {name:'Create Film error'})).toHaveText('Enter a film idea.');
+
+  const longLine='Cà phê mang đi '.repeat(12).trim();
+  const brief=`${longLine}\nMột buổi sáng vui vẻ.`;
+  await idea.fill(`  ${brief}  `);
+  await prepare.click();
+  const preview=page.getByRole('region', {name:'Draft preview'});
+  await expect(preview.getByText(longLine.slice(0,80).trim(), {exact:true})).toBeVisible();
+  await expect(preview).toContainText('30 seconds');
+  await expect(preview).toContainText('$0.000000');
+  await expect(preview).toContainText('9:16');
+  await expect(preview).toContainText('Một buổi sáng vui vẻ.');
+  expect(payloads).toHaveLength(0);
+  await testInfo.attach('quick-create-390', {body:await page.screenshot({fullPage:true}), contentType:'image/png'});
+
+  await page.getByRole('button', {name:'Detailed setup'}).click();
+  await expect(page.getByLabel('Production brief')).toHaveValue(brief);
+  const title=`Cà phê sáng ${randomUUID()}`;
+  await page.getByLabel('Film title').fill(title);
+  await page.getByLabel('Duration (seconds)').fill('45');
+  await page.getByLabel('Budget limit (USD)').fill('1.234567');
+  await page.getByRole('button', {name:'Quick Create'}).click();
+  await expect(preview).toContainText(title);
+  await expect(preview).toContainText('45 seconds');
+  await expect(preview).toContainText('$1.234567');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  expect(payloads).toHaveLength(0);
+
+  await page.getByRole('button', {name:'Create draft Film'}).click();
+  await expect(page).toHaveURL(/\/films\/[0-9a-f-]+\/brief$/);
+  expect(payloads).toEqual([{
+    title, brief, durationTargetSeconds:45, budgetLimitUsdMicros:'1234567', aspectRatio:'9:16', styleNotes:null,
+  }]);
+  const filmUrl=page.url().replace('/films/','/api/films/').replace(/\/brief$/,'');
+  expect(await (await page.request.get(filmUrl)).json()).toMatchObject({title,status:'DRAFT',activeStoryRevisionId:null});
 });
