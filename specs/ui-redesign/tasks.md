@@ -14,6 +14,28 @@ Source: [spec](spec.md)
 | UI-05 | R2 | DEFERRED (optional) | `/dashboard` + `GET /api/films` | PG16 + E2E | DEFERRED |
 | UI-06 | R2 | REQUIRED (depends on UI-04) | Mobile (`390px`) review/approve polish, Anti-Slop audit, evidence check | `pnpm check:evidence` PASS, five reviewed screenshots, Compose E2E 35/35 on six suites | DONE |
 
+### Production — Shot Matrix và Inspector
+
+Source: [Approved Production scope, steps 1–3](shot-matrix-visual-plan.md), [UI-04](ui-04-plan.md), and [Shot Review](../shot-review/spec.md). This slice covers FR-11, DEC-P01, DEC-P03 and DEC-P06. Matrix rows and Inspector controls continue to consume the approved saved revision and workspace callbacks.
+
+| Scope | File and responsibility | Verification |
+| --- | --- | --- |
+| R1 · Selection and layout | [ProductionStage](../../clients/components/storyboard/production-stage.tsx) coordinates saved shot data and filters. [ProductionMatrix](../../clients/components/storyboard/production-matrix.tsx) groups rows by scene and renders keyboard-operable media cards. [ShotInspector](../../clients/components/storyboard/shot-inspector.tsx) shows controls for the selected lens and preserves recovery actions. | [Production browser tests](../../tests/e2e/ui-navigation.spec.ts) cover scene and lens selection, mobile focus, the blocker, filter behavior, and 1440/1024/390px widths. |
+| R1 · Media revision filtering | [Shot media projection](../../clients/lib/production-stage.ts) exposes pending and selected media separately. Keyframe cards load an image when available. The Video card uses a film placeholder because the asset response exposes the clip URL without a poster. An active clip can be previewed in the Video Inspector. | [Production unit tests](../../clients/scripts/production-stage.test.mjs) cover pending media, revision scoping, approval and selected URLs. |
+
+Test-first evidence on baseline `b91c5fc` with the new assertions
+
+- `node --experimental-strip-types --test clients/scripts/production-stage.test.mjs` failed because `pendingKeyframeMediaUrl` was `undefined` where the test expected `/current.png`.
+- The new Production Chromium test reached the approved storyboard on PostgreSQL 16 and failed at the scene header assertion. The baseline matrix had no button named `Opening`.
+
+Local review caught a regression in UI-04 case 8. The first matrix version suppressed a `SUCCEEDED` badge when an asset was already `APPROVED`. The media cards now display the attempt and review badges independently. The existing regression test still requires both statuses after the delayed refresh.
+
+Local code and architecture checks passed: the isolated Docker build from `b91c5fc` plus the Production files, web typecheck and lint, 23 client unit tests, 2 web runtime-boundary checks, 4 architecture guardrail checks, 4 evidence validator tests, and 44 engineering document checks.
+
+Chromium on PostgreSQL 16 with the Docker web/worker and FFmpeg verified all 37 browser cases across two runs. The full suite passed 36 cases. The remaining Film validation case hit the unlock rate limiter on a reused web process. After restarting that test web, all six Film cases passed. The [generation-inputs test](../../tests/e2e/generation-inputs.spec.ts) now waits for the successful attempt admission response before closing its intercepted request.
+
+Production is ready for review. The Story cards, Export layout and Costs contract checks are covered in later steps of the [design plan](shot-matrix-visual-plan.md#4-plan-triển-khai-và-tiêu-chí-nghiệm-thu).
+
 ### Test-First Evidence (R0 / R1)
 
 - **Test**: `clients/scripts/stage-lock.test.mjs` (`UI-AT-01`, `UI-AT-02`)

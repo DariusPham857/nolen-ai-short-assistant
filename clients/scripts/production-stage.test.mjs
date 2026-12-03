@@ -216,6 +216,22 @@ test('D4: buildShotMediaSummary scopes provider/attempt state to current ShotRev
   assert.equal(summary.attemptsCount, 3);
 });
 
+test('Production preview uses pending media from the current ShotRevision', () => {
+  const assets = [
+    { kind: 'IMAGE', shotRevisionId: 'previous', mediaUrl: '/old.png', latestReviewDecision: null, isSelected: false },
+    { kind: 'IMAGE', shotRevisionId: 'current', mediaUrl: '/current.png', latestReviewDecision: null, isSelected: false },
+    { kind: 'VIDEO', shotRevisionId: 'current', mediaUrl: '/pending.mp4', latestReviewDecision: null, isSelected: false },
+    { kind: 'VIDEO', shotRevisionId: 'current', mediaUrl: '/selected.mp4', latestReviewDecision: 'APPROVED', isSelected: true },
+  ];
+  const summary = buildShotMediaSummary({ assets, attempts: [], currentShotRevisionId: 'current' });
+  assert.equal(summary.pendingKeyframeMediaUrl, '/current.png');
+  assert.equal(summary.keyframeApproved, false);
+  assert.equal(summary.pendingVideoMediaUrl, '/pending.mp4');
+  assert.equal(summary.videoMediaUrl, '/selected.mp4');
+  assert.equal(summary.videoApproved, true);
+  assert.equal(buildShotMediaSummary({ assets, attempts: [], currentShotRevisionId: 'next' }).pendingKeyframeMediaUrl, null);
+});
+
 test('Matrix filter and prev/next navigation behave deterministically', () => {
   const ready = {
     keyframeApproved: true,

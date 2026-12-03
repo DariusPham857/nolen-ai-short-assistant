@@ -95,6 +95,7 @@ test('LP-AT-07 / UI-06: approve a REPLAY keyframe and local video at 390px with 
   await page.getByRole('button', { name: 'Done', exact: true }).click();
 
   // 3. Toggle to LIVE mode and verify remote I2V providers are gated
+  await inspector.getByRole('button', { name: 'Video', exact: true }).click();
   await production(page).getByRole('button', { name: 'REPLAY', exact: true }).click();
   await expect(production(page).getByRole('button', { name: 'LIVE', exact: true })).toBeVisible();
   await expect(production(page).getByText('LIVE mode supports verified LOCAL_PAN_ZOOM video synthesis only')).toBeVisible();
