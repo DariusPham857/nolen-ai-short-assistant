@@ -154,7 +154,7 @@ test('EP-06: export approved replay clips with WAV provenance, subtitles, and ap
     return assetId;
   }
   // Run the approval phases separately so VIDEO admission sees all required keyframes.
-  await Promise.all(shots.map(shot => reviewFixture(shot, 'IMAGE')));
+  const keyframes = await Promise.all(shots.map(shot => reviewFixture(shot, 'IMAGE')));
   await Promise.all(shots.map(shot => reviewFixture(shot, 'VIDEO')));
   await page.goto(`/films/${filmId}/storyboard#production`);
   await page.getByRole('link', { name: '5. Export' }).click();
@@ -210,6 +210,23 @@ test('EP-06: export approved replay clips with WAV provenance, subtitles, and ap
   expect(proof.clips).toHaveLength(shots.length);
   expect(proof.clips.every(clip => !!clip.reviewId)).toBe(true);
   expect(proof.clips[0].assetId).toBe(replacement);
+  const manifestUrl = await page.getByRole('link', { name: 'Download AI Usage Manifest' }).getAttribute('href');
+  const manifestResponse = await page.request.get(manifestUrl!);
+  expect(manifestResponse.status(), await manifestResponse.text()).toBe(200);
+  expect(manifestResponse.headers()['content-disposition']).toContain('REPLAY-ai-usage-manifest.json');
+  const manifest = await manifestResponse.json() as {
+    schemaVersion: string; executionMode: string; output: typeof proof.result;
+    clips: { assetId: string; reviewId: string; prompt: string; aiGenerated: boolean | null;
+      inputs: { role: string; assetId: string; attemptId?: string }[] }[];
+  };
+  expect(manifest).toMatchObject({ schemaVersion: '1', executionMode: 'REPLAY', output: proof.result });
+  expect(manifest.clips.map(clip => [clip.assetId, clip.reviewId])).toEqual(proof.clips.map(clip => [clip.assetId, clip.reviewId]));
+  expect(manifest.clips[0]).toMatchObject({
+    prompt: expect.any(String), aiGenerated: null,
+    inputs: expect.arrayContaining([
+      expect.objectContaining({ role: 'START_FRAME', assetId: keyframes[0], attemptId: expect.any(String) }),
+    ]),
+  });
   for (const [label, checksum] of [['Download MP4', proof.result.mp4Sha256], ['Download subtitles', proof.result.srtSha256]]) {
     const url = await page.getByRole('link', { name: label }).getAttribute('href');
     const response = await page.request.get(url!);

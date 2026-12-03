@@ -4,6 +4,7 @@ import { assemblyFilename, sha256 } from '../exports/assembler.js';
 import { assemblyDuration, assemblyInputSchema } from '../exports/assembly-input.js';
 import { enqueueExport, exportProof, readExportJob, saveExportAudio } from '../exports/render-jobs.js';
 import { previewExportSelection } from '../exports/repository.js';
+import { usageManifest } from '../exports/usage-manifest.js';
 import { storage } from '../lib/storage.js';
 import { readStoryboard } from '../stories/repository.js';
 import { boundedFormData, installBoundary, requireOperator, resourceId } from './boundary.js';
@@ -64,6 +65,12 @@ export function createExportApi() {
     });
     if (!job?.result) throw new ApiFailure(404, 'EXPORT_NOT_FOUND', 'Completed export not found');
     const format = c.req.param('format');
+    if (format === 'manifest') {
+      const prefix = job.executionMode === 'REPLAY' ? 'REPLAY-' : '';
+      c.header('Content-Disposition', `attachment; filename="${prefix}ai-usage-manifest.json"`);
+      c.header('Cache-Control', 'no-store');
+      return c.json(await usageManifest(job));
+    }
     if (format === 'proof') {
       c.header('Content-Disposition', 'attachment; filename="approval-proof.json"');
       return c.json(await exportProof(job));

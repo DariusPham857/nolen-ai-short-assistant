@@ -2,8 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { canonicalStoryV2, type Expected } from '@nolen/contracts';
 import { selectShotAsset } from '../assets/repository.js';
+import { digest } from '../auth/sessions.js';
+import { createExportApi } from '../http/export-api.js';
 import { pgClient } from '../db/index.js';
 import { migrateDatabase } from '../db/migrate.js';
+import { compileGenerationTemplate } from '../dispatch/compiler.js';
 import { createFilm } from '../films/repository.js';
 import { command, readStoryboard } from '../stories/repository.js';
 import { createExportSnapshot, previewExportSelection } from './repository.js';
@@ -82,7 +85,7 @@ async function clip(f: Fixture, index: number, shotRevisionId?: string, liveFram
     await tx`INSERT INTO asset_reviews (id, asset_id, film_id, shot_revision_id, actor_id, decision)
       VALUES (${randomUUID()}, ${assetId}, ${f.filmId}, ${revisionId}, ${operator}, 'APPROVED')`;
   });
-  return { shotId, revisionId, assetId };
+  return { shotId, revisionId, assetId, attemptId };
 }
 
 /** Explicitly select a fixture asset through the production selection command. */
@@ -203,7 +206,44 @@ describe('T-029–030 export render jobs', () => {
 
   it('atomically admits an eligible replay job, serves its exact proof, and rejects LIVE replay ancestry', async () => {
     const f = await fixture();
-    await Promise.all([select(f, 0), select(f, 1), select(f, 2)]);
+    const [first] = await Promise.all([select(f, 0), select(f, 1), select(f, 2)]);
+    const frameAttemptId = randomUUID();
+    const frameId = randomUUID();
+    await pgClient`INSERT INTO attempts (id, film_id, story_revision_id, shot_revision_id, kind, provider, model,
+      rate_card_snapshot_id, pricing_units, reservation_usd_micros, execution_mode, state)
+      VALUES (${frameAttemptId}, ${f.filmId}, ${f.story.id}, ${first.revisionId}, 'IMAGE', 'GEMINI', 'fixture-image',
+        ${imageRateId}, 1, 0, 'REPLAY', 'SUCCEEDED')`;
+    await pgClient`INSERT INTO assets (id, film_id, attempt_id, shot_revision_id, kind, storage_path, sha256_hash, mime_type, byte_size, metadata)
+      VALUES (${frameId}, ${f.filmId}, ${frameAttemptId}, ${first.revisionId}, 'IMAGE', 'keyframes/fixture.png',
+        ${fixtureHash}, 'image/png', 100, '{"provenance":"REPLAY_FIXTURE"}')`;
+    const payload = { request: {
+      attemptId: first.attemptId, filmId: f.filmId, shotRevisionId: first.revisionId, kind: 'VIDEO',
+      provider: 'RUNWAY', executionMode: 'REPLAY', prompt: 'Frozen replay prompt', keyframeAssetId: frameId,
+      keyframeUrl: 'https://example.test/private.jpg',
+    } };
+    await pgClient`INSERT INTO dispatch_outbox (id, attempt_id, queue_name, payload, status, enqueue_outcome)
+      VALUES (${randomUUID()}, ${first.attemptId}, 'replay:generation:dispatch',
+        ${JSON.stringify(payload)}::jsonb, 'DELIVERED', 'WORKER_CONFIRMED')`;
+    const referenceId = randomUUID();
+    const licenseUrl = 'https://example.test/license';
+    await pgClient`INSERT INTO film_reference_assets (id, film_id, storage_path, sha256_hash, mime_type,
+      byte_size, width, height, label, source_note, license_url, rights_confirmed_by)
+      VALUES (${referenceId}, ${f.filmId}, 'references/fixture.png', ${fixtureHash}, 'image/png', 100,
+        320, 320, 'Fixture', 'Producer attestation', ${licenseUrl}, ${operator})`;
+    const frameTemplate = compileGenerationTemplate({
+      filmId: f.filmId, storyRevisionId: f.story.id, shotRevisionId: first.revisionId, shotDependencyHash: fixtureHash,
+      kind: 'IMAGE', shotSpec: f.shots[0]!.spec, storyBible: f.story.content.storyBible,
+      referenceAssets: new Map(), provider: 'GEMINI', modelId: 'fixture-image', rateCardSnapshotId: imageRateId,
+      executionMode: 'REPLAY', fixtureId: 'default-gemini-image-9-16', fixturePackVersion: 'v1',
+    });
+    const framePayload = { request: {
+      ...frameTemplate, schemaVersion: '2', attemptId: frameAttemptId, inputAssets: [{
+        source: 'REFERENCE_UPLOAD', role: 'STYLE_REFERENCE', assetId: referenceId, sha256Hash: fixtureHash, mimeType: 'image/png',
+      }],
+    } };
+    await pgClient`INSERT INTO dispatch_outbox (id, attempt_id, queue_name, payload, status, enqueue_outcome)
+      VALUES (${randomUUID()}, ${frameAttemptId}, 'replay:generation:dispatch',
+        ${JSON.stringify(framePayload)}::jsonb, 'DELIVERED', 'WORKER_CONFIRMED')`;
     const preview = await previewExportSelection(f.filmId, operator, f.story.id);
     const input = { storyRevisionId: f.story.id, expectedSelectedAssetsHash: preview.selectedAssetsHash };
     await expect(enqueueExport(f.filmId, operator, 'LIVE', input, settings))
@@ -230,6 +270,47 @@ describe('T-029–030 export render jobs', () => {
     const proof = await exportProof(job);
     expect(proof.storyApproval.evidence.decision).toBe('APPROVED');
     expect(proof.clips.map(clip => clip.reviewId)).toEqual(preview.clips.map(clip => clip.reviewId));
+
+    const token = 'manifest-test-operator-token-32-chars';
+    process.env.OPERATOR_TOKEN = token;
+    const api = createExportApi();
+    const route = `http://127.0.0.1:3000/api/films/${f.filmId}/export/${jobId}/download/manifest`;
+    const session = async (owner: string) => {
+      const id = randomUUID().replaceAll('-', '') + 'manifest01_';
+      await pgClient`INSERT INTO operator_sessions (session_hash, operator_id, token_fingerprint, expires_at)
+        VALUES (${digest(id)}, ${owner}, ${digest(token)}, now() + interval '5 minutes')`;
+      return { Cookie: `nolen_session=${id}` };
+    };
+    const headers = await session(operator);
+    expect((await api.request(route)).status).toBe(401);
+    expect((await api.request(route, { headers: await session('other-operator') })).status).toBe(404);
+    await select(f, 0);
+    for (const shot of f.shots) shot.expectedShotRevisionId = f.story.shotRevisions[shot.id!]!.id;
+    await command(f.filmId, operator, randomUUID(), 'save', {
+      expectedStoryRevisionId: f.story.id, expectedStateVersion: f.story.stateVersion, content: f.story.content,
+    });
+    expect((await readStoryboard(f.filmId, operator)).active?.id).not.toBe(f.story.id);
+
+    const response = await api.request(route, { headers });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-disposition')).toContain('REPLAY-ai-usage-manifest.json');
+    const json = await response.text();
+    const manifest = JSON.parse(json) as { clips: { reviewId: string; missingEvidence: string[] }[] };
+    expect(manifest).toMatchObject({
+      schemaVersion: '1', snapshotId: job.snapshotId, storyRevisionId: f.story.id,
+      executionMode: 'REPLAY', audio: { voiceover: track, music: track },
+    });
+    expect(manifest.clips.map((clip: { reviewId: string }) => clip.reviewId)).toEqual(preview.clips.map(clip => clip.reviewId));
+    expect(manifest.clips[0]).toMatchObject({
+      position: 0, assetId: first.assetId, attemptId: first.attemptId, provider: 'RUNWAY', model: 'fixture-model',
+      prompt: 'Frozen replay prompt', provenance: 'REPLAY_FIXTURE', aiGenerated: null,
+      inputs: [{ role: 'START_FRAME', assetId: frameId, sha256: fixtureHash, attemptId: frameAttemptId,
+        inputs: [{ assetId: referenceId, evidence: { source: 'Producer attestation', licenseUrl } }] }],
+    });
+    expect(manifest.clips[1]).toMatchObject({ prompt: null, inputs: null });
+    expect(manifest.clips[1]?.missingEvidence).toContain('FROZEN_REQUEST');
+    expect(json).not.toContain('private.jpg');
+    expect(json).not.toContain('videos/fixture.mp4');
   });
 
   it('takes remote LIVE clip ancestry from the frozen dispatch input', async () => {
