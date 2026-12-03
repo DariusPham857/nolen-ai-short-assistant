@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
+import { Button } from '../ui/button';
+import { ExportBlockedShots, ExportTimeline, type ExportShotBlocker, type ExportTimelineClip } from './export-timeline';
 import { FilmShell } from './film-shell';
 
-type Clip = { shotId: string; durationSeconds: number; reviewId: string; executionMode: 'LIVE' | 'REPLAY' };
 type Job = {
   id: string;
   executionMode: 'LIVE' | 'REPLAY';
@@ -18,17 +19,39 @@ type Preview = {
   executionMode: Job['executionMode'];
   durationSeconds: number;
   latest: Job | null;
-  selection: { storyRevisionId: string; selectedAssetsHash: string; clips: Clip[] };
+  selection: { storyRevisionId: string; selectedAssetsHash: string; clips: ExportTimelineClip[] };
 };
+type SelectionState =
+  | { status: 'loading' }
+  | { status: 'unavailable'; error: Error }
+  | { status: 'ready'; preview: Preview };
+
 const inputClass = 'min-w-0 w-full rounded border border-zinc-700 bg-zinc-950 p-2.5 text-sm text-zinc-100';
+
+class ExportRequestError extends Error {
+  /** Keep the API code and ordered blockers available to the preview and confirmation flows. */
+  constructor(message: string, readonly status: number, readonly code?: string, readonly blockers: ExportShotBlocker[] = []) {
+    super(blockers.length ? `${message} (${blockers.length} shot(s) blocked)` : message);
+  }
+}
 
 /** Surface the authoritative export error instead of inferring eligibility in the browser. */
 async function readResponse<T>(response: Response): Promise<T> {
   if (response.ok) return await response.json() as T;
-  const data = await response.json() as { error?: { message?: string; details?: unknown } };
-  const summary = data.error?.message ?? 'Export request failed.';
-  const blockers = data.error?.details;
-  throw new Error(Array.isArray(blockers) ? `${summary} (${blockers.length} shot(s) blocked)` : summary);
+  const data = await response.json().catch(() => null) as { error?: { message?: string; code?: string; details?: unknown } } | null;
+  const summary = data?.error?.message ?? 'Export request failed.';
+  const details = data?.error?.details;
+  const blockers: ExportShotBlocker[] = [];
+  if (Array.isArray(details)) {
+    for (const item of details as unknown[]) {
+      if (!item || typeof item !== 'object' || !('shotId' in item) || !('reason' in item)) continue;
+      if (typeof item.shotId !== 'string' || typeof item.reason !== 'string') continue;
+      const position = 'position' in item && typeof item.position === 'number'
+        && Number.isSafeInteger(item.position) && item.position >= 0 ? item.position : undefined;
+      blockers.push({ shotId: item.shotId, reason: item.reason, position });
+    }
+  }
+  throw new ExportRequestError(summary, response.status, data?.error?.code, blockers);
 }
 
 /** Collect source and commercial rights attestations for a single local track. */
@@ -56,11 +79,15 @@ function AudioFields({ name, label }: { name: 'voiceover' | 'music'; label: stri
 /** Review the active selection, confirm export, and download verified media and proof. */
 export function ExportWorkspace({ filmId }: { filmId: string }) {
   const endpoint = `/api/films/${filmId}/export`;
-  const [preview, setPreview] = useState<Preview | null>(null);
+  const [selection, setSelection] = useState<SelectionState>({ status: 'loading' });
+  const [refreshCount, setRefreshCount] = useState(0);
+  const [reviewRefreshedSelection, setReviewRefreshedSelection] = useState(false);
+  const [showInputs, setShowInputs] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [job, setJob] = useState<Job | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
+  const preview = selection.status === 'ready' ? selection.preview : null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,15 +95,18 @@ export function ExportWorkspace({ filmId }: { filmId: string }) {
       .then(readResponse<Preview>)
       .then(data => {
         if (controller.signal.aborted) return;
-        setPreview(data);
+        setSelection({ status: 'ready', preview: data });
+        setShowInputs(true);
         if (data.latest?.selectedAssetsHash === data.selection.selectedAssetsHash) {
           setJob(data.latest);
           if (data.latest?.state === 'QUEUED') setJobId(data.latest.id);
         }
       })
-      .catch((err: Error) => { if (!controller.signal.aborted) setError(err.message); });
+      .catch((err: Error) => {
+        if (!controller.signal.aborted) setSelection({ status: 'unavailable', error: err });
+      });
     return () => controller.abort();
-  }, [endpoint]);
+  }, [endpoint, refreshCount]);
 
   useEffect(() => {
     if (!jobId) return;
@@ -100,6 +130,16 @@ export function ExportWorkspace({ filmId }: { filmId: string }) {
     return () => { controller.abort(); clearTimeout(timer); };
   }, [endpoint, jobId]);
 
+  /** Invalidate the previous selection while keeping the native form fields mounted. */
+  function refreshSelection() {
+    setError('');
+    setJob(null);
+    setSelection({ status: 'loading' });
+    setRefreshCount(count => count + 1);
+    setReviewRefreshedSelection(true);
+  }
+
+  /** Confirm only the selection visible at the time of this Producer action. */
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!preview || busy || jobId) return;
@@ -126,10 +166,19 @@ export function ExportWorkspace({ filmId }: { filmId: string }) {
         voiceover: audio('voiceover'), music: audio('music'), subtitles,
       }));
       const receipt = await fetch(endpoint, { method: 'POST', body: form }).then(readResponse<{ id: string }>);
+      setReviewRefreshedSelection(false);
       setJob(null);
       setJobId(receipt.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Export request failed.');
+      if (err instanceof ExportRequestError && err.status === 409 && err.code === 'STALE_SELECTION') {
+        refreshSelection();
+      } else if (err instanceof ExportRequestError && (err.blockers.length > 0 ||
+        err.code === 'STALE_REVISION' || err.code === 'CURRENT_APPROVAL_REQUIRED')) {
+        setJob(null);
+        setSelection({ status: 'unavailable', error: err });
+      } else {
+        setError(err instanceof Error ? err.message : 'Export request failed.');
+      }
     } finally {
       setBusy(false);
     }
@@ -140,23 +189,29 @@ export function ExportWorkspace({ filmId }: { filmId: string }) {
       <section aria-label="Export" className="space-y-4 text-zinc-300">
         <h1 className="text-xl font-semibold text-zinc-100">Export</h1>
         {error && <p role="alert" className="rounded border border-amber-900 px-3 py-2 text-sm text-amber-200">{error}</p>}
-        {!preview && (error ? (
-          <Link className="text-sm text-amber-400 underline" href={`/films/${filmId}/storyboard#production`}>Go to Production</Link>
-        ) : <p role="status">Checking the approved clip selection…</p>)}
+        {selection.status === 'loading' && (
+          <p role="status" className="text-sm">
+            {refreshCount > 0 ? 'Refreshing clip selection…' : 'Checking the approved clip selection…'}
+          </p>
+        )}
+        {selection.status === 'unavailable' && (
+          <>
+            <p role="alert" className="rounded border border-amber-900 px-3 py-2 text-sm text-amber-200">{selection.error.message}</p>
+            {selection.error instanceof ExportRequestError && <ExportBlockedShots blockers={selection.error.blockers} />}
+            <div className="flex flex-wrap items-center gap-3">
+              <Link className="text-sm text-amber-400 underline" href={`/films/${filmId}/storyboard#production`}>Go to Production</Link>
+              <Button type="button" variant="outline" onClick={refreshSelection}>Refresh clip selection</Button>
+            </div>
+          </>
+        )}
         {preview && (
           <>
-            <div className="rounded border border-zinc-800 p-3">
-              <h2 className="font-medium text-zinc-100">Approved clips</h2>
-              <p className="text-sm">{preview.durationSeconds}s · 9:16 · {preview.executionMode}</p>
-              <ol className="mt-2 divide-y divide-zinc-800">
-                {preview.selection.clips.map((clip, index) => (
-                  <li key={clip.shotId} className="flex flex-wrap justify-between gap-1 py-1.5 text-sm">
-                    <span>Shot {index + 1} · {clip.durationSeconds}s</span>
-                    <span>Approved · {clip.executionMode}</span>
-                  </li>
-                ))}
-              </ol>
-            </div>
+            {reviewRefreshedSelection && !jobId && (
+              <p role="status" className="rounded border border-amber-900 px-3 py-2 text-sm text-amber-200">
+                Clip selection refreshed. Review the timeline and confirm again.
+              </p>
+            )}
+            <ExportTimeline clips={preview.selection.clips} durationSeconds={preview.durationSeconds} executionMode={preview.executionMode} />
             {jobId && <p role="status">Assembling the confirmed clips…</p>}
             {!jobId && job?.state === 'FAILED' && (
               <p role="alert">Assembly failed ({job.errorCode}). Confirm again to retry after checking the inputs.</p>
@@ -172,20 +227,22 @@ export function ExportWorkspace({ filmId }: { filmId: string }) {
                 </div>
               </section>
             )}
-            <form onSubmit={submit} className="space-y-3">
-              <div className="grid gap-3 md:grid-cols-2">
-                <AudioFields name="voiceover" label="Voice-over" />
-                <AudioFields name="music" label="Background music" />
-              </div>
-              <label className="block text-sm">Subtitles
-                <span className="block text-zinc-400">One cue per line, in milliseconds. Example: 0 --&gt; 2400 The first line.</span>
-                <textarea name="subtitles" className={inputClass} rows={4} maxLength={50_000} required />
-              </label>
-              <button disabled={busy || !!jobId} className="min-h-11 rounded bg-amber-400 px-4 text-sm font-semibold text-zinc-950 disabled:opacity-50">
-                {busy ? 'Confirming…' : 'Confirm and export'}
-              </button>
-            </form>
           </>
+        )}
+        {showInputs && (
+          <form onSubmit={submit} className="space-y-3">
+            <div className="grid gap-3 md:grid-cols-2">
+              <AudioFields name="voiceover" label="Voice-over" />
+              <AudioFields name="music" label="Background music" />
+            </div>
+            <label className="block text-sm">Subtitles
+              <span className="block text-zinc-400">One cue per line, in milliseconds. Example: 0 --&gt; 2400 The first line.</span>
+              <textarea name="subtitles" className={inputClass} rows={4} maxLength={50_000} required />
+            </label>
+            <Button type="submit" disabled={!preview || busy || !!jobId} className="min-h-11">
+              {busy ? 'Confirming…' : 'Confirm and export'}
+            </Button>
+          </form>
         )}
       </section>
     </FilmShell>

@@ -110,6 +110,10 @@ test('EP-06: export approved replay clips with WAV provenance, subtitles, and ap
   const headers = { Origin: 'http://127.0.0.1:3000' };
   await page.goto(`/films/${filmId}/export`);
   await expect(page.getByRole('region', { name: 'Export' }).getByRole('alert')).toContainText('shot(s) blocked');
+  const blockers = page.getByRole('list', { name: 'Blocked shots' });
+  await expect(blockers.getByRole('listitem')).toHaveCount(8);
+  await expect(blockers.getByRole('listitem').nth(7)).toContainText('Shot 8');
+  await expect(blockers.getByRole('listitem').nth(7)).toContainText('Select an approved video');
   await expect(page.getByRole('button', { name: 'Confirm and export' })).toHaveCount(0);
   const { active } = await (await page.request.get(`${base}/storyboard`)).json() as { active: {
     id: string;
@@ -147,6 +151,7 @@ test('EP-06: export approved replay clips with WAV provenance, subtitles, and ap
     expect(review.status(), await review.text()).toBe(200);
     const select = await page.request.post(`${shotPath}/selections`, { headers, data: { assetId, kind } });
     expect(select.status(), await select.text()).toBe(200);
+    return assetId;
   }
   // Run the approval phases separately so VIDEO admission sees all required keyframes.
   await Promise.all(shots.map(shot => reviewFixture(shot, 'IMAGE')));
@@ -154,6 +159,9 @@ test('EP-06: export approved replay clips with WAV provenance, subtitles, and ap
   await page.goto(`/films/${filmId}/storyboard#production`);
   await page.getByRole('link', { name: '5. Export' }).click();
   await expect(page.getByRole('heading', { name: 'Approved clips' })).toBeVisible();
+  const timeline = page.getByRole('list', { name: 'Clip timeline' });
+  await expect(timeline.getByRole('listitem').first()).toContainText('00:00 – 00:05');
+  await expect(timeline.getByRole('listitem').nth(7)).toContainText('00:40 – 00:45');
   for (const [name, duration] of [['Voice-over', 2], ['Background music', 20]] as const) {
     const track = page.getByRole('group', { name });
     await track.getByLabel('WAV file').setInputFiles({ name: 'fixture.wav', mimeType: 'audio/wav', buffer: fixtureWav(duration) });
@@ -162,9 +170,33 @@ test('EP-06: export approved replay clips with WAV provenance, subtitles, and ap
     await track.getByRole('checkbox').check();
   }
   await page.getByLabel(/^Subtitles/).fill('0 --> 2500 Fixture caption.');
+  // Review and select the replacement after the browser has loaded the first selection.
+  const replacement = await reviewFixture(shots[0], 'VIDEO');
+  let confirmations = 0;
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith(`${base}/export`)) confirmations++;
+  });
+  const confirm = page.getByRole('button', { name: 'Confirm and export' });
+  const [conflict] = await Promise.all([
+    page.waitForResponse(r => r.url().endsWith(`${base}/export`) && r.request().method() === 'POST'),
+    confirm.click(),
+  ]);
+  expect(conflict.status()).toBe(409);
+  expect((await conflict.json()).error.code).toBe('STALE_SELECTION');
+  await expect(page.getByRole('status').filter({ hasText: 'Clip selection refreshed' })).toBeVisible();
+  await expect(confirm).toBeEnabled();
+  expect(confirmations).toBe(1);
+  for (const name of ['Voice-over', 'Background music']) {
+    const track = page.getByRole('group', { name });
+    expect(await track.getByLabel('WAV file').evaluate((input: HTMLInputElement) => input.files?.[0]?.name)).toBe('fixture.wav');
+    await expect(track.getByLabel('Source')).toHaveValue('Generated PCM fixture');
+    await expect(track.getByLabel('License or rights evidence')).toHaveValue('Original synthetic QA fixture');
+    await expect(track.getByRole('checkbox')).toBeChecked();
+  }
+  await expect(page.getByLabel(/^Subtitles/)).toHaveValue('0 --> 2500 Fixture caption.');
   const [receipt] = await Promise.all([
     page.waitForResponse(response => response.url().endsWith(`${base}/export`) && response.request().method() === 'POST'),
-    page.getByRole('button', { name: 'Confirm and export' }).click(),
+    confirm.click(),
   ]);
   expect(receipt.status(), await receipt.text()).toBe(202);
   await expect(page.getByRole('heading', { name: 'REPLAY export ready · 45s' })).toBeVisible({ timeout: 90_000 });
@@ -172,11 +204,12 @@ test('EP-06: export approved replay clips with WAV provenance, subtitles, and ap
   const proofResponse = await page.request.get(proofUrl!);
   expect(proofResponse.status()).toBe(200);
   const proof = await proofResponse.json() as {
-    clips: { reviewId: string }[]; result: { mp4Sha256: string; srtSha256: string }; executionMode: string;
+    clips: { assetId: string; reviewId: string }[]; result: { mp4Sha256: string; srtSha256: string }; executionMode: string;
   };
   expect(proof.executionMode).toBe('REPLAY');
   expect(proof.clips).toHaveLength(shots.length);
   expect(proof.clips.every(clip => !!clip.reviewId)).toBe(true);
+  expect(proof.clips[0].assetId).toBe(replacement);
   for (const [label, checksum] of [['Download MP4', proof.result.mp4Sha256], ['Download subtitles', proof.result.srtSha256]]) {
     const url = await page.getByRole('link', { name: label }).getAttribute('href');
     const response = await page.request.get(url!);
@@ -186,6 +219,65 @@ test('EP-06: export approved replay clips with WAV provenance, subtitles, and ap
   await page.screenshot({ path: testInfo.outputPath('export-result.png') });
   await page.reload();
   await expect(page.getByRole('heading', { name: 'REPLAY export ready · 45s' })).toBeVisible();
+});
+
+test('EP-06: blocked refresh retains export inputs and requires a new preview', async ({ page }) => {
+  const filmId = await openStoryboard(page);
+  const endpoint = `**/api/films/${filmId}/export`;
+  const shotId = randomUUID();
+  let reads = 0;
+  let confirmations = 0;
+  await page.route(endpoint, route => {
+    if (route.request().method() === 'POST') {
+      confirmations++;
+      return route.fulfill({
+        status: 409,
+        json: { error: { code: 'STALE_SELECTION', message: 'Review the current clip selection before exporting' } },
+      });
+    }
+    reads++;
+    if (reads === 2) {
+      return route.fulfill({
+        status: 422,
+        json: { error: { code: 'ASSET_NOT_APPROVED', message: 'Clip selection is blocked', details: [
+          { shotId, position: 0, reason: 'REJECTED' },
+        ] } },
+      });
+    }
+    return route.fulfill({ json: {
+      durationSeconds: 45, executionMode: 'REPLAY', latest: null,
+      selection: {
+        storyRevisionId: randomUUID(), selectedAssetsHash: String(reads).repeat(64),
+        clips: [{ shotId, durationSeconds: 45, executionMode: 'REPLAY' }],
+      },
+    } });
+  });
+  await page.goto(`/films/${filmId}/export`);
+  const confirm = page.getByRole('button', { name: 'Confirm and export' });
+  await expect(confirm).toBeEnabled();
+  for (const name of ['Voice-over', 'Background music']) {
+    const track = page.getByRole('group', { name });
+    await track.getByLabel('WAV file').setInputFiles({ name: 'retained.wav', mimeType: 'audio/wav', buffer: fixtureWav(1) });
+    await track.getByLabel('Source').fill('QA recording');
+    await track.getByLabel('License or rights evidence').fill('Synthetic fixture');
+    await track.getByRole('checkbox').check();
+  }
+  const captions = page.getByLabel(/^Subtitles/);
+  await captions.fill('0 --> 2000 Keep this caption');
+  await confirm.click();
+  const blocked = page.getByRole('list', { name: 'Blocked shots' });
+  await expect(blocked).toContainText('Shot 1');
+  await expect(blocked).toContainText('Selected video was rejected');
+  await expect(confirm).toBeDisabled();
+  await expect(captions).toHaveValue('0 --> 2000 Keep this caption');
+  await page.getByRole('button', { name: 'Refresh clip selection' }).click();
+  await expect(blocked).toHaveCount(0);
+  await expect(confirm).toBeEnabled();
+  for (const name of ['Voice-over', 'Background music']) {
+    const file = page.getByRole('group', { name }).getByLabel('WAV file');
+    expect(await file.evaluate((input: HTMLInputElement) => input.files?.[0]?.name)).toBe('retained.wav');
+  }
+  expect(confirmations).toBe(1);
 });
 
 test('EP-05: Exact provider selection dispatches matching rate card without silent fallback', async ({ page }) => {

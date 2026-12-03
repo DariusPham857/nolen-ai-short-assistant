@@ -131,13 +131,15 @@ describe('T-028 export snapshot', () => {
 
   it('blocks a missing selection even when an unselected approved clip exists', async () => {
     const f = await fixture();
-    await select(f, 0);
     await select(f, 1);
     const missing = await clip(f, 2);
     await expect(createExportSnapshot(f.filmId, operator, {
       storyRevisionId: f.story.id, expectedSelectedAssetsHash: fixtureHash,
     })).rejects.toMatchObject({ status: 422, code: 'ASSET_NOT_APPROVED',
-      details: [{ shotId: missing.shotId, reason: 'MISSING_SELECTION' }] });
+      details: [
+        { shotId: f.shots[0]!.id, position: 0, reason: 'MISSING_SELECTION' },
+        { shotId: missing.shotId, position: 2, reason: 'MISSING_SELECTION' },
+      ] });
     await expectNoSnapshot(f);
   });
 
