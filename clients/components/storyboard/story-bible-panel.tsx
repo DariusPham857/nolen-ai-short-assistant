@@ -1,6 +1,7 @@
 'use client';
-import { useId, useState } from 'react';
+import { useEffect, useId } from 'react';
 import type { BibleGroup, ReferenceAssetDto, StoryContent } from '@nolen/contracts';
+import type { buildStoryShotUsage, StoryEntityLink, StoryShotLink } from '../../lib/gate1';
 import { Button } from '../ui/button';
 import { ImageIcon } from '../workstation/icons';
 
@@ -52,6 +53,13 @@ function SmallField({
 interface StoryBiblePanelProps {
   storyBible: StoryContent['storyBible'];
   referenceAssets: ReferenceAssetDto[];
+  usage: ReturnType<typeof buildStoryShotUsage> | null;
+  activeGroup: 'all' | BibleGroup;
+  setActiveGroup: (group: 'all' | BibleGroup) => void;
+  entityFocus: StoryEntityLink | null;
+  entityIdPrefix: string;
+  shotInspectorId: string;
+  onOpenShot: (target: StoryShotLink) => void;
   refLabel: string;
   setRefLabel: (v: string) => void;
   refSourceNote: string;
@@ -70,6 +78,33 @@ interface StoryBiblePanelProps {
   onEditBible: (change: (bible: StoryContent['storyBible']) => void) => void;
 }
 
+/** Show current story links without implying that a provider used the asset. */
+function UsedByShots({ shots = [], inspectorId, onOpenShot }: {
+  shots?: StoryShotLink[];
+  inspectorId: string;
+  onOpenShot: (target: StoryShotLink) => void;
+}) {
+  return (
+    <div className="mt-2 space-y-1 text-xs">
+      <p className="text-zinc-300">
+        {shots.length ? `Used by ${shots.length} ${shots.length === 1 ? 'shot' : 'shots'}` : 'No shots use this reference'}
+      </p>
+      {shots.length > 0 && (
+        <ul className="flex flex-wrap gap-x-2" aria-label="Shots using this reference">
+          {shots.map(shot => (
+            <li key={shot.number}>
+              <a href={`#${inspectorId}`} onClick={e => { e.preventDefault(); onOpenShot(shot); }}
+                className="inline-flex min-h-8 items-center rounded px-1 text-amber-300 underline focus-visible:outline-2">
+                Shot {shot.number}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /**
  * 5-group Story Bible cards with inline bound reference thumbnails and Reference Library uploader (UI-03).
  * Defaults to `All` (with `Characters` first) to keep `Bind reference` workflows ergonomic and deterministic.
@@ -77,6 +112,13 @@ interface StoryBiblePanelProps {
 export function StoryBiblePanel({
   storyBible,
   referenceAssets,
+  usage,
+  activeGroup,
+  setActiveGroup,
+  entityFocus,
+  entityIdPrefix,
+  shotInspectorId,
+  onOpenShot,
   refLabel,
   setRefLabel,
   refSourceNote,
@@ -94,7 +136,10 @@ export function StoryBiblePanel({
   onBindReference,
   onEditBible,
 }: StoryBiblePanelProps) {
-  const [activeGroup, setActiveGroup] = useState<'all' | BibleGroup>('all');
+  useEffect(() => {
+    if (!entityFocus) return;
+    document.getElementById(`${entityIdPrefix}-${entityFocus.group}-${entityFocus.id}`)?.focus();
+  }, [entityFocus, entityIdPrefix]);
 
   const visibleGroups =
     activeGroup === 'all' ? BIBLE_GROUPS : BIBLE_GROUPS.filter(g => g.key === activeGroup);
@@ -194,7 +239,7 @@ export function StoryBiblePanel({
         {referenceAssets.length > 0 && (
           <div className="grid gap-2 sm:grid-cols-2 pt-2 border-t border-zinc-800">
             {referenceAssets.map(ra => (
-              <div key={ra.id} className="flex gap-2 rounded border border-zinc-800 bg-zinc-950/70 p-2 text-xs">
+              <div key={ra.id} data-testid="story-reference-card" className="flex gap-2 rounded border border-zinc-800 bg-zinc-950/70 p-2 text-xs">
                 <img
                   src={ra.mediaUrl}
                   alt={ra.label}
@@ -207,6 +252,7 @@ export function StoryBiblePanel({
                   </p>
                   <p className="text-[10px] text-zinc-400 truncate">Source: {ra.sourceNote}</p>
                   <p className="text-[10px] text-emerald-400">Rights: {ra.rightsConfirmedBy}</p>
+                  <UsedByShots shots={usage?.references.get(ra.id)} inspectorId={shotInspectorId} onOpenShot={onOpenShot} />
                 </div>
               </div>
             ))}
@@ -261,8 +307,11 @@ export function StoryBiblePanel({
                 return (
                   <div
                     key={d.id}
+                    id={`${entityIdPrefix}-${group}-${d.id}`}
+                    tabIndex={-1}
+                    aria-label={d.name}
                     data-testid={`bible-card-${group}-${d.id}`}
-                    className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-3 space-y-2.5"
+                    className="scroll-mt-56 rounded-lg border border-zinc-800 bg-zinc-900/50 p-3 space-y-2.5 focus-visible:outline-2 focus-visible:outline-amber-400"
                   >
                     <div className="flex items-start gap-3">
                       {primaryThumb && (
@@ -309,6 +358,9 @@ export function StoryBiblePanel({
                       </div>
                     </div>
 
+                    {usage?.entities.has(bindKey) && (
+                      <UsedByShots shots={usage.entities.get(bindKey)} inspectorId={shotInspectorId} onOpenShot={onOpenShot} />
+                    )}
                     <div className="space-y-1.5 rounded border border-zinc-800/80 bg-zinc-950/60 p-2 text-xs">
                       <p className="text-zinc-400">Bound references ({boundIds.length})</p>
                       {boundIds.map(refId => {

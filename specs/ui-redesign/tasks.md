@@ -199,6 +199,16 @@ Chromium touch viewport at 390 × 844 CSS pixels. The blue media is the reposito
 
 `pnpm test:e2e '--reporter=line,json'` **PASS** on `ui06-e2e` (PostgreSQL 16, worker, shared media storage), 35/35 in 2.1 minutes across all six suites. The final application image used `d504aa6` plus the scoped UI-06 changes. The direct-database test used a dedicated loopback port. Docker build, web typecheck and lint, client unit tests (22/22), runtime boundary (2/2), server guardrails (4/4), evidence tests (4/4), and documentation evidence (41 files) also passed.
 
+### Story & Bible cards and finding navigation
+
+Source: [UI-AT-05a and UI-AT-05b](spec.md#acceptance-criteria), [Story Planning](../story-planning/spec.md), and [DEC-P01](../../docs/PRD/PRD_AI_Short_Film_Assistant_v1.0.md#16-dec-p01--ai-co-pilot-operating-model-approved-2026-11-18).
+
+- [StoryStage](../../clients/components/storyboard/story-stage.tsx) presents scene totals and canonical shot numbers through [StoryShotCard](../../clients/components/storyboard/story-shot-card.tsx). Existing edit, validation, and approval handlers continue to own mutations.
+- [Gate 1 helpers](../../clients/lib/gate1.ts) resolve shot paths against the saved revision and find the visible shot by its identity. They also reuse the impact calculation's Bible membership to index shot usage. [Gate 1 drawer](../../clients/components/storyboard/top-findings-drawer.tsx) prioritizes blockers and links to resolvable shot or entity destinations. [Story Bible](../../clients/components/storyboard/story-bible-panel.tsx) exposes reference usage and reveals the destination group on an entity jump.
+- Baseline Chromium on PostgreSQL 16 reached the blocked Gate 1 state and failed waiting for an action to open Shot 2. The baseline drawer displayed the finding and its path. [Story E2E](../../tests/e2e/story.spec.ts) now checks the target and focus, entity navigation from another group and stale-link removal after reordering. [Generation Inputs E2E](../../tests/e2e/generation-inputs.spec.ts) checks shared uploaded-reference usage and a jump to the referenced shot.
+- Verification passed on an isolated Docker build from `b91c5fc` plus the Story UI files with PostgreSQL 16, the worker and shared storage. Chromium passed 36/36 across all six suites in 2.6 minutes. Web typecheck and lint, 24 client unit tests, two runtime-boundary checks, four guardrail checks and 43 engineering document checks passed.
+- A separate diff and caller review confirmed that finding navigation and usage display are read-only. There are no contract, schema or approval rule changes. Timeline & Export remains the next UI slice.
+
 ## Handoff
 
 Use the [canonical workflow](../../.agents/rules/plan-breakdown-handoff.md).

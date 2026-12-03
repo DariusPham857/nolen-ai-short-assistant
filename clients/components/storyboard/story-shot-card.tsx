@@ -1,0 +1,36 @@
+import type { ShotSpec } from '@nolen/contracts';
+import type { ShotMediaSummary } from '../../lib/production-stage';
+
+/** Present shot intent, duration and available readiness evidence in storyboard order. */
+export function StoryShotCard({ number, spec, media, blockers, selected, onSelect }: {
+  number: number;
+  spec: ShotSpec;
+  media?: ShotMediaSummary;
+  blockers: number;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <li>
+      <button type="button" aria-pressed={selected} aria-label={`Shot ${number}`}
+        onClick={onSelect}
+        className={`block min-h-11 w-full space-y-1 rounded-md border p-2 text-left focus-visible:outline-2 focus-visible:outline-amber-400 ${
+          selected ? 'border-amber-600 bg-amber-500/10' : 'border-zinc-800 bg-zinc-950/70 hover:border-zinc-600'
+        }`}>
+        <span className="flex flex-wrap justify-between gap-x-2 text-xs text-zinc-300">
+          <span className="font-semibold text-zinc-100">Shot {number}</span>
+          <span>{spec.durationSeconds}s</span>
+        </span>
+        <span className="block break-words text-xs text-zinc-400">{spec.camera.framing} · {spec.camera.movement}</span>
+        <span className="line-clamp-2 break-words text-sm text-zinc-200">{spec.prompt}</span>
+        {blockers > 0 && <span className="block text-xs text-rose-300">{blockers} blocking</span>}
+        {(media?.keyframeApproved || media?.keyframePending) && (
+          <span className="block text-xs text-zinc-300">{media.keyframeApproved ? 'Keyframe approved' : 'Keyframe needs review'}</span>
+        )}
+        {(media?.videoApproved || media?.videoPending) && (
+          <span className="block text-xs text-zinc-300">{media.videoApproved ? 'Video approved' : 'Video needs review'}</span>
+        )}
+      </button>
+    </li>
+  );
+}
