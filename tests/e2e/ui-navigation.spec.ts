@@ -45,6 +45,95 @@ async function createFilm(page: Page, budgetMicros = '10000000'): Promise<string
   return film.id;
 }
 
+test('Costs is available before Story approval and requires an operator session', async ({ page }) => {
+  const filmId = await createFilm(page, '9223372036854775807');
+  const path = `/films/${filmId}/costs`;
+  await page.goto(`/films/${filmId}/brief`);
+  const costsLink = page.getByRole('link', { name: '6. Costs', exact: true });
+  await expect(costsLink).toBeVisible();
+  await costsLink.click();
+  const costs = page.getByRole('region', { name: 'Film costs' });
+  await expect(costs.getByRole('heading', { name: 'Costs', exact: true })).toBeVisible();
+  await expect(costs.getByRole('region', { name: 'Cost overview' })).toContainText('$9223372036854.775807');
+  await expect(costs).toContainText('No cost ledger events for this film');
+  await expect(page.getByRole('link', { name: '6. Costs', exact: true })).toHaveAttribute('aria-current', 'step');
+
+  await page.goto(`/films/${randomUUID()}/costs`);
+  await expect(costs.getByRole('alert')).toContainText('Film not found');
+  await expect(costs.getByRole('region', { name: 'Cost overview' })).toHaveCount(0);
+
+  await page.context().clearCookies();
+  for (const resource of ['/costs/summary', '/costs/ledger']) {
+    const response = await page.request.get(`/api/films/${filmId}${resource}`);
+    expect(response.status()).toBe(401);
+  }
+  await page.goto(path);
+  await expect(page).toHaveURL(url => url.pathname === '/unlock' && url.searchParams.get('next') === path);
+  await expect(costs.getByRole('region', { name: 'Cost overview' })).toHaveCount(0);
+});
+
+test('Costs keeps charged failed attempts, exact signed events and pending billing visible', async ({ page }) => {
+  const filmId = await createFilm(page);
+  const failed = randomUUID();
+  const pending = randomUUID();
+  let summaryReads = 0;
+  let releaseSummary: () => void = () => {};
+  const summaryGate = new Promise<void>(resolve => { releaseSummary = resolve; });
+  await page.route(`**/api/films/${filmId}/costs/summary`, async route => {
+    const version = ++summaryReads;
+    if (version > 1) await summaryGate;
+    const spent = version === 1 ? '700000' : '800000';
+    const available = version === 1 ? '7300000' : '7200000';
+    await route.fulfill({ json: {
+      budgetLimitUsdMicros: '10000000', actualSpentUsdMicros: spent, reservedOpenUsdMicros: '2000000',
+      pendingLiabilityUsdMicros: '1000000', availableUsdMicros: available, headroomUsdMicros: available,
+      warning: false, warningThresholdBps: 8000, version,
+    } });
+  });
+  const event = (attemptId: string, eventType: string, amountUsdMicros: string, billingStatus: string) => ({
+    id: randomUUID(), attemptId, eventType, amountUsdMicros, billingStatus, evidence: {}, createdAt: '2026-10-24T00:00:00.000Z',
+  });
+  await page.route(`**/api/films/${filmId}/costs/ledger`, route => route.fulfill({ json: [
+    event(failed, 'RESERVATION_CREATED', '1000000', 'PENDING'),
+    event(pending, 'RESERVATION_CREATED', '2000000', 'PENDING'),
+    event(failed, 'CHARGE_POSTED', '850001', 'FINAL'),
+    event(failed, 'CHARGE_CORRECTED', '-150001', 'FINAL'),
+  ] }));
+  for (const [attemptId, billingStatus, state, realizedUsdMicros, pendingLiabilityUsdMicros] of [
+    [failed, 'FINAL', 'FAILED', '700000', '0'],
+    [pending, 'PENDING', 'SUBMISSION_UNCERTAIN', '0', '1000000'],
+  ]) {
+    await page.route(`**/api/attempts/${attemptId}/financials`, route => route.fulfill({ json: {
+      filmId, attemptId, billingStatus, state, realizedUsdMicros, pendingLiabilityUsdMicros,
+      reservationOpenUsdMicros: pendingLiabilityUsdMicros, rateCardSnapshotId: randomUUID(),
+      outboxStatus: 'DELIVERED', enqueueOutcome: 'WORKER_CONFIRMED', version: 1,
+    } }));
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/films/${filmId}/costs`);
+  const costs = page.getByRole('region', { name: 'Film costs' });
+  await expect(costs.getByRole('heading', { name: 'Costs', exact: true })).toBeVisible();
+  await expect(costs.getByRole('region', { name: 'Cost overview' })).toContainText('$0.700000');
+  await expect(costs.getByRole('region', { name: 'Cost overview' })).toContainText('Pending liability is included in Reserved.');
+  await expect(page.getByTestId('budget-bar')).toContainText('Spent $0.700000');
+  await costs.getByRole('button', { name: `Attempt ${failed}`, exact: true }).click();
+  const table = costs.getByRole('table', { name: 'Ledger events' });
+  await expect(table.getByRole('row')).toHaveCount(4);
+  await expect(table.getByRole('row').nth(3)).toContainText('-$0.150001');
+  await expect(costs.getByRole('region', { name: 'Attempt financials' })).toContainText('FAILED');
+  await expect(costs.getByRole('region', { name: 'Attempt financials' })).toContainText('$0.700000');
+  await costs.getByRole('button', { name: `Attempt ${pending}`, exact: true }).click();
+  await expect(table.getByRole('row')).toHaveCount(2);
+  await expect(costs.getByRole('region', { name: 'Attempt financials' })).toContainText('PENDING');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await costs.getByRole('button', { name: 'Refresh costs', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Loading film costs');
+  await expect(costs.getByRole('region', { name: 'Cost overview' })).toHaveCount(0);
+  releaseSummary();
+  await expect(costs.getByRole('region', { name: 'Cost overview' })).toContainText('$0.800000');
+  await expect(page.getByTestId('budget-bar')).toContainText('Spent $0.800000');
+});
+
 test('UI-01: Stepper uses real Gate 1 state from Brief/Budget and jumps directly to #production', async ({ page }) => {
   const filmId = await createFilm(page);
 

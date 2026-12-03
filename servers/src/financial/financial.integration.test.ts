@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import PgBoss from 'pg-boss';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { apiErrorSchema, attemptFinancialDtoSchema, attemptReceiptSchema, canonicalStoryV2, moneyProjectionSchema, type GenerationRequest } from '@nolen/contracts';
-import { unlock } from '../auth/sessions.js';
+import { digest, unlock } from '../auth/sessions.js';
 import { pgClient } from '../db/index.js';
 import { migrateDatabase } from '../db/migrate.js';
 import { createFinancialApi } from '../http/financial-api.js';
@@ -53,6 +53,29 @@ beforeAll(async()=>{process.env.OPERATOR_TOKEN=token;await migrateDatabase(proce
 afterAll(async()=>{await pgClient.end();});
 
 describe('FI-001 PostgreSQL 16 financial core',()=>{
+  it('returns Costs reads only to the operator owning the film and attempt', async () => {
+    const f = await fixture();
+    const response = await request(`/api/films/${f.filmId}/attempts`, 'POST', command(f));
+    expect(response.status).toBe(201);
+    const { attemptId } = attemptReceiptSchema.parse(await response.json());
+    const foreignSession = randomUUID().replaceAll('-', '') + 'foreignUser';
+    await pgClient`INSERT INTO operator_sessions (session_hash, operator_id, token_fingerprint, expires_at)
+      VALUES (${digest(foreignSession)}, ${`test-foreign-${randomUUID()}`}, ${digest(token)}, now() + interval '5 minutes')`;
+    const paths = [
+      [`/api/films/${f.filmId}/costs/summary`, 'FILM_NOT_FOUND'],
+      [`/api/films/${f.filmId}/costs/ledger`, 'FILM_NOT_FOUND'],
+      [`/api/attempts/${attemptId}/financials`, 'ATTEMPT_NOT_FOUND'],
+    ];
+    for (const [path, code] of paths) {
+      expect((await request(path)).status).toBe(200);
+      const anonymous = await request(path, 'GET', undefined, undefined, { Cookie: '' });
+      expect(anonymous.status).toBe(401);
+      const foreign = await request(path, 'GET', undefined, undefined, { Cookie: `nolen_session=${foreignSession}` });
+      expect(foreign.status).toBe(404);
+      expect(apiErrorSchema.parse(await foreign.json()).error.code).toBe(code);
+    }
+  });
+
   it('serializes 20 same-key admissions into one attempt, reservation and outbox',async()=>{
     const f=await fixture('100','25');const key=randomUUID();
     const responses=await Promise.all(Array.from({length:20},()=>request(`/api/films/${f.filmId}/attempts`,'POST',command(f),key)));

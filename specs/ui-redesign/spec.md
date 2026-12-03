@@ -9,24 +9,28 @@ Refactor the monolithic `clients/components/storyboard.tsx` authoring/review UI 
 
 ## Scope
 
-- **REQUIRED (Phase 1–4, 6):**
+- **REQUIRED:**
   - **Phase 1 (R1/R2):** `stageLock()` pure locking policy, `BudgetProvider`, `PinnedBudgetBar` (exact `MoneyProjection` BigInt micros), `StateBadges` (3 orthogonal state machines), `FilmShell` with `PipelineStepper`, and `useStoryboardState` hook extracted via strangler pattern.
   - **Phase 2 (R1):** `ReasonDialog` replacing `window.confirm` / `window.prompt` for `Approve story`, `Waive finding`, `Reject`, and `Discard`, with updated Playwright dialog helpers.
   - **Phase 3 (R1):** `StoryStage` (phase-grouped actions, top validation drawer, 5-group Story Bible cards with inline reference thumbnails, `computeGate1` checklist, $N-1 \rightarrow N$ continuity comparison, Impact Preview).
   - **Phase 4 (R1):** `ProductionStage` matrix (Continuity | Keyframe | Video columns + filter) + side-by-side inspector + `LOCAL_PAN_ZOOM` `$0.000000` highlight.
   - **Phase 6 (R2):** Mobile (`390px`) review/approve ergonomics + Anti-Slop audit.
+  - **Costs workspace (R1):** Read the existing financial projection and append-only ledger, group recorded events by attempt, and fetch current financial state for the selected attempt.
 - **DEFER:**
   - `/dashboard` & `GET /api/films` (optional Phase 5).
-  - `EP-06` `/export` and `EP-07` `/costs` route implementations (stepper links to them cleanly with coming-soon / locked state).
+  - Manifest and baseline-comparison artifacts are scoped separately in the [EP-07 reporting plan](../ep07-reporting-plan.md).
 
 ## Invariants
 
 - **Three Orthogonal State Machines (`DEC-P01`):** `StoryRevision`, `Attempt`, and `AssetReview` badges are never collapsed into a single status pill. Review badges render only when an asset exists (`SUCCEEDED` attempt).
-- **Exact Money Micros (`DEC-P02`):** `PinnedBudgetBar` parses `moneyProjectionSchema` and computes bar segments and percentages using `BigInt` + `formatMicros()` from `@nolen/contracts`; floating-point USD arithmetic is prohibited.
+- **Exact Money Micros (`DEC-P02`):** `BudgetProvider` parses `moneyProjectionSchema`. The pinned budget bar computes segments with `BigInt`, and the Costs UI formats exact signed micros through the [USD formatter](../../clients/lib/format-usd.ts).
 - **Mode Honesty (`DEC-P05`):** `REPLAY` mode renders a prominent violet indicator across the workstation shell.
 - **Idempotency & Optimistic Locking:** `useStoryboardState` preserves `sessionStorage` draft and `pendingAttempt` retry identity verbatim across tab reloads and stage switches.
 
 ## Acceptance criteria
+
+- `UI-AT-COSTS-01`: An authenticated owner can open Costs before Story approval. Anonymous sessions are routed to Unlock. The API returns resource-not-found for authenticated non-owners. The overview and pinned bar share the film projection and preserve exact USD micros.
+- `UI-AT-COSTS-02`: The ledger retains signed events and server order for each attempt, including charged failures. Pending liability and billing status use the financial projection. The attempt detail query is scoped to the selected ledger entry and verifies the returned film and attempt identity.
 
 - `UI-AT-01`: `stageLock()` returns human-readable blocker reasons for `production` when `storyState !== 'APPROVED'` and for `export` when any shot lacks an approved selected video, while never hard-disabling navigation.
 - `UI-AT-02`: `PinnedBudgetBar` displays `Spent`, `Reserved`, `Available`, and `Limit` in `font-mono`, triggers 80% warning and over-budget rose state, and refreshes via `BudgetProvider` after generation/budget mutations.

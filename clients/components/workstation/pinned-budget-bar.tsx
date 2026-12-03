@@ -1,15 +1,9 @@
 'use client';
 import Link from 'next/link';
-import { formatMicros } from '@nolen/contracts';
+import { formatSignedUsd } from '../../lib/format-usd';
 import { computeBudgetSegments } from '../../lib/stage-lock';
 import { useBudget } from './budget-context';
 import { AlertTriangleIcon, WalletIcon } from './icons';
-
-function formatSignedUsd(micros: string): string {
-  const negative = micros.startsWith('-');
-  const abs = negative ? micros.slice(1) : micros;
-  return `${negative ? '-' : ''}$${formatMicros(abs)}`;
-}
 
 /** Pinned integer-micros budget bar across production workstation screens (DESIGN.md §4.1). */
 export function PinnedBudgetBar({ filmId }: { filmId: string }) {
