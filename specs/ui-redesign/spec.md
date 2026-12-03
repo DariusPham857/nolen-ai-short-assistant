@@ -33,6 +33,8 @@ Refactor the monolithic `clients/components/storyboard.tsx` authoring/review UI 
 - `UI-AT-03`: Phase 1 strangler extraction preserves all 5 existing Playwright E2E suites without regression.
 - `UI-AT-04`: `ReasonDialog` enforces non-empty reason on `Waive finding` and asset rejection (Phase 2).
 - `UI-AT-05`: `computeGate1` blocks approval on blocking issues and surfaces warnings without blocking (Phase 3).
+- `UI-AT-05a`: Story Scene and Shot cards show canonical shot order, durations and blockers for the saved validation. Gate 1 links resolve a finding against its saved revision and move focus to the matching shot or existing Bible entity. Findings without a resolvable destination remain readable in the drawer. Unsaved edits and older ruleset evidence suppress those links.
+- `UI-AT-05b`: The Reference Library lists the current story's unique shots for each bound asset in storyboard order. Opening one of those links selects its shot. Membership uses the shot's Bible dependencies across both continuity states.
 
 ## Open Questions / Blocked Contracts
 

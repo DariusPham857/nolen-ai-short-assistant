@@ -115,6 +115,12 @@ test('GI-AT-11: upload reference -> bind to Bible -> set camera angle -> approve
   const charBindBtn = page.getByRole('button', { name: 'Bind reference', exact: true }).first();
   await charBindBtn.click();
   await expect(page.getByText('Bound references (1)')).toBeVisible();
+  const sharedReference = page.getByTestId('story-reference-card').filter({ hasText: 'Hero Portrait' });
+  await expect(sharedReference).toContainText('Used by 8 shots');
+  await sharedReference.getByRole('link', { name: 'Shot 2', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Shot inspector' })).toBeFocused();
+  await expect(page.getByLabel('Shot prompt', { exact: true })).toHaveValue(/Shot 2:/);
+  await sharedReference.getByRole('link', { name: 'Shot 1', exact: true }).click();
 
   // 4. Select camera angle LOW_ANGLE on Shot 1
   await page.getByLabel('Camera angle', { exact: true }).selectOption('LOW_ANGLE');
@@ -144,7 +150,13 @@ test('GI-AT-11: upload reference -> bind to Bible -> set camera angle -> approve
     await route.fulfill({ response: realRes });
   });
 
-  await production(page).getByRole('button', { name: 'Generate Keyframe', exact: true }).click();
-  await expect.poll(() => admittedBody).not.toBeNull();
+  const [admission] = await Promise.all([
+    page.waitForResponse(response =>
+      response.request().method() === 'POST' && response.url().endsWith(`/api/films/${film.id}/attempts`),
+    ),
+    production(page).getByRole('button', { name: 'Generate Keyframe', exact: true }).click(),
+  ]);
+  expect(admission.status()).toBe(201);
+  expect(admittedBody).not.toBeNull();
   expect(String(admittedBody?.expectedPreviewHash ?? '')).toMatch(/^[a-f0-9]{64}$/);
 });

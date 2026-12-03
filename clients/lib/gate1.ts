@@ -1,4 +1,4 @@
-import type { Finding, ShotSpec, StoryContent, StoryState, Storyboard } from '@nolen/contracts';
+import type { BibleGroup, Finding, ShotSpec, StoryContent, StoryState, Storyboard } from '@nolen/contracts';
 
 export type Gate1Status = 'APPROVED' | 'READY_TO_APPROVE' | 'NEEDS_PROGRESSION' | 'BLOCKED';
 
@@ -428,24 +428,103 @@ function normalizeBibleDef(def: {
   return { ...def, referenceAssetIds: [...new Set(def.referenceAssetIds)].sort() };
 }
 
-function shotDependencySignature(spec: ShotSpec, content: StoryContent): string {
+/** Resolve the Bible definitions a shot references across both continuity states. */
+function shotBibleDefinitions(
+  spec: ShotSpec,
+  bible: StoryContent['storyBible'],
+): Record<BibleGroup, Array<Parameters<typeof normalizeBibleDef>[0]>> {
   const states = [spec.continuity.start, spec.continuity.end];
   const characterIds = new Set([...spec.subjectIds, ...states.flatMap(s => s.characterStates.map(c => c.characterId))]);
   const wardrobeIds = new Set(states.flatMap(s => s.characterStates.map(c => c.wardrobeId)));
   const propIds = new Set(states.flatMap(s => [...s.propIds, ...s.characterStates.flatMap(c => c.heldPropIds)]));
   const locationIds = new Set([spec.locationId, ...states.map(s => s.locationId)]);
-  const b = content.storyBible;
+  return {
+    characters: bible.characters.filter(x => characterIds.has(x.id)),
+    wardrobes: bible.wardrobes.filter(x => wardrobeIds.has(x.id)),
+    props: bible.props.filter(x => propIds.has(x.id)),
+    locations: bible.locations.filter(x => locationIds.has(x.id)),
+    styleRefs: bible.styleRefs.filter(x => x.id === spec.styleRefId),
+  };
+}
 
-  return canonicalString({
-    spec,
-    bindings: {
-      characters: b.characters.filter(x => characterIds.has(x.id)).map(normalizeBibleDef),
-      wardrobes: b.wardrobes.filter(x => wardrobeIds.has(x.id)).map(normalizeBibleDef),
-      props: b.props.filter(x => propIds.has(x.id)).map(normalizeBibleDef),
-      locations: b.locations.filter(x => locationIds.has(x.id)).map(normalizeBibleDef),
-      styleRefs: b.styleRefs.filter(x => x.id === spec.styleRefId).map(normalizeBibleDef),
-    },
-  });
+/** Keep impact hashing aligned with the definition membership shown in Story Bible. */
+function shotDependencySignature(spec: ShotSpec, content: StoryContent): string {
+  const definitions = shotBibleDefinitions(spec, content.storyBible);
+  const bindings = Object.fromEntries(Object.entries(definitions).map(([group, items]) =>
+    [group, items.map(normalizeBibleDef)],
+  ));
+  return canonicalString({ spec, bindings });
+}
+
+export type StoryShotLink = { scene: number; shot: number; number: number };
+export type StoryEntityLink = { group: BibleGroup; id: string };
+export type GateFindingTargets = { shot?: StoryShotLink; entity?: StoryEntityLink };
+
+/** Enumerate visible story shots in the same order used by Gate 1 validation. */
+function storyShotLocations(content: StoryContent) {
+  let number = 0;
+  return content.scenes.flatMap((scene, si) => scene.shots.map((shot, qi) => ({
+    id: shot.id,
+    clientRef: shot.clientRef,
+    spec: shot.spec,
+    link: { scene: si, shot: qi, number: ++number },
+  })));
+}
+
+/** Index the shots linked to each definition and bound reference, once per shot. */
+export function buildStoryShotUsage(content: StoryContent) {
+  const entities = new Map<string, StoryShotLink[]>();
+  const references = new Map<string, StoryShotLink[]>();
+  for (const shot of storyShotLocations(content)) {
+    const referenceIds = new Set<string>();
+    const definitions = shotBibleDefinitions(shot.spec, content.storyBible);
+    for (const [group, items] of Object.entries(definitions)) {
+      for (const item of items) {
+        const key = `${group}:${item.id}`;
+        entities.set(key, [...(entities.get(key) ?? []), shot.link]);
+        for (const id of item.referenceAssetIds ?? []) referenceIds.add(id);
+      }
+    }
+    for (const id of referenceIds) references.set(id, [...(references.get(id) ?? []), shot.link]);
+  }
+  return { entities, references };
+}
+
+/** Resolve only validator paths with a known target in the same saved Story evidence. */
+export function resolveGateFindingTargets(
+  finding: Pick<Finding, 'code' | 'path' | 'message'>,
+  saved: StoryContent,
+  visible: StoryContent,
+  dirty: boolean,
+): GateFindingTargets {
+  if (dirty) return {};
+  const targets: GateFindingTargets = {};
+  const path = finding.code === 'SCHEMA_VALID' && finding.path === 'storyBible'
+    ? finding.message.split(':', 1)[0]
+    : finding.path;
+  const match = /^shots\.([0-9]+|[0-9a-f-]{36})(?:\.|$)/i.exec(path);
+  if (match) {
+    const savedShots = storyShotLocations(saved);
+    const savedShot = /^\d+$/.test(match[1])
+      ? savedShots[Number(match[1])]
+      : savedShots.find(shot => shot.id === match[1]);
+    if (savedShot) {
+      const visibleShot = storyShotLocations(visible).find(shot => savedShot.id
+        ? shot.id === savedShot.id
+        : shot.clientRef === savedShot.clientRef);
+      if (visibleShot) targets.shot = visibleShot.link;
+    }
+  }
+  const entity = /^storyBible\.(characters|wardrobes|props|locations|styleRefs)\.([\w-]+)(?:\.|$)/.exec(path);
+  const character = /^shots\.\d+\.continuity\.(?:wardrobe|heldProps|pose)\.([\w-]+)$/.exec(path);
+  const candidate = entity
+    ? { group: entity[1] as BibleGroup, id: entity[2] }
+    : character && targets.shot ? { group: 'characters' as const, id: character[1] } : null;
+  if (candidate && saved.storyBible[candidate.group].some(item => item.id === candidate.id)
+    && visible.storyBible[candidate.group].some(item => item.id === candidate.id)) {
+    targets.entity = candidate;
+  }
+  return targets;
 }
 
 /** Computes which shots, deletions, reorderings & approved assets are impacted by unsaved draft changes. */

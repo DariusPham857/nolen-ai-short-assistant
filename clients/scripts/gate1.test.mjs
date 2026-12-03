@@ -4,8 +4,48 @@ import {
   computeContinuityDiff,
   computeEditImpact,
   computeGate1,
+  resolveGateFindingTargets,
+  buildStoryShotUsage,
   syncStartFromPreviousEnd,
 } from '../lib/gate1.ts';
+
+test('Gate finding targets follow saved shot identity across scenes and never use dirty indexes', () => {
+  const saved = makeStory();
+  saved.scenes.push({ ...saved.scenes[0], clientRef: 'scene-2', shots: saved.scenes[0].shots.splice(1) });
+  const finding = { code: 'WARDROBE_PROP', path: 'shots.1.continuity.heldProps.hero', message: '' };
+  assert.deepEqual(resolveGateFindingTargets(finding, saved, saved, false), {
+    shot: { scene: 1, shot: 0, number: 2 }, entity: { group: 'characters', id: 'hero' },
+  });
+  const reordered = structuredClone(saved);
+  reordered.scenes.reverse();
+  assert.deepEqual(resolveGateFindingTargets(finding, saved, reordered, true), {});
+  assert.deepEqual(resolveGateFindingTargets(finding, saved, reordered, false).shot, { scene: 0, shot: 0, number: 1 });
+  assert.deepEqual(resolveGateFindingTargets({ code: 'DURATION_RANGE', path: 'duration', message: '' }, saved, saved, false), {});
+  assert.deepEqual(resolveGateFindingTargets({ code: 'REFERENCE', path: 'storyBible.locations.hall', message: '' }, saved, saved, false), {
+    entity: { group: 'locations', id: 'hall' },
+  });
+  assert.deepEqual(resolveGateFindingTargets({ code: 'SCHEMA_VALID', path: 'storyBible', message: 'shots.1.start: unknown wardrobes/missing' }, saved, saved, false), {
+    shot: { scene: 1, shot: 0, number: 2 },
+  });
+  const removed = structuredClone(saved);
+  removed.scenes.pop();
+  assert.deepEqual(resolveGateFindingTargets(finding, saved, removed, false), {});
+});
+
+test('shared reference usage deduplicates roles and includes the end-state held prop', () => {
+  const content = makeStory();
+  content.storyBible.characters[0].referenceAssetIds = ['shared'];
+  content.storyBible.styleRefs[0].referenceAssetIds = ['shared'];
+  content.storyBible.props.push({ id: 'letter', referenceAssetIds: ['held'] });
+  content.scenes[0].shots[1].spec.continuity.end.characterStates[0].heldPropIds = ['letter'];
+  const usage = buildStoryShotUsage(content);
+  assert.deepEqual(usage.references.get('shared').map(shot => shot.number), [1, 2]);
+  assert.deepEqual(usage.references.get('held').map(shot => shot.number), [2]);
+  assert.deepEqual(usage.entities.get('props:letter').map(shot => shot.number), [2]);
+  assert.equal(usage.references.has('unbound'), false);
+  for (const entry of Object.values(content.storyBible).filter(Array.isArray).flat()) delete entry.referenceAssetIds;
+  assert.equal(buildStoryShotUsage(content).references.size, 0);
+});
 
 function makeStory() {
   const state = {

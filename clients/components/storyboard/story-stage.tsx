@@ -1,5 +1,5 @@
 'use client';
-import { useId } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import {
   createShotSpecV2,
   formatMicros,
@@ -13,16 +13,22 @@ import {
   type StoryProposalMeta,
 } from '@nolen/contracts';
 import {
+  buildStoryShotUsage,
   computeContinuityDiff,
   computeEditImpact,
   computeGate1,
+  resolveGateFindingTargets,
   syncStartFromPreviousEnd,
+  type GateFindingTargets,
+  type StoryEntityLink,
+  type StoryShotLink,
 } from '../../lib/gate1';
 import { Button } from '../ui/button';
 import { SparklesIcon } from '../workstation/icons';
 import { ContinuityStrip } from './continuity-strip';
 import { ImpactPreviewBanner } from './impact-preview-banner';
 import { StoryBiblePanel } from './story-bible-panel';
+import { StoryShotCard } from './story-shot-card';
 import { TopFindingsDrawer } from './top-findings-drawer';
 import {
   CAMERA_ANGLES,
@@ -182,21 +188,40 @@ export function StoryStage({
   onBindReference,
   onGoToProduction,
 }: StoryStageProps) {
+  const shotInspectorId = useId();
+  const entityIdPrefix = useId();
+  const shotInspectorRef = useRef<HTMLHeadingElement>(null);
+  const [activeBibleGroup, setActiveBibleGroup] = useState<'all' | BibleGroup>('all');
+  const [entityFocus, setEntityFocus] = useState<StoryEntityLink | null>(null);
+  const usage = useMemo(() => content ? buildStoryShotUsage(content) : null, [content]);
+  const findingTargets = useMemo(() => {
+    const saved = board?.revision?.content;
+    if (!saved || !content || dirty || historicalValidation) return new Map<string, GateFindingTargets>();
+    return new Map((board.validation?.findings ?? []).map(finding =>
+      [finding.fingerprint, resolveGateFindingTargets(finding, saved, content, dirty)],
+    ));
+  }, [board, content, dirty, historicalValidation]);
   const flatShots = content?.scenes.flatMap(s => s.shots) ?? [];
+  const shotCounts = content?.scenes.reduce<number[]>((offsets, scene) => {
+    offsets.push(offsets[offsets.length - 1] + scene.shots.length);
+    return offsets;
+  }, [0]) ?? [];
+
+  /** Select a story shot and move focus to its editable context. */
+  function openShot(target: StoryShotLink) {
+    setSelected({ scene: target.scene, shot: target.shot });
+    shotInspectorRef.current?.focus();
+  }
+
+  /** Reveal an entity even when the Bible is filtered to a different group. */
+  function openEntity(target: StoryEntityLink) {
+    setActiveBibleGroup(target.group);
+    setEntityFocus({ ...target });
+  }
   const shot = content?.scenes[selected.scene]?.shots[selected.shot];
   const shotRev = shot?.id && board?.revision ? board.revision.shotRevisions[shot.id] : null;
 
-  let flatIndex = 0;
-  if (content && shot) {
-    let cursor = 0;
-    for (let si = 0; si < content.scenes.length; si++) {
-      if (si === selected.scene) {
-        flatIndex = cursor + selected.shot;
-        break;
-      }
-      cursor += content.scenes[si].shots.length;
-    }
-  }
+  const flatIndex = (shotCounts[selected.scene] ?? 0) + selected.shot;
   const previousShot = flatIndex > 0 ? (flatShots[flatIndex - 1] ?? null) : null;
 
   const gate1 = computeGate1({ board, dirty, totalDurationSeconds: total });
@@ -388,17 +413,29 @@ export function StoryStage({
         dirty={dirty}
         historicalValidation={historicalValidation}
         onWaiveFinding={onWaiveFinding}
+        targetsByFingerprint={findingTargets}
+        onOpenShot={openShot}
+        onOpenEntity={openEntity}
+        shotInspectorId={shotInspectorId}
+        entityIdPrefix={entityIdPrefix}
       />
 
       {content && (
-        <fieldset disabled={disabled} className="grid gap-6 xl:grid-cols-[220px_minmax(0,1fr)_minmax(280px,1fr)]">
+        <fieldset disabled={disabled} className="grid min-w-0 gap-6 xl:grid-cols-[220px_minmax(0,1fr)_minmax(280px,1fr)]">
           <legend className="sr-only">Storyboard editor</legend>
 
           {/* Left Pane: Scene & Shot Tree */}
           <aside className="space-y-4 border-r border-zinc-800 pr-4">
             <h2 className="font-semibold">Scenes and shots</h2>
             {content.scenes.map((scene, si) => (
-              <section key={scene.clientRef} className="space-y-2">
+              <section key={scene.clientRef} data-testid="story-scene-card"
+                className="min-w-0 space-y-3 rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
+                <header>
+                  <h3 className="break-words text-sm font-semibold text-zinc-100">{scene.title || `Scene ${si + 1}`}</h3>
+                  <p className="text-xs text-zinc-400">
+                    {scene.shots.length} {scene.shots.length === 1 ? 'shot' : 'shots'} · {scene.shots.reduce((seconds, shot) => seconds + shot.spec.durationSeconds, 0)}s
+                  </p>
+                </header>
                 <Field
                   label={`Scene ${si + 1} title`}
                   value={scene.title}
@@ -408,56 +445,20 @@ export function StoryStage({
                     })
                   }
                 />
-                {scene.shots.map((s, qi) => {
-                  const m = s.id ? shotMediaMap[s.id] : undefined;
-                  return (
-                    <button
-                      type="button"
-                      key={s.clientRef}
-                      aria-pressed={selected.scene === si && selected.shot === qi}
-                      onClick={() => setSelected({ scene: si, shot: qi })}
-                      className={`flex items-center justify-between w-full text-left rounded px-2 py-2 text-sm ${
-                        selected.scene === si && selected.shot === qi ? 'bg-zinc-800 text-amber-300' : 'text-zinc-400'
-                      }`}
-                    >
-                      <span>
-                        Shot {qi + 1} · {s.spec.durationSeconds}s
-                      </span>
-                      <span className="flex items-center gap-1 text-[10px] font-mono">
-                        {m?.keyframeApproved ? (
-                          <span
-                            className="bg-emerald-950/80 text-emerald-400 px-1 py-0.5 rounded border border-emerald-800/60"
-                            title="Keyframe approved"
-                          >
-                            KF✓
-                          </span>
-                        ) : m?.keyframePending ? (
-                          <span
-                            className="bg-amber-950/80 text-amber-400 px-1 py-0.5 rounded border border-amber-800/60"
-                            title="Keyframe pending review"
-                          >
-                            KF?
-                          </span>
-                        ) : null}
-                        {m?.videoApproved ? (
-                          <span
-                            className="bg-emerald-950/80 text-emerald-400 px-1 py-0.5 rounded border border-emerald-800/60"
-                            title="Video approved"
-                          >
-                            VID✓
-                          </span>
-                        ) : m?.videoPending ? (
-                          <span
-                            className="bg-amber-950/80 text-amber-400 px-1 py-0.5 rounded border border-amber-800/60"
-                            title="Video pending review"
-                          >
-                            VID?
-                          </span>
-                        ) : null}
-                      </span>
-                    </button>
-                  );
-                })}
+                <ul className="space-y-2">
+                  {scene.shots.map((shot, qi) => {
+                    const number = shotCounts[si] + qi + 1;
+                    const blockers = gate1.blockingFindings.filter(finding =>
+                      findingTargets.get(finding.fingerprint)?.shot?.number === number,
+                    ).length;
+                    return (
+                      <StoryShotCard key={shot.clientRef} number={number} spec={shot.spec}
+                        media={shot.id ? shotMediaMap[shot.id] : undefined}
+                        blockers={blockers} selected={selected.scene === si && selected.shot === qi}
+                        onSelect={() => setSelected({ scene: si, shot: qi })} />
+                    );
+                  })}
+                </ul>
                 <Button variant="outline" onClick={() => setAddShotPrompt({ sceneIndex: si, angle: 'EYE_LEVEL' })}>
                   Add shot
                 </Button>
@@ -575,6 +576,13 @@ export function StoryStage({
             <StoryBiblePanel
               storyBible={content.storyBible}
               referenceAssets={referenceAssets}
+              usage={usage}
+              activeGroup={activeBibleGroup}
+              setActiveGroup={setActiveBibleGroup}
+              entityFocus={entityFocus}
+              entityIdPrefix={entityIdPrefix}
+              shotInspectorId={shotInspectorId}
+              onOpenShot={openShot}
               refLabel={refLabel}
               setRefLabel={setRefLabel}
               refSourceNote={refSourceNote}
@@ -600,7 +608,8 @@ export function StoryStage({
 
           {/* Right Pane: Shot Inspector, Continuity Strip & Slotted Production Panel */}
           <aside className="space-y-4 min-w-0">
-            <h2 className="font-semibold">Shot inspector</h2>
+            <h2 id={shotInspectorId} ref={shotInspectorRef} tabIndex={-1}
+              className="scroll-mt-56 rounded font-semibold focus-visible:outline-2 focus-visible:outline-amber-400">Shot inspector</h2>
             {shot && (
               <>
                 <Field

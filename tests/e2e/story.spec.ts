@@ -252,6 +252,23 @@ test('UI-AT-05: computeGate1 surfaces TARGET_DURATION warning without blocking, 
   await expect(page.getByTestId('gate1-status')).toHaveText('BLOCKED');
   await expect(page.getByRole('button',{name:'Approve story',exact:true})).toBeDisabled();
 
+  const blocker = drawer.getByTestId('gate-finding').filter({ hasText: 'WARDROBE_PROP' }).first();
+  const shotLink = blocker.getByRole('link', { name: 'Go to Shot 2', exact: true });
+  await expect(shotLink).toBeVisible();
+  await shotLink.click();
+  const inspector = page.getByRole('heading', { name: 'Shot inspector', exact: true });
+  await expect(inspector).toBeFocused();
+  await expect(strip).toContainText('Shot 1 End → Shot 2 Start');
+  await page.getByRole('tab', { name: /Locations/ }).click();
+  await blocker.getByRole('link', { name: 'Go to Hero', exact: true }).click();
+  const heroCard = page.getByTestId('bible-card-characters-hero');
+  await expect(heroCard).toBeFocused();
+  await expect(heroCard).toContainText('Used by 8 shots');
+  const sceneCard = page.getByTestId('story-scene-card').first();
+  await expect(sceneCard).toContainText('8 shots · 45s');
+  await expect(sceneCard.getByRole('button', { name: 'Shot 2', exact: true })).toContainText('1 blocking');
+  await page.getByRole('tab', { name: 'All', exact: true }).click();
+
   await page.getByRole('button',{name:'Waive finding',exact:true}).first().click();
   await confirmReasonDialog(page,{
     title:'Waive continuity finding',
@@ -275,8 +292,10 @@ test('UI-AT-05: computeGate1 surfaces TARGET_DURATION warning without blocking, 
   await confirmReasonDialog(page,{title:'Discard unsaved edits',confirmLabel:'Discard & reload'});
   await expect(impact).toBeHidden();
 
+  await expect(shotLink).toBeVisible();
   await page.getByRole('button',{name:/Shot 2/i}).click();
   await page.getByRole('button',{name:'Move shot up',exact:true}).click();
+  await expect(drawer.getByRole('link', { name: 'Go to Shot 2', exact: true })).toHaveCount(0);
   await expect(impact).toBeVisible();
   await expect(impact).toContainText('2 reordered');
   await expect(impact).toContainText('ShotRevisions can be reused');
