@@ -209,6 +209,16 @@ Source: [UI-AT-05a and UI-AT-05b](spec.md#acceptance-criteria), [Story Planning]
 - Verification passed on an isolated Docker build from `b91c5fc` plus the Story UI files with PostgreSQL 16, the worker and shared storage. Chromium passed 36/36 across all six suites in 2.6 minutes. Web typecheck and lint, 24 client unit tests, two runtime-boundary checks, four guardrail checks and 43 engineering document checks passed.
 - A separate diff and caller review confirmed that finding navigation and usage display are read-only. There are no contract, schema or approval rule changes. Timeline & Export remains the next UI slice.
 
+### Costs overview and attempt ledger
+
+Source: [UI-AT-COSTS-01–02](spec.md#acceptance-criteria), [FR-09](../../docs/PRD/PRD_AI_Short_Film_Assistant_v1.0.md), and [Financial Integrity API](../financial-integrity/spec.md#api-contract). R1, DEC-P02 and DEC-P05.
+
+- [CostsWorkspace](../../clients/components/workstation/costs-workspace.tsx) reads film-level ledger events and displays the same projection as the [pinned budget bar](../../clients/components/workstation/pinned-budget-bar.tsx). [CostAttempt](../../clients/components/workstation/cost-attempt.tsx) reads current financial state only for the selected attempt. It keeps signed, chronological ledger events separate from the attempt and billing statuses. The [USD formatter](../../clients/lib/format-usd.ts) handles the full signed PostgreSQL bigint range.
+- [Financial API tests](../../servers/src/financial/financial.integration.test.ts) verified that all three endpoints return `200` to the owner, `401` without a session, and `404` to a valid non-owner. The full financial integration file passed 25/25 on PostgreSQL 16, including charge corrections and pending-liability coverage.
+- The baseline [browser test](../../tests/e2e/ui-navigation.spec.ts) reached the film Brief and found an upcoming-stage button in place of the Costs link. The updated test covers owner navigation before Story approval, unknown film and no-session states, narrow-screen ledger navigation, and projection refresh without mixing old and new results.
+- Chromium passed 40/40 across all six suites on the isolated Docker build from `1128d90` plus the scoped Costs files, with PostgreSQL 16 and the REPLAY worker. Web and server lint, web typecheck, 26 client unit tests, two runtime-boundary checks, four guardrail checks, four evidence validator tests, and 45 engineering document checks passed.
+- [EP-07 reporting plan](../ep07-reporting-plan.md) tracks the separate manifest and baseline comparison work.
+
 ## Handoff
 
 Use the [canonical workflow](../../.agents/rules/plan-breakdown-handoff.md).

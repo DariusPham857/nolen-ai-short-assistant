@@ -140,7 +140,7 @@ export function FilmShell({
       available: true,
     },
     { id: 'export', label: '5. Export', href: `/films/${filmId}/export`, available: true },
-    { id: 'costs', label: '6. Costs', available: false },
+    { id: 'costs', label: '6. Costs', href: `/films/${filmId}/costs`, available: true },
   ];
 
   const inspectedDef = inspectedStage ? stages.find(s => s.id === inspectedStage) : undefined;

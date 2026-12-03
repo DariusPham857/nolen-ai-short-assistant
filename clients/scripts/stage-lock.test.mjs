@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { formatSignedUsd } from '../lib/format-usd.ts';
 import { computeBudgetSegments, createBudgetSyncGuard, resolveStageBanner, stageLock } from '../lib/stage-lock.ts';
 
+test('formats signed USD across the full PostgreSQL bigint range', () => {
+  assert.equal(formatSignedUsd('9223372036854775807'), '$9223372036854.775807');
+  assert.equal(formatSignedUsd('-9223372036854775808'), '-$9223372036854.775808');
+  assert.equal(formatSignedUsd('-1'), '-$0.000001');
+  assert.equal(formatSignedUsd('0'), '$0.000000');
+});
 test('stageLock distinguishes LOADING from unapproved story states (UI-AT-01)', () => {
   const loadingReason = stageLock('production', {
     storyState: 'LOADING',

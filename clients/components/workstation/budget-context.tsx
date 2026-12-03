@@ -16,7 +16,11 @@ interface BudgetContextValue {
 const BudgetContext = createContext<BudgetContextValue | null>(null);
 
 /** Single source of truth for integer-micros MoneyProjection state across workstation surfaces (DEC-P02). */
-export function BudgetProvider({ filmId, children }: { filmId: string; children: React.ReactNode }) {
+export function BudgetProvider({ filmId, source = 'budget', children }: {
+  filmId: string;
+  source?: 'budget' | 'costs/summary';
+  children: React.ReactNode;
+}) {
   const [snapshot, setSnapshot] = useState<MoneyProjection | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -48,9 +52,10 @@ export function BudgetProvider({ filmId, children }: { filmId: string; children:
     const controller = new AbortController();
     abortRef.current = controller;
     const token = guardRef.current.beginGet();
+    setLoading(true);
 
     try {
-      const res = await fetch(`/api/films/${filmId}/budget`, {
+      const res = await fetch(`/api/films/${filmId}/${source}`, {
         cache: 'no-store',
         signal: controller.signal,
       });
@@ -83,10 +88,9 @@ export function BudgetProvider({ filmId, children }: { filmId: string; children:
         setLoading(false);
       }
     }
-  }, [filmId]);
+  }, [filmId, source]);
 
   useEffect(() => {
-    setLoading(true);
     void refresh();
     return () => {
       abortRef.current?.abort();
