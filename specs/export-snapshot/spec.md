@@ -19,8 +19,9 @@ The producer request supplies the active revision ID and the selection fingerpri
 ## Acceptance criteria
 
 - **EX-AT-01 / AT-P04-23** — Multi-scene fixture captures the selected clips, hashes and canonical order. Later selection and review changes preserve the snapshot.
-- **EX-AT-02 / AT-P01-06** — Missing VIDEO selections or rejected/pending clips block the whole snapshot, with per-shot reasons.
+- **EX-AT-02 / AT-P01-06** — Missing VIDEO selections or rejected/pending clips block the whole snapshot, with per-shot reasons. Each blocker includes its zero-based position in canonical story order.
 - **EX-AT-03 / AT-P04-22** — A stale story, superseded selection fingerprint or incompatible ShotRevision blocks creation.
+- **EX-AT-04** — The Producer sees cumulative timecodes in snapshot order and the server's per-shot blockers. A confirmation rejected with `409 STALE_SELECTION` invalidates the old preview and refreshes the selection. Audio uploads, provenance, rights attestations and captions stay in the form. The next POST requires a valid preview and a new Producer confirmation. An unavailable refresh keeps confirmation disabled and exposes a retry.
 
 ## Assembly and export (T-029–030)
 

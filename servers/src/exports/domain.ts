@@ -35,18 +35,18 @@ export type ExportCandidate = Pick<ExportClip, 'sceneId' | 'shotId' | 'shotRevis
 export function resolveExportSelection(storyRevisionId: string, candidates: ExportCandidate[]): ExportSelection {
   if (candidates.length === 0) throw new ApiFailure(422, 'EMPTY_STORY', 'Export requires at least one shot');
   const clips: ExportClip[] = [];
-  const blockers: Array<{ shotId: string; reason: string }> = [];
+  const blockers: Array<{ shotId: string; position: number; reason: string }> = [];
 
   for (const [position, row] of candidates.entries()) {
     if (!row.selectedAssetId) {
-      blockers.push({ shotId: row.shotId, reason: 'MISSING_SELECTION' });
+      blockers.push({ shotId: row.shotId, position, reason: 'MISSING_SELECTION' });
     } else if (row.selectedShotRevisionId !== row.shotRevisionId || !row.assetId) {
-      blockers.push({ shotId: row.shotId, reason: 'SHOT_REVISION_MISMATCH' });
+      blockers.push({ shotId: row.shotId, position, reason: 'SHOT_REVISION_MISMATCH' });
     } else if (row.decision !== 'APPROVED' || !row.reviewId) {
-      blockers.push({ shotId: row.shotId, reason: row.decision === 'REJECTED' ? 'REJECTED' : 'PENDING_REVIEW' });
+      blockers.push({ shotId: row.shotId, position, reason: row.decision === 'REJECTED' ? 'REJECTED' : 'PENDING_REVIEW' });
     } else if (!row.verified || !row.sha256Hash || !/^[0-9a-f]{64}$/.test(row.sha256Hash) ||
         row.attemptState !== 'SUCCEEDED' || !row.executionMode) {
-      blockers.push({ shotId: row.shotId, reason: 'UNVERIFIED_VIDEO' });
+      blockers.push({ shotId: row.shotId, position, reason: 'UNVERIFIED_VIDEO' });
     } else {
       clips.push({
         position,
