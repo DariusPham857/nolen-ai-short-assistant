@@ -20,17 +20,18 @@ describe('resolveExportSelection', () => {
       .not.toBe(original.selectedAssetsHash);
   });
 
-  it('reports all missing, pending and unverified shots in order', () => {
+  it('reports all missing, pending and unverified shots with their canonical positions', () => {
     expect(() => resolveExportSelection('story', [
       { ...candidate, shotId: 'missing', selectedAssetId: null },
+      { ...candidate, shotId: 'approved' },
       { ...candidate, shotId: 'pending', reviewId: null, decision: null },
       { ...candidate, shotId: 'unverified', verified: false },
     ])).toThrow(expect.objectContaining({
       code: 'ASSET_NOT_APPROVED',
       details: [
-        { shotId: 'missing', reason: 'MISSING_SELECTION' },
-        { shotId: 'pending', reason: 'PENDING_REVIEW' },
-        { shotId: 'unverified', reason: 'UNVERIFIED_VIDEO' },
+        { shotId: 'missing', position: 0, reason: 'MISSING_SELECTION' },
+        { shotId: 'pending', position: 2, reason: 'PENDING_REVIEW' },
+        { shotId: 'unverified', position: 3, reason: 'UNVERIFIED_VIDEO' },
       ],
     }));
   });
