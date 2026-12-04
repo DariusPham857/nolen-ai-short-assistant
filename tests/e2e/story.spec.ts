@@ -1,5 +1,6 @@
 import { test, expect, type Page, type Cookie } from '@playwright/test';
 import { canonicalStory, type Storyboard } from '@nolen/contracts';
+import { mkdirSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { approveStoryViaDialog, confirmReasonDialog } from './helpers/dialogs';
 const token='test-only-operator-token-32-bytes-minimum';
@@ -165,6 +166,12 @@ test('Gemini proposal locks workspace with storageBlocked when sessionStorage.se
   await expect(page.getByRole('button',{name:'Discard local state',exact:true})).toBeEnabled();
   await expect(page.getByLabel('Shot prompt',{exact:true})).toBeDisabled();
   await expect(page.getByLabel('Shot prompt',{exact:true})).toHaveValue('Saved before quota error');
+  await page.getByRole('button', { name: 'Expand all', exact: true }).click();
+  await expect(page.locator('[data-story-section][open]')).toHaveCount(8);
+  await expect(page.getByLabel('Script', { exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Collapse all', exact: true }).click();
+  await page.getByTestId('story-section-script').locator('summary').click();
+  await expect(page.getByLabel('Script', { exact: true })).toBeDisabled();
   await page.unroute('**/storyboard/plan-proposals');
 });
 
@@ -259,15 +266,18 @@ test('UI-AT-05: computeGate1 surfaces TARGET_DURATION warning without blocking, 
   const inspector = page.getByRole('heading', { name: 'Shot inspector', exact: true });
   await expect(inspector).toBeFocused();
   await expect(strip).toContainText('Shot 1 End → Shot 2 Start');
-  await page.getByRole('tab', { name: /Locations/ }).click();
+  await page.getByTestId('story-section-characters').locator('summary').click();
   await blocker.getByRole('link', { name: 'Go to Hero', exact: true }).click();
   const heroCard = page.getByTestId('bible-card-characters-hero');
   await expect(heroCard).toBeFocused();
   await expect(heroCard).toContainText('Used by 8 shots');
+  await page.getByTestId('story-section-characters').locator('summary').click();
+  await blocker.getByRole('link', { name: 'Go to Hero', exact: true }).click();
+  await expect(heroCard).toBeFocused();
   const sceneCard = page.getByTestId('story-scene-card').first();
   await expect(sceneCard).toContainText('8 shots · 45s');
   await expect(sceneCard.getByRole('button', { name: 'Shot 2', exact: true })).toContainText('1 blocking');
-  await page.getByRole('tab', { name: 'All', exact: true }).click();
+  await page.getByRole('button', { name: 'Expand all', exact: true }).click();
 
   await page.getByRole('button',{name:'Waive finding',exact:true}).first().click();
   await confirmReasonDialog(page,{
@@ -318,4 +328,77 @@ test('UI-AT-05: computeGate1 surfaces TARGET_DURATION warning without blocking, 
   await expect(page.getByLabel('Shot location',{exact:true})).toHaveValue(/ref-/);
   await expect(strip).toContainText('INTENDED_TRANSITION');
   await expect(strip).toContainText('ALIGNED');
+});
+
+
+test('UI-AT-07: collapsible Story and Bible preserves drafts and supports keyboard and mobile', async ({ page }) => {
+  await open(page); await fixture(page); await save(page);
+  if (process.env.UI07_CAPTURE) {
+    mkdirSync('docs/design/evidence/ui-07', { recursive: true });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.getByRole('region', { name: 'Script and Story Bible', exact: true }).evaluate(element => {
+      const headerHeight = document.querySelector('header.sticky')?.getBoundingClientRect().height ?? 0;
+      window.scrollTo(0, element.getBoundingClientRect().top + scrollY - headerHeight - 16);
+    });
+    await page.screenshot({ path: `docs/design/evidence/ui-07/${process.env.UI07_CAPTURE}-desktop.png` });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole('region', { name: 'Script and Story Bible', exact: true }).evaluate(element => {
+      const headerHeight = document.querySelector('header.sticky')?.getBoundingClientRect().height ?? 0;
+      window.scrollTo(0, element.getBoundingClientRect().top + scrollY - headerHeight - 16);
+    });
+    await page.screenshot({ path: `docs/design/evidence/ui-07/${process.env.UI07_CAPTURE}-mobile.png` });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+  }
+  const mutationRequests: string[] = [];
+  page.on('request', request => { if (request.method() !== 'GET' && /storyboard|reference-assets/.test(request.url())) mutationRequests.push(request.url()); });
+  const section = (key: string) => page.getByTestId(`story-section-${key}`);
+  await expect(section('script')).toHaveAttribute('open', '');
+  await expect(section('characters')).toHaveAttribute('open', '');
+  for (const key of ['narrative', 'references', 'wardrobes', 'props', 'locations', 'styleRefs']) {
+    await expect(section(key)).not.toHaveAttribute('open', '');
+  }
+  await page.getByRole('button', { name: 'Expand all', exact: true }).click();
+  await expect(page.locator('[data-story-section][open]')).toHaveCount(8);
+  await page.getByRole('button', { name: 'Collapse all', exact: true }).click();
+  await expect(page.locator('[data-story-section][open]')).toHaveCount(0);
+  if (process.env.UI07_CAPTURE) {
+    const region = page.getByRole('region', { name: 'Script and Story Bible', exact: true });
+    await region.evaluate(element => {
+      const headerHeight = document.querySelector('header.sticky')?.getBoundingClientRect().height ?? 0;
+      window.scrollTo(0, element.getBoundingClientRect().top + scrollY - headerHeight - 16);
+    });
+    const bounds = await region.boundingBox();
+    const last = await section('styleRefs').boundingBox();
+    if (bounds && last) await page.screenshot({ path: `docs/design/evidence/ui-07/${process.env.UI07_CAPTURE}-collapsed-overview.png`, clip: { x: bounds.x, y: bounds.y, width: bounds.width, height: last.y + last.height - bounds.y } });
+  }
+  await expect(page.getByRole('button', { name: 'Validate story', exact: true })).toBeEnabled();
+  const scriptToggle = section('script').locator('summary');
+  await scriptToggle.focus(); await page.keyboard.press('Enter');
+  await expect(section('script')).toHaveAttribute('open', '');
+  await page.keyboard.press('Space');
+  await expect(section('script')).not.toHaveAttribute('open', '');
+  await page.keyboard.press('Tab');
+  await expect(section('narrative').locator('summary')).toBeFocused();
+  await scriptToggle.focus(); await page.keyboard.press('Enter');
+  await page.getByLabel('Script', { exact: true }).fill('Unsaved script survives collapse');
+  await scriptToggle.click(); await scriptToggle.click();
+  await expect(page.getByLabel('Script', { exact: true })).toHaveValue('Unsaved script survives collapse');
+  await section('references').locator('summary').click();
+  await page.getByLabel('Reference label', { exact: true }).fill('Unsubmitted reference');
+  await page.locator('input[type="file"]').setInputFiles({ name: 'draft.png', mimeType: 'image/png', buffer: Buffer.from('draft-file') });
+  await section('references').locator('summary').click();
+  await section('references').locator('summary').click();
+  await expect(page.getByLabel('Reference label', { exact: true })).toHaveValue('Unsubmitted reference');
+  expect(await page.locator('input[type="file"]').evaluate((input: HTMLInputElement) => input.files?.length)).toBe(1);
+  expect(mutationRequests).toEqual([]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Expand all', exact: true }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.reload();
+  await expect(section('script')).toHaveAttribute('open', '');
+  await expect(section('characters')).toHaveAttribute('open', '');
+  await expect(section('references')).not.toHaveAttribute('open', '');
+  await page.getByRole('button', { name: 'Expand all', exact: true }).click();
+  await page.getByRole('button', { name: 'Add locations', exact: true }).click();
+  await expect(page.getByLabel('locations 2 name', { exact: false })).toBeFocused();
 });

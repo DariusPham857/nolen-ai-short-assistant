@@ -98,6 +98,8 @@ test('GI-AT-11: upload reference -> bind to Bible -> set camera angle -> approve
   await page.getByRole('button', { name: 'Load 45s fixture proposal', exact: true }).click();
   await expect(page.getByText(/FIXTURE proposal —/)).toBeVisible();
 
+  await page.getByTestId('story-section-references').locator('summary').click();
+
   // 2. Upload valid static PNG reference image
   const pngBuffer = makeStaticPng320();
   await page.locator('input[type="file"]').setInputFiles({
@@ -108,6 +110,23 @@ test('GI-AT-11: upload reference -> bind to Bible -> set camera angle -> approve
   await page.getByLabel('Reference label', { exact: true }).fill('Hero Portrait');
   await page.getByLabel('Source note', { exact: true }).fill('Author studio portrait');
   await page.getByLabel('I confirm commercial/reference usage rights').check();
+  // A delayed upload remains visible when collapsed, and a failure reveals its form.
+  let releaseUpload!: () => void;
+  const uploadGate = new Promise<void>(resolve => { releaseUpload = resolve; });
+  await page.route('**/reference-assets', async route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    await uploadGate;
+    await route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ error: { code: 'UPLOAD_REJECTED', message: 'Test upload rejected', requestId: 'ui07' } }) });
+  });
+  const library = page.getByTestId('story-section-references');
+  await page.getByRole('button', { name: 'Upload reference', exact: true }).click();
+  await library.locator('summary').click();
+  await expect(library).not.toHaveAttribute('open', '');
+  await expect(library.locator('summary')).toContainText('Uploading…');
+  releaseUpload();
+  await expect(library).toHaveAttribute('open', '');
+  await expect(library.getByRole('alert')).toContainText('Test upload rejected');
+  await page.unroute('**/reference-assets');
   await page.getByRole('button', { name: 'Upload reference', exact: true }).click();
   await expect(page.getByText('Hero Portrait', { exact: true })).toBeVisible();
 
@@ -115,6 +134,10 @@ test('GI-AT-11: upload reference -> bind to Bible -> set camera angle -> approve
   const charBindBtn = page.getByRole('button', { name: 'Bind reference', exact: true }).first();
   await charBindBtn.click();
   await expect(page.getByText('Bound references (1)')).toBeVisible();
+  const characterSection = page.getByTestId('story-section-characters');
+  await characterSection.locator('summary').click();
+  await expect(characterSection.locator('summary img')).toHaveAttribute('alt', 'Hero Portrait');
+  await characterSection.locator('summary').click();
   const sharedReference = page.getByTestId('story-reference-card').filter({ hasText: 'Hero Portrait' });
   await expect(sharedReference).toContainText('Used by 8 shots');
   await sharedReference.getByRole('link', { name: 'Shot 2', exact: true }).click();

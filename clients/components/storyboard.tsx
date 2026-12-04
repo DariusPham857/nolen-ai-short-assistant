@@ -201,6 +201,7 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
         />
       ) : (
         <StoryStage
+          key={filmId}
           board={board}
           content={content}
           budget={budget}

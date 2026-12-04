@@ -43,3 +43,17 @@ Refactor the monolithic `clients/components/storyboard.tsx` authoring/review UI 
 ## Open Questions / Blocked Contracts
 
 None. Phase 1 proceeds with zero backend contract changes.
+
+
+## UI-07 — Collapsible Script & Bible [PROPOSED, owner-approved implementation scope]
+
+Source: [Design System](../../docs/design/DESIGN.md), [Story Planning](../story-planning/spec.md), FR-03 and DEC-P01/DEC-P03.
+
+Eight independent native disclosures replace Bible filters: Script, Narrative, Reference Library and five Bible groups. Script and Characters open initially; expand/collapse all applies to all eight. Disclosure state is mount-local and never changes draft/revision state. Forms remain mounted. Closed headers show actual counts, existing reference thumbnails (maximum three), and text previews for Script/Narrative. Existing entity cards and approval rules remain authoritative.
+
+- UI-AT-07: defaults, independent toggles, expand/collapse all, keyboard, draft/file preservation and 390px layout.
+- UI-AT-05a: finding navigation opens a closed group and focuses its entity, including repeated navigation.
+- GI-AT-11: upload, reference binding, used-by navigation and REPLAY generation remain intact.
+- Errors reveal Reference Library; upload progress remains visible in its header. New definitions focus their name. Read-only editing restrictions do not disable disclosure navigation.
+
+No public API, schema, database, provider or financial changes. Scene/Shot tree and inspector retain their existing layout. Risk tier R1 for navigation and draft-preservation behavior.

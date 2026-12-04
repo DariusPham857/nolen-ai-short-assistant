@@ -3,7 +3,7 @@ import { useEffect, useId } from 'react';
 import type { BibleGroup, ReferenceAssetDto, StoryContent } from '@nolen/contracts';
 import type { buildStoryShotUsage, StoryEntityLink, StoryShotLink } from '../../lib/gate1';
 import { Button } from '../ui/button';
-import { ImageIcon } from '../workstation/icons';
+import { StorySection, type StorySectionKey, type StorySections } from './story-section';
 
 const inputClass = 'w-full rounded border border-zinc-700 bg-zinc-950 p-2 text-sm text-zinc-100';
 
@@ -54,8 +54,9 @@ interface StoryBiblePanelProps {
   storyBible: StoryContent['storyBible'];
   referenceAssets: ReferenceAssetDto[];
   usage: ReturnType<typeof buildStoryShotUsage> | null;
-  activeGroup: 'all' | BibleGroup;
-  setActiveGroup: (group: 'all' | BibleGroup) => void;
+  disabled: boolean;
+  openSections: StorySections;
+  setSectionOpen: (key: StorySectionKey, open: boolean) => void;
   entityFocus: StoryEntityLink | null;
   entityIdPrefix: string;
   shotInspectorId: string;
@@ -107,14 +108,15 @@ function UsedByShots({ shots = [], inspectorId, onOpenShot }: {
 
 /**
  * 5-group Story Bible cards with inline bound reference thumbnails and Reference Library uploader (UI-03).
- * Defaults to `All` (with `Characters` first) to keep `Bind reference` workflows ergonomic and deterministic.
+ * Independent disclosures keep references and entity navigation available without filtering groups.
  */
 export function StoryBiblePanel({
   storyBible,
   referenceAssets,
   usage,
-  activeGroup,
-  setActiveGroup,
+  disabled,
+  openSections,
+  setSectionOpen,
   entityFocus,
   entityIdPrefix,
   shotInspectorId,
@@ -138,11 +140,10 @@ export function StoryBiblePanel({
 }: StoryBiblePanelProps) {
   useEffect(() => {
     if (!entityFocus) return;
-    document.getElementById(`${entityIdPrefix}-${entityFocus.group}-${entityFocus.id}`)?.focus();
+    const card = document.getElementById(`${entityIdPrefix}-${entityFocus.group}-${entityFocus.id}`);
+    card?.scrollIntoView({ block: 'center' });
+    card?.focus({ preventScroll: true });
   }, [entityFocus, entityIdPrefix]);
-
-  const visibleGroups =
-    activeGroup === 'all' ? BIBLE_GROUPS : BIBLE_GROUPS.filter(g => g.key === activeGroup);
 
   return (
     <div className="space-y-5">
@@ -150,38 +151,9 @@ export function StoryBiblePanel({
         <h2 className="text-base font-semibold text-zinc-100">
           Story Bible ({storyBible.schemaVersion === '2' ? 'v2' : 'v1'})
         </h2>
-        <div role="tablist" aria-label="Story Bible groups" className="flex flex-wrap gap-1">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeGroup === 'all'}
-            onClick={() => setActiveGroup('all')}
-            className={`rounded border px-2 py-0.5 text-xs transition-colors ${
-              activeGroup === 'all'
-                ? 'border-amber-500/70 bg-amber-500/15 text-amber-200 font-medium'
-                : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            All
-          </button>
-          {BIBLE_GROUPS.map(g => (
-            <button
-              key={g.key}
-              type="button"
-              role="tab"
-              aria-selected={activeGroup === g.key}
-              onClick={() => setActiveGroup(g.key)}
-              className={`rounded border px-2 py-0.5 text-xs transition-colors ${
-                activeGroup === g.key
-                  ? 'border-amber-500/70 bg-amber-500/15 text-amber-200 font-medium'
-                  : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              {g.label} ({storyBible[g.key].length})
-            </button>
-          ))}
-        </div>
       </div>
+
+      <StorySection sectionKey="narrative" title="Narrative & Visual Direction" open={openSections.narrative} onOpenChange={open => setSectionOpen('narrative', open)} preview={storyBible.narrative} disabled={disabled}>
 
       <SmallField
         label="Narrative and visual direction"
@@ -194,14 +166,10 @@ export function StoryBiblePanel({
         multiline
       />
 
+      </StorySection>
+
       {/* Reference Library Upload & Gallery */}
-      <section aria-label="Reference Library" className="space-y-3 rounded-lg border border-zinc-800 bg-zinc-900/50 p-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-300">
-            <ImageIcon className="size-4 text-amber-400" />
-            <span>Reference Library ({referenceAssets.length})</span>
-          </h3>
-        </div>
+      <StorySection sectionKey="references" title="Reference Library" open={openSections.references} onOpenChange={open => setSectionOpen('references', open)} count={referenceAssets.length} thumbnails={referenceAssets} status={refUploading ? 'Uploading…' : refError ? 'Upload needs attention' : undefined} disabled={disabled}>
         <div className="grid gap-2.5 sm:grid-cols-2 text-xs">
           <label className="block text-zinc-400 sm:col-span-2">
             Reference image (PNG/JPEG/WebP, 300–4096px)
@@ -258,16 +226,15 @@ export function StoryBiblePanel({
             ))}
           </div>
         )}
-      </section>
+      </StorySection>
 
       {/* 5-Group Story Bible Cards */}
       <div className="space-y-5">
-        {visibleGroups.map(({ key: group, label }) => (
-          <section key={group} className="space-y-3 border-t border-zinc-800 pt-4">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                {group} <span className="font-mono text-zinc-500">· {label} ({storyBible[group].length})</span>
-              </h3>
+        {BIBLE_GROUPS.map(({ key: group, label }) => (
+          <StorySection key={group} sectionKey={group} title={label} open={openSections[group]} onOpenChange={open => setSectionOpen(group, open)} count={storyBible[group].length} disabled={disabled}
+            thumbnails={referenceAssets.filter(asset => storyBible.schemaVersion === '2' && storyBible[group].some(def => def.referenceAssetIds.includes(asset.id)))}>
+            {storyBible[group].length === 0 && <p className="text-sm text-zinc-400">No {label.toLowerCase()} yet. Add one to define this story.</p>}
+            <div className="flex justify-end">
               <Button
                 type="button"
                 variant="outline"
@@ -275,6 +242,12 @@ export function StoryBiblePanel({
                 onClick={() =>
                   onEditBible(b => {
                     const id = `ref-${crypto.randomUUID()}`;
+                    setSectionOpen(group, true);
+                    requestAnimationFrame(() => {
+                      const card = document.getElementById(`${entityIdPrefix}-${group}-${id}`);
+                      card?.scrollIntoView({ block: 'center' });
+                      card?.querySelector('input')?.focus();
+                    });
                     if (b.schemaVersion === '2') {
                       const baseDef = {
                         id,
@@ -428,7 +401,7 @@ export function StoryBiblePanel({
                 );
               })}
             </div>
-          </section>
+          </StorySection>
         ))}
       </div>
     </div>
