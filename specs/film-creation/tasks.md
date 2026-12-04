@@ -265,3 +265,7 @@ succeeds. This change requires no schema migration.
 - Build, typecheck, lint and evidence/architecture guardrails passed. The
   FFmpeg-enabled production image with `NODE_ENV=test` passed 24 contract and
   119 server unit/media tests. The Windows host did not provide FFmpeg.
+- Full integration suite on isolated PostgreSQL 16 and the final image passed
+  128/128. The web runtime boundary tests passed 2/2. Local Compose readiness,
+  the Quick Create page and authenticated model configuration all returned
+  HTTP 200 with 3.5 Flash-Lite enabled.
