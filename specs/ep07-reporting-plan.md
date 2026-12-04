@@ -18,3 +18,10 @@ Source: [PRD backlog for T-031–034](../docs/PRD/PRD_AI_Short_Film_Assistant_v1
 | Baseline protocol and report | An approved comparator and cost boundary. Modeled quotes can support early documentation while observed evidence requires a separately authorised execution. | Verify the same film spec and preserve distinct evidence labels. Omit savings or quality rankings when comparability or evidence is missing. |
 
 One engineer can map the manifest and write its contract tests. The other can define the baseline protocol and check sources. Integrate the reports after both agree on snapshot identity, cost inclusions and evidence labels. Provider spend, external comparator execution and artifact publication require separate approval.
+
+## T-033–034 modeled deliverables
+
+- [DECIDED] T-033 fixes the comparator, same-film shot list, acceptance gates, run caps and accounting in the [same-film protocol](ep07-reporting/same-film-protocol.md).
+- [DECIDED] T-034 presents the dated public rates, retry sensitivity, cash commitment and evidence limitations in the [MODELED_ONLY judge brief](ep07-reporting/modeled-judge-brief.md).
+- [VERIFY] Check six contiguous 5-second shots, matching workload and retry counts, reproducible arithmetic in integer USD micros, source links and the documentation evidence gate.
+- [DEFER] Record `OBSERVED` only after approved comparable runs and reconciled cost evidence. No generation is required for this reporting increment.
