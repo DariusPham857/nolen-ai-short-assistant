@@ -37,7 +37,7 @@ services:
       GEMINI_NO_BILLING_ATTESTED: ${GEMINI_NO_BILLING_ATTESTED:-}
       GEMINI_FREE_PLANNER_MODEL: ${GEMINI_FREE_PLANNER_MODEL:-}
       RUNWAY_API_KEY: ${RUNWAY_API_KEY:-}
-      FAL_API_KEY: ${FAL_API_KEY:-}
+      FAL_API_KEY: ${FAL_API_KEY:-${FAL_KEY:-}}
     ports:
       - '127.0.0.1:3000:3000'
     volumes:
@@ -57,7 +57,7 @@ services:
       <<: *env
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       RUNWAY_API_KEY: ${RUNWAY_API_KEY:-}
-      FAL_API_KEY: ${FAL_API_KEY:-}
+      FAL_API_KEY: ${FAL_API_KEY:-${FAL_KEY:-}}
     volumes:
       - media_storage:/app/storage
     depends_on:

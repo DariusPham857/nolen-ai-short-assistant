@@ -162,9 +162,8 @@ export class LiveFalKlingVideoAdapter implements ProviderAdapter {
       },
       body: JSON.stringify({
         prompt: request.prompt,
-        image_url: imageUrl,
+        start_image_url: imageUrl,
         duration: String(request.durationSeconds ?? 5),
-        aspect_ratio: request.aspectRatio,
       }),
       signal: AbortSignal.timeout(this.timeoutMs),
     });

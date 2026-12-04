@@ -19,7 +19,11 @@ describe('Docker Compose Provider Credential Propagation (PD-05b BLOCK 4)', () =
     expect(webMatch?.[1]).toBeDefined();
     expect(workerMatch?.[1]).toBeDefined();
 
-    for (const key of ['GEMINI_API_KEY', 'RUNWAY_API_KEY', 'FAL_API_KEY']) {
+    const falMapping = 'FAL_API_KEY: ${FAL_API_KEY:-${FAL_KEY:-}}';
+    expect(webMatch![1]).toContain(falMapping);
+    expect(workerMatch![1]).toContain(falMapping);
+
+    for (const key of ['GEMINI_API_KEY', 'RUNWAY_API_KEY']) {
       expect(webMatch![1]).toContain(`${key}: \${${key}:-}`);
       expect(workerMatch![1]).toContain(`${key}: \${${key}:-}`);
     }
