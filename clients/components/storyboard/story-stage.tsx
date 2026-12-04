@@ -1,5 +1,5 @@
 'use client';
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   createShotSpecV2,
   formatMicros,
@@ -27,6 +27,7 @@ import { Button } from '../ui/button';
 import { SparklesIcon } from '../workstation/icons';
 import { ContinuityStrip } from './continuity-strip';
 import { ImpactPreviewBanner } from './impact-preview-banner';
+import { StorySection, allStorySections, initialStorySections, type StorySectionKey } from './story-section';
 import { StoryBiblePanel } from './story-bible-panel';
 import { StoryShotCard } from './story-shot-card';
 import { TopFindingsDrawer } from './top-findings-drawer';
@@ -191,7 +192,14 @@ export function StoryStage({
   const shotInspectorId = useId();
   const entityIdPrefix = useId();
   const shotInspectorRef = useRef<HTMLHeadingElement>(null);
-  const [activeBibleGroup, setActiveBibleGroup] = useState<'all' | BibleGroup>('all');
+  const [openSections, setOpenSections] = useState(initialStorySections);
+  /** Update disclosure state without touching revision content. */
+  function setSectionOpen(key: StorySectionKey, open: boolean) {
+    setOpenSections(previous => ({ ...previous, [key]: open }));
+  }
+  useEffect(() => {
+    if (refError) setOpenSections(previous => ({ ...previous, references: true }));
+  }, [refError]);
   const [entityFocus, setEntityFocus] = useState<StoryEntityLink | null>(null);
   const usage = useMemo(() => content ? buildStoryShotUsage(content) : null, [content]);
   const findingTargets = useMemo(() => {
@@ -213,9 +221,9 @@ export function StoryStage({
     shotInspectorRef.current?.focus();
   }
 
-  /** Reveal an entity even when the Bible is filtered to a different group. */
+  /** Open the target Bible group before moving focus to its entity. */
   function openEntity(target: StoryEntityLink) {
-    setActiveBibleGroup(target.group);
+    setSectionOpen(target.group, true);
     setEntityFocus({ ...target });
   }
   const shot = content?.scenes[selected.scene]?.shots[selected.shot];
@@ -421,11 +429,11 @@ export function StoryStage({
       />
 
       {content && (
-        <fieldset disabled={disabled} className="grid min-w-0 gap-6 xl:grid-cols-[220px_minmax(0,1fr)_minmax(280px,1fr)]">
+        <fieldset className="grid min-w-0 gap-6 xl:grid-cols-[220px_minmax(0,1fr)_minmax(280px,1fr)]">
           <legend className="sr-only">Storyboard editor</legend>
 
           {/* Left Pane: Scene & Shot Tree */}
-          <aside className="space-y-4 border-r border-zinc-800 pr-4">
+          <aside className="space-y-4 border-r border-zinc-800 pr-4"><fieldset disabled={disabled} className="min-w-0 space-y-4">
             <h2 className="font-semibold">Scenes and shots</h2>
             {content.scenes.map((scene, si) => (
               <section key={scene.clientRef} data-testid="story-scene-card"
@@ -559,26 +567,36 @@ export function StoryStage({
             >
               Add scene
             </Button>
-          </aside>
+          </fieldset></aside>
 
           {/* Center Pane: Script & 5-Group Story Bible */}
           <section aria-label="Script and Story Bible" className="space-y-6 min-w-0">
-            <Field
-              label="Script"
-              value={content.script}
-              onChange={v =>
-                onEdit(c => {
-                  c.script = v;
-                })
-              }
-              multiline
-            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold">Script &amp; Bible</h2>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" onClick={() => setOpenSections(allStorySections(true))}>Expand all</Button>
+                <Button type="button" variant="outline" onClick={() => setOpenSections(allStorySections(false))}>Collapse all</Button>
+              </div>
+            </div>
+            <StorySection sectionKey="script" title="Script" open={openSections.script} onOpenChange={open => setSectionOpen('script', open)} preview={content.script} disabled={disabled}>
+              <Field
+                label="Script"
+                value={content.script}
+                onChange={v =>
+                  onEdit(c => {
+                    c.script = v;
+                  })
+                }
+                multiline
+              />
+            </StorySection>
             <StoryBiblePanel
+              disabled={disabled}
               storyBible={content.storyBible}
               referenceAssets={referenceAssets}
               usage={usage}
-              activeGroup={activeBibleGroup}
-              setActiveGroup={setActiveBibleGroup}
+              openSections={openSections}
+              setSectionOpen={setSectionOpen}
               entityFocus={entityFocus}
               entityIdPrefix={entityIdPrefix}
               shotInspectorId={shotInspectorId}
@@ -607,7 +625,7 @@ export function StoryStage({
           </section>
 
           {/* Right Pane: Shot Inspector, Continuity Strip & Slotted Production Panel */}
-          <aside className="space-y-4 min-w-0">
+          <aside className="space-y-4 min-w-0"><fieldset disabled={disabled} className="min-w-0 space-y-4">
             <h2 id={shotInspectorId} ref={shotInspectorRef} tabIndex={-1}
               className="scroll-mt-56 rounded font-semibold focus-visible:outline-2 focus-visible:outline-amber-400">Shot inspector</h2>
             {shot && (
@@ -1094,7 +1112,7 @@ export function StoryStage({
                 )}
               </>
             )}
-          </aside>
+          </fieldset></aside>
         </fieldset>
       )}
 
