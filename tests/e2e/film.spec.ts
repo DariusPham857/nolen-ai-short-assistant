@@ -115,6 +115,146 @@ test('canonical Host covers pages and cross-origin mutation is rejected before a
   expect(rejected.headers()['set-cookie']).toBeUndefined();
 });
 
+
+test('Quick Create refines, restores and hands off a Gemini proposal after an uncertain create', async ({ page }) => {
+  test.setTimeout(100000);
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  const firstModel = 'gemini-3.5-flash-lite';
+  const secondModel = 'gemini-3.8-flash';
+  const idea = 'Một quán cà phê nhỏ mở cửa buổi sớm.';
+  const instruction = 'Đổi ánh sáng sang hổ phách.';
+  const state = { locationId: 'shop', lighting: 'Warm', propIds: [], characterStates: [] };
+  const firstProposal = {
+    title: 'Cà phê sáng', brief: idea, audience: 'Khán giả yêu cà phê',
+    visualStyle: 'Ánh sáng ban mai', durationTargetSeconds: 30,
+    story: {
+      script: 'Nhân viên mở cửa và chuẩn bị tách cà phê đầu tiên.',
+      storyBible: {
+        schemaVersion: '2', narrative: 'Nhịp chậm', characters: [], wardrobes: [], props: [],
+        locations: [{ id: 'shop', name: 'Quán', description: 'Quán nhỏ' }],
+        styleRefs: [{ id: 'warm', name: 'Warm', description: 'Warm light' }],
+      },
+      scenes: [{ clientRef: 'shop-scene', title: 'Mở quán', shots: [8, 7, 8, 7].map((durationSeconds, i) => ({
+        clientRef: `shot-${i}`,
+        spec: {
+          schemaVersion: '2', shotType: 'ESTABLISHING', durationSeconds,
+          prompt: `Khung hình ${i + 1}`, negativePrompt: '', styleRefId: 'warm', subjectIds: [],
+          locationId: 'shop', continuity: { start: state, end: state }, intendedTransitions: [],
+          camera: { angle: 'EYE_LEVEL', framing: 'Wide', movement: 'Static' },
+        },
+      })) }],
+    },
+  };
+  const refinedProposal = { ...firstProposal, title: 'Cà phê hổ phách', visualStyle: 'Ánh sáng hổ phách' };
+  await page.route('**/api/quick-create/models', route => route.fulfill({
+    json: {
+      defaultModel: firstModel,
+      models: [
+        { id: firstModel, enabled: true },
+        { id: secondModel, enabled: true },
+        { id: 'gemini-4-hydrogen', enabled: false },
+      ],
+    },
+  }));
+  let calls = 0;
+  await page.route('**/api/quick-create/proposals', async route => {
+    calls++;
+    const request = route.request().postDataJSON();
+    if (calls === 1) {
+      expect(request).toEqual({ action: 'generate', model: firstModel, idea });
+      await route.fulfill({ json: {
+        proposal: firstProposal, findings: [], provenance: { source: 'LIVE_LLM', liveInference: true, model: firstModel },
+      } });
+      return;
+    }
+    expect(request).toEqual({ action: 'refine', model: secondModel, idea, instruction, previousProposal: firstProposal });
+    if (calls === 2) {
+      await route.fulfill({ status: 429, json: {
+        error: { code: 'FREE_PLANNER_RATE_LIMITED', message: 'Gemini quota reached', requestId: 'test' },
+      } });
+      return;
+    }
+    await route.fulfill({ json: {
+      proposal: refinedProposal, findings: [], provenance: { source: 'LIVE_LLM', liveInference: true, model: secondModel },
+    } });
+  });
+  const filmRequests: { key: string; body: unknown }[] = [];
+  page.on('request', request => {
+    if (request.url().endsWith('/api/films') && request.method() === 'POST') {
+      filmRequests.push({ key: request.headers()['idempotency-key'], body: request.postDataJSON() });
+    }
+  });
+
+  await unlock(page);
+  await page.getByLabel('Film idea').fill(idea);
+  await page.reload();
+  await page.getByRole('button', { name: 'Detailed setup' }).click();
+  await expect(page.getByLabel('Production brief')).toHaveValue(idea);
+  await page.getByRole('button', { name: 'Quick Create' }).click();
+  const send = page.getByRole('button', { name: 'Send to Gemini' });
+  await expect(send).toBeEnabled();
+  await send.click();
+  const preview = page.getByRole('region', { name: 'Gemini proposal' });
+  await expect(preview).toContainText('4 shots');
+  await expect(preview).toContainText('Gemini 3.5 Flash-Lite');
+  await expect(page.getByRole('option', { name: 'Gemini 4 Hydrogen (unavailable)' })).toBeDisabled();
+
+  await page.getByLabel('Gemini model').selectOption(secondModel);
+  const refine = page.getByLabel('Refine proposal');
+  await refine.fill(instruction);
+  await send.click();
+  await expect(page.getByRole('alert', { name: 'Quick Create error' })).toHaveText('Gemini quota reached');
+  await expect(refine).toHaveValue(instruction);
+  await expect(preview).toContainText(firstProposal.title);
+  expect(calls).toBe(2);
+
+  await page.reload();
+  await expect(refine).toHaveValue(instruction);
+  await expect(page.getByLabel('Gemini model')).toHaveValue(secondModel);
+  await send.click();
+  await expect(preview).toContainText(refinedProposal.title);
+  await expect(preview).toContainText('Gemini 3.8 Flash');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(filmRequests).toHaveLength(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(preview).toBeVisible();
+
+  await page.getByRole('button', { name: 'Use proposal' }).click();
+  await expect(page.getByLabel('Film title')).toHaveValue(refinedProposal.title);
+  await expect(page.getByLabel('Budget limit (USD)')).toHaveValue('0.000000');
+  await expect(page.getByLabel('Audience / visual style (optional)')).toHaveValue(/Ánh sáng hổ phách/);
+  const duration = page.getByLabel('Duration (seconds)');
+  const create = page.getByRole('button', { name: 'Create draft Film' });
+  await duration.fill('35');
+  await expect(create).toBeDisabled();
+  await duration.fill('30');
+  await expect(create).toBeEnabled();
+
+  let createdId = '';
+  await page.route('**/api/films', async route => {
+    const committed = await route.fetch();
+    expect(committed.status()).toBe(201);
+    createdId = (await committed.json()).id;
+    await route.abort('failed');
+  }, { times: 1 });
+  await create.click();
+  await expect(page.getByRole('heading', { name: 'Unconfirmed create request' })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Retry saved request' }).click();
+  await expect(page).toHaveURL(new RegExp(`/films/${createdId}/storyboard$`));
+  expect(filmRequests).toHaveLength(2);
+  expect(filmRequests[1]).toEqual(filmRequests[0]);
+  expect(calls).toBe(3);
+
+  await expect(page.getByTestId('proposal-banner')).toContainText(secondModel);
+  await expect(page.getByText('4 shots · 30s')).toBeVisible();
+  const storyboard = `/api/films/${createdId}/storyboard`;
+  expect(await (await page.request.get(storyboard)).json()).toMatchObject({ active: null, history: [] });
+  await page.getByRole('button', { name: 'Save new revision' }).click();
+  await expect.poll(async () => (await (await page.request.get(storyboard)).json()).active?.state).toBe('DRAFT');
+});
+
 test('AT-FC-QUICK-01/02: prepare an idea, edit shared fields, and confirm one Film at 390px', async ({page}, testInfo) => {
   test.setTimeout(100000);
   await page.setViewportSize({width:390,height:844});

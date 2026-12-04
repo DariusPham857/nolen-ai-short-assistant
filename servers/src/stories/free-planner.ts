@@ -4,15 +4,14 @@ import {
   type Finding,
   type ProposalProvenance,
   type StoryContentV2,
+  type QuickCreateModel,
 } from '@nolen/contracts';
 import { ApiFailure } from '../http/errors.js';
 import { referenceErrors, validate } from './domain.js';
 
 export const PINNED_FREE_PLANNER_MODEL = 'gemini-3.5-flash-lite';
-export const GEMINI_GENERATE_ENDPOINT =
-  'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
-export const GEMINI_MODEL_META_ENDPOINT =
-  'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite';
+const GEMINI_MODELS_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
+export const GEMINI_MODEL_META_ENDPOINT = `${GEMINI_MODELS_ENDPOINT}/${PINNED_FREE_PLANNER_MODEL}`;
 
 export const FREE_PLANNER_TIMEOUT_MS = 60_000;
 export const FREE_PLANNER_MAX_OUTPUT_TOKENS = 16_384;
@@ -41,7 +40,7 @@ export type FreePlannerProposalResult = {
 };
 
 /** JSON Schema subset compatible with Gemini structured JSON output for StoryProposalV2. */
-const STORY_PROPOSAL_V2_JSON_SCHEMA = {
+export const STORY_PROPOSAL_V2_JSON_SCHEMA = {
   type: 'object',
   required: ['script', 'storyBible', 'scenes'],
   properties: {
@@ -167,8 +166,8 @@ const STORY_PROPOSAL_V2_JSON_SCHEMA = {
   },
 } as const;
 
-/** Enforce R0 billing attestation, API key presence, and pinned model before any network call. */
-export function assertFreePlannerConfig(env: FreePlannerEnv = process.env): { apiKey: string } {
+/** Both planner entry points require the operator's Free Tier attestation before generation. */
+export function requireFreePlannerKey(env: FreePlannerEnv): string {
   if (env.GEMINI_NO_BILLING_ATTESTED !== 'true') {
     throw new ApiFailure(
       422,
@@ -180,6 +179,12 @@ export function assertFreePlannerConfig(env: FreePlannerEnv = process.env): { ap
   if (!apiKey) {
     throw new ApiFailure(503, 'FREE_PLANNER_UNAVAILABLE', 'GEMINI_API_KEY is not configured');
   }
+  return apiKey;
+}
+
+/** Story & Bible retains its pinned model guard. */
+export function assertFreePlannerConfig(env: FreePlannerEnv = process.env): { apiKey: string } {
+  const apiKey = requireFreePlannerKey(env);
   const configuredModel = env.GEMINI_FREE_PLANNER_MODEL?.trim();
   if (configuredModel && configuredModel !== PINNED_FREE_PLANNER_MODEL) {
     throw new ApiFailure(
@@ -356,16 +361,13 @@ function buildPlannerPrompt(input: { brief: string; durationTargetSeconds: numbe
   ].join('\n');
 }
 
-/** Call Gemini Free Planner once (no retry, no fallback) and return validated StoryContentV2 + pure continuity findings. */
-export async function generateGeminiStoryProposal(
-  input: { brief: string; durationTargetSeconds: number; aspectRatio: string },
-  deps?: {
-    env?: FreePlannerEnv;
-    fetchImpl?: typeof fetch;
-    timeoutMs?: number;
-  },
-): Promise<FreePlannerProposalResult> {
-  const { apiKey } = assertFreePlannerConfig(deps?.env);
+type PlannerTransportDeps = { fetchImpl?: typeof fetch; timeoutMs?: number };
+
+/** Send exactly one structured JSON request to the selected Google model. */
+export async function fetchGeminiProposal(
+  input: { apiKey: string; model: QuickCreateModel; prompt: string; responseJsonSchema: object },
+  deps?: PlannerTransportDeps,
+): Promise<unknown> {
   const fetchImpl = deps?.fetchImpl ?? fetch;
   const timeoutMs = deps?.timeoutMs ?? FREE_PLANNER_TIMEOUT_MS;
 
@@ -376,18 +378,18 @@ export async function generateGeminiStoryProposal(
   try {
     let response: Response;
     try {
-      response = await fetchImpl(GEMINI_GENERATE_ENDPOINT, {
+      response = await fetchImpl(`${GEMINI_MODELS_ENDPOINT}/${input.model}:generateContent`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
+          'x-goog-api-key': input.apiKey,
         },
         body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: buildPlannerPrompt(input) }] }],
+          contents: [{ role: 'user', parts: [{ text: input.prompt }] }],
           generationConfig: {
             candidateCount: 1,
             responseMimeType: 'application/json',
-            responseJsonSchema: STORY_PROPOSAL_V2_JSON_SCHEMA,
+            responseJsonSchema: input.responseJsonSchema,
             maxOutputTokens: FREE_PLANNER_MAX_OUTPUT_TOKENS,
           },
         }),
@@ -420,20 +422,20 @@ export async function generateGeminiStoryProposal(
     promptFeedback?: { blockReason?: string };
     candidates?: Array<{
       finishReason?: string;
-      content?: { parts?: Array<{ text?: string }> };
+      content?: { parts?: Array<{ text?: string; thought?: boolean }> };
     }>;
-  };
+  } | null;
   try {
     envelope = JSON.parse(rawBody) as typeof envelope;
   } catch {
     throw new ApiFailure(502, 'FREE_PLANNER_INVALID_OUTPUT', 'Gemini returned invalid response JSON');
   }
 
-  if (envelope.promptFeedback?.blockReason) {
+  if (envelope?.promptFeedback?.blockReason) {
     throw new ApiFailure(422, 'FREE_PLANNER_CONTENT_BLOCKED', 'Gemini blocked the story proposal request');
   }
 
-  const candidate = envelope.candidates?.[0];
+  const candidate = Array.isArray(envelope?.candidates) ? envelope.candidates[0] : undefined;
   if (!candidate) {
     throw new ApiFailure(502, 'FREE_PLANNER_INVALID_OUTPUT', 'Gemini returned no story proposal candidate');
   }
@@ -444,19 +446,32 @@ export async function generateGeminiStoryProposal(
     throw new ApiFailure(502, 'FREE_PLANNER_INVALID_OUTPUT', 'Gemini output was truncated at token limit');
   }
 
-  const rawText = candidate.content?.parts?.find(p => typeof p.text === 'string')?.text;
+  const parts = candidate.content?.parts;
+  const rawText = Array.isArray(parts)
+    ? parts.map(part => !part?.thought && typeof part?.text === 'string' ? part.text : '').join('')
+    : '';
   if (!rawText) {
     throw new ApiFailure(502, 'FREE_PLANNER_INVALID_OUTPUT', 'Gemini candidate contained no JSON text');
   }
 
-  let parsedCandidate: unknown;
   try {
-    parsedCandidate = JSON.parse(rawText);
+    return JSON.parse(rawText) as unknown;
   } catch {
     throw new ApiFailure(502, 'FREE_PLANNER_INVALID_OUTPUT', 'Gemini candidate output is not valid JSON');
   }
+}
 
-  const proposalResult = storyProposalV2Schema.safeParse(parsedCandidate);
+/** Generate a proposal for an existing Film using the pinned Story & Bible path. */
+export async function generateGeminiStoryProposal(
+  input: { brief: string; durationTargetSeconds: number; aspectRatio: string },
+  deps?: PlannerTransportDeps & { env?: FreePlannerEnv },
+): Promise<FreePlannerProposalResult> {
+  const { apiKey } = assertFreePlannerConfig(deps?.env);
+  const candidate = await fetchGeminiProposal({
+    apiKey, model: PINNED_FREE_PLANNER_MODEL,
+    prompt: buildPlannerPrompt(input), responseJsonSchema: STORY_PROPOSAL_V2_JSON_SCHEMA,
+  }, deps);
+  const proposalResult = storyProposalV2Schema.safeParse(candidate);
   if (!proposalResult.success) {
     throw new ApiFailure(502, 'FREE_PLANNER_INVALID_OUTPUT', 'Gemini output failed Story v2 schema validation');
   }
