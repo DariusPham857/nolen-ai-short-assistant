@@ -222,7 +222,8 @@ export function ExportWorkspace({ filmId }: { filmId: string }) {
                 <p className="break-words">Voice-over · {job.settings.voiceover.source} · {job.settings.voiceover.license}</p>
                 <p className="break-words">Music · {job.settings.music.source} · {job.settings.music.license}</p>
                 <div className="flex flex-wrap gap-4 text-amber-400 underline">
-                  {([['mp4', 'Download MP4'], ['srt', 'Download subtitles'], ['proof', 'Download approval proof']] as const)
+                  {([['mp4', 'Download MP4'], ['srt', 'Download subtitles'], ['proof', 'Download approval proof'],
+                    ['manifest', 'Download AI Usage Manifest']] as const)
                     .map(([format, label]) => <a key={format} href={`${endpoint}/${job.id}/download/${format}`}>{label}</a>)}
                 </div>
               </section>
