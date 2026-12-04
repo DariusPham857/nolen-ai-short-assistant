@@ -310,6 +310,11 @@ describe('LIVE Provider Adapters (PD-05b.3)', () => {
         sentUrls.push(url);
         expect((init?.headers as Record<string, string>).Authorization).toBe('Key secret-fal-key');
         if (url === 'https://queue.fal.run/fal-ai/kling-video/v3/pro/image-to-video') {
+          expect(JSON.parse(String(init?.body))).toEqual({
+            prompt: 'Action pan',
+            start_image_url: 'https://example.com/kf.png',
+            duration: '5',
+          });
           return new Response(
             JSON.stringify({
               request_id: 'fal-req-1',
