@@ -226,3 +226,42 @@ Source mapping: FR-01/MVP-01 and the approved spec above; topology clarification
 - RED on Compose REPLAY using `main@b91c5fc` with the new test. `pnpm test:e2e tests/e2e/film.spec.ts --grep 'AT-FC-QUICK'` reached the unlocked form and failed at `getByRole('button', { name: 'Quick Create' })` with “element(s) not found”.
 - GREEN on a fresh application build of `b91c5fc` plus Quick Create. `pnpm test:e2e` passed **37/37** across six suites on isolated Compose REPLAY with PostgreSQL 16, web, worker and shared storage. The 390px case confirmed a client-side preview, restored field edits across modes and sent one POST on confirmation.
 - Production Docker build, web typecheck and lint, and documentation evidence checks passed. The 390px preview uses the Brief screen's zinc and amber tokens, with a 44px primary action and a mobile flow that passed the horizontal overflow assertion. Status is IMPLEMENTED_VERIFIED_PENDING_OWNER_SIGNOFF.
+
+
+## Quick Create Gemini chat (FR-01, FR-02, FR-03)
+
+Source: [approved Quick Create flow](spec.md#gemini-chat-fr-01-fr-02-fr-03) and
+[Free Planner](../free-planner/spec.md).
+
+| Slice | Scope | Verification |
+| --- | --- | --- |
+| QC-CHAT-01 | R0 model allowlist and Free Tier guard. R1 authenticated proposal API, exact shot schedule and Bible validation. | [PG16 API suite](../../servers/src/stories/quick-create.integration.test.ts) |
+| QC-CHAT-02 | R1 conversation, tab-local resume, Detailed setup and idempotent handoff to Story & Bible. | [Browser flows](../../tests/e2e/film.spec.ts) |
+| QC-CHAT-03 | R0 live model admission on the configured Free Tier project. | Bounded generate/refine smoke with a synthetic coffee shop film. |
+
+[Contracts](../../packages/contracts/src/quick-create.ts) validate request,
+response and timings. The [API](../../servers/src/http/quick-create-api.ts) owns
+authentication and transport bounds. The [planner](../../servers/src/stories/quick-create.ts)
+owns model eligibility, reference checks and continuity findings.
+[Quick Create UI](../../clients/components/quick-create-chat.tsx) owns tab-local
+turn history. The [Film form](../../clients/components/create-film.tsx) carries
+the proposal alongside the existing create key until the Story & Bible handoff
+succeeds. This change requires no schema migration.
+
+- RED on local PG16: three integration tests failed at the HTTP assertions with
+  `404` from the absent Quick Create routes, before provider dispatch.
+- GREEN on local PG16: Quick Create and existing Free Planner suites passed
+  (4/4). Tests cover initial and refined proposals, invalid input/output, billing
+  and model guards, and unchanged Film, revision, Attempt and finance counts.
+- Live wire check: 3.5 Flash-Lite returned HTTP 200 for generate and refine.
+  Both proposals had four shots totaling 30s. The refinement applied the
+  requested amber lighting and still had a `TEMPORAL_STATE` finding for review.
+  3.8 Flash and 4 Hydrogen returned upstream HTTP 503 on the diagnostic run
+  and stay disabled by default. Metadata visibility alone did not enable them.
+- Playwright on the production Windows build with isolated PG16 passed both
+  Quick Create cases (2/2). Coverage includes 390px/1440px, the previous manual
+  preview, model switching, 429 recovery, tab reload, duration mismatch, lost
+  create response with exact replay, and explicit DRAFT revision save.
+- Build, typecheck, lint and evidence/architecture guardrails passed. The
+  FFmpeg-enabled production image with `NODE_ENV=test` passed 24 contract and
+  119 server unit/media tests. The Windows host did not provide FFmpeg.

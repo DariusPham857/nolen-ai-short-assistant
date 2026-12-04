@@ -1,14 +1,21 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { normalizeFilm, usdToMicros, formatMicros, filmDtoSchema, type CreateFilm } from '@nolen/contracts';
+import {
+  normalizeFilm, usdToMicros, formatMicros, filmDtoSchema, proposalToStoryContentV2, storyDraftEnvelopeSchema,
+  type CreateFilm, type QuickCreateResponse,
+} from '@nolen/contracts';
 import { Button } from './ui/button';
 import { Navigation } from './navigation';
 import { ReasonDialog } from './workstation/reason-dialog';
 import { errorMessage } from '../lib/api';
+import { storyStorageKey } from '../lib/story-storage';
+import { QuickCreateChat, quickCreateStorageKey } from './quick-create-chat';
 
 const storageKey='nolen-pending-film';
-type Pending={key:string;payload:CreateFilm};
+type StoryDraft = ReturnType<typeof storyDraftEnvelopeSchema.parse>;
+type Pending = { key: string; payload: CreateFilm; storyDraft?: StoryDraft };
+type AppliedProposal = { duration: number; draft: StoryDraft };
 const initialFields = { title: '', brief: '', duration: '30', budget: '0.000000', style: '' };
 
 /** Persist uncertainty before dispatch; only retry the same canonical request until resolved. */
@@ -19,13 +26,17 @@ export function CreateFilmForm() {
   const [fields, setFields] = useState(initialFields);
   const [mode, setMode] = useState<'quick' | 'detailed'>('quick');
   const [prepared, setPrepared] = useState(false);
+  const [planning, setPlanning] = useState(false);
+  const [applied, setApplied] = useState<AppliedProposal | null>(null);
   const [confirmAction,setConfirmAction]=useState<'cancel-pending'|'discard-unreadable'|null>(null);
   useEffect(()=>{
     try { const stored=sessionStorage.getItem(storageKey);
       if(stored){const parsed:unknown=JSON.parse(stored);
         if(typeof parsed==='object'&&parsed!==null&&'key' in parsed&&typeof parsed.key==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(parsed.key)&&'payload' in parsed){
           const payload = normalizeFilm(parsed.payload);
-          setPending({ key: parsed.key, payload });
+          const storyDraft = 'storyDraft' in parsed ? storyDraftEnvelopeSchema.parse(parsed.storyDraft) : undefined;
+          setPending({ key: parsed.key, payload, storyDraft });
+          if (storyDraft) setApplied({ duration: payload.durationTargetSeconds, draft: storyDraft });
           setFields({
             title: payload.title, brief: payload.brief, style: payload.styleNotes ?? '',
             duration: String(payload.durationTargetSeconds), budget: formatMicros(payload.budgetLimitUsdMicros),
@@ -42,7 +53,18 @@ export function CreateFilmForm() {
     setBusy(true);setError('');
     try {
       const response=await fetch('/api/films',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':request.key},body:JSON.stringify(request.payload),signal:AbortSignal.timeout(15000)});
-      if(response.status===201){const film=filmDtoSchema.parse(await response.json());sessionStorage.removeItem(storageKey);setPending(null);router.push(`/films/${film.id}/brief`);return;}
+      if (response.status === 201) {
+        const film = filmDtoSchema.parse(await response.json());
+        if (request.storyDraft) {
+          // Keep the original create key until the Film ID and browser handoff are both recoverable.
+          sessionStorage.setItem(`${storyStorageKey(film.id)}-draft`, JSON.stringify(request.storyDraft));
+        }
+        sessionStorage.removeItem(quickCreateStorageKey);
+        sessionStorage.removeItem(storageKey);
+        setPending(null);
+        router.push(`/films/${film.id}/${request.storyDraft ? 'storyboard' : 'brief'}`);
+        return;
+      }
       if(response.status===401){router.push('/unlock?next=/films/new');return;}
       setError(await errorMessage(response));
       if(response.status>=400&&response.status<500){sessionStorage.removeItem(storageKey);setPending(null);}
@@ -55,22 +77,60 @@ export function CreateFilmForm() {
     setError('');
   }
 
-  /** Prepare the shared fields locally. The Producer confirms creation separately. */
-  function prepareDraft() {
-    const brief = fields.brief.trim();
+  /** The chat idea is also the manual brief until the producer applies a proposal. */
+  const updateIdea = useCallback((brief: string) => {
+    setFields(current => ({ ...current, brief }));
+    setError('');
+  }, []);
+
+  /** Keep the local preview available for manually created Films. */
+  function prepareDraft(idea: string) {
+    const brief = idea.trim();
     if (!brief) {
       setError('Enter a film idea.');
       return;
     }
     const suggestedTitle = Array.from(brief.split(/\r?\n/, 1)[0]).slice(0, 80).join('').trim();
     setFields(current => ({ ...current, title: current.title.trim() ? current.title : suggestedTitle, brief }));
+    setApplied(null);
     setPrepared(true);
     setError('');
   }
 
+  /** Apply a proposal to the existing form and keep its storyboard as an unsaved draft. */
+  function applyProposal(result: QuickCreateResponse) {
+    const { proposal, findings, provenance } = result;
+    setFields(current => ({
+      ...current,
+      title: proposal.title,
+      brief: proposal.brief,
+      duration: String(proposal.durationTargetSeconds),
+      style: `Audience: ${proposal.audience}\nVisual style: ${proposal.visualStyle}`,
+    }));
+    setApplied({
+      duration: proposal.durationTargetSeconds,
+      draft: {
+        draftVersion: 1,
+        expectedStoryRevisionId: null,
+        expectedStateVersion: 0,
+        content: proposalToStoryContentV2(proposal.story),
+        proposalMeta: { findings, provenance, findingsStale: false },
+      },
+    });
+    setPrepared(false);
+    setMode('detailed');
+    setError('');
+  }
+
+  const durationChanged = applied !== null && applied.duration !== Number(fields.duration);
+
   /** Both modes use the same validation and durable retry identity. */
   function submitDraft() {
-    if (!ready || busy || storageBlocked || pending) return;
+    if (!ready || busy || planning || storageBlocked || pending) return;
+    if (durationChanged) {
+      setError('Update the proposal in Quick Create to match the new film duration.');
+      return;
+    }
     setError('');
     let payload: CreateFilm;
     try {
@@ -82,7 +142,7 @@ export function CreateFilmForm() {
       setError('Check all fields in Detailed setup. Budget must be within the supported limit, with up to six decimal places.');
       return;
     }
-    const request = { key: crypto.randomUUID(), payload };
+    const request: Pending = { key: crypto.randomUUID(), payload, storyDraft: applied?.draft };
     try {
       sessionStorage.setItem(storageKey, JSON.stringify(request));
     } catch {
@@ -98,10 +158,10 @@ export function CreateFilmForm() {
     {pending?<section className="border border-amber-700 bg-zinc-900 rounded-lg p-6 space-y-4"><h2 className="font-semibold">Unconfirmed create request</h2><p className="text-sm text-zinc-300">{pending.payload.title} · ${formatMicros(pending.payload.budgetLimitUsdMicros)}</p><p className="text-sm text-zinc-400">A Film may already exist. Retry this request to retrieve the same Film.</p><div className="flex gap-3"><Button disabled={busy} onClick={()=>{void send(pending);}}>{busy?'Confirming…':'Retry saved request'}</Button><Button variant="outline" disabled={busy} onClick={()=>setConfirmAction('cancel-pending')}>Cancel saved request</Button></div></section>:
     <div className="max-w-2xl space-y-6">
       <div role="group" aria-label="Film setup mode" className="flex flex-wrap gap-2 border-b border-zinc-800 pb-4">
-        <Button type="button" variant="outline" aria-pressed={mode === 'quick'}
+        <Button type="button" variant="outline" disabled={planning} aria-pressed={mode === 'quick'}
           className="min-h-11 aria-pressed:border-amber-500 aria-pressed:bg-zinc-900"
           onClick={() => setMode('quick')}>Quick Create</Button>
-        <Button type="button" variant="outline" aria-pressed={mode === 'detailed'}
+        <Button type="button" variant="outline" disabled={planning} aria-pressed={mode === 'detailed'}
           className="min-h-11 aria-pressed:border-amber-500 aria-pressed:bg-zinc-900"
           onClick={() => setMode('detailed')}>Detailed setup</Button>
       </div>
@@ -124,15 +184,9 @@ export function CreateFilmForm() {
               </div>
             </section>
         ) : (
-          <div className="space-y-4">
-            <div>
-              <label htmlFor="film-idea">Film idea</label>
-              <textarea id="film-idea" rows={3} maxLength={10000} value={fields.brief}
-                onChange={event => editField('brief', event.target.value)}
-                placeholder="A cheerful ad for a takeaway coffee shop." />
-            </div>
-            <Button type="button" className="min-h-11" onClick={prepareDraft}>Prepare draft</Button>
-          </div>
+          <QuickCreateChat initialIdea={fields.brief} busy={planning} setBusy={setPlanning}
+            onIdeaChange={updateIdea}
+            onUseProposal={applyProposal} onPrepareManual={prepareDraft} />
         )
       ) : (
         <form className="space-y-6" onSubmit={event => { event.preventDefault(); submitDraft(); }}>
@@ -149,7 +203,11 @@ export function CreateFilmForm() {
           </div>
           <div><label htmlFor="style">Audience / visual style (optional)</label><textarea id="style" name="style" maxLength={2000} rows={3}
             value={fields.style} onChange={event => editField('style', event.target.value)}/></div>
-          <Button type="submit" className="min-h-11" disabled={!ready || busy || storageBlocked}>Create draft Film</Button>
+          {applied && <p role="status" className={durationChanged ? 'text-amber-300' : 'text-zinc-400'}>
+            {durationChanged ? 'Update the proposal in Quick Create to match the new film duration.'
+              : 'The Gemini storyboard will open as an unsaved draft after Film creation.'}
+          </p>}
+          <Button type="submit" className="min-h-11" disabled={!ready || busy || storageBlocked || durationChanged}>Create draft Film</Button>
         </form>
       )}
     </div>}

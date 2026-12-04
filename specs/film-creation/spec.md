@@ -70,7 +70,38 @@ preserved. Full G0–G5 outside scope.
 
 ## Quick Create (FR-01)
 
-[DECIDED] Quick Create starts with an idea and prepares a local preview of the Film draft. Detailed setup edits the same fields. Only explicit confirmation uses the existing Film create request and retry identity.
+[DECIDED] Quick Create supports both a Gemini conversation and the local Film
+preview. Detailed setup edits the Film fields. Only explicit confirmation uses
+the existing Film create request and retry identity.
+
+### Gemini chat (FR-01, FR-02, FR-03)
+
+[DECIDED] The producer sends an idea before a Film exists. The response contains
+the title, brief, audience, visual style, 30–60s duration, script, Story Bible and
+scene/shot plan for 9:16. The default target is 30s. A refinement sends the idea,
+latest complete proposal and new instruction. Each result must have 3–10 shots of
+at most 10s each, an exact total and resolvable Story Bible references. Continuity
+findings stay visible for producer review.
+
+- `GET /api/quick-create/models` exposes enabled choices and the 3.5 Flash-Lite default.
+  `POST /api/quick-create/proposals` accepts one generate or refine turn. Both require
+  the authenticated local operator and use the existing HTTP boundary. The browser
+  keeps the latest proposal and turn summaries. Requests write no Film, Story
+  Revision, budget account, ledger entry or media job.
+- The free planner uses the fixed Google API origin. The operator must attest the
+  project’s Free Tier and enable only verified model IDs in
+  `GEMINI_QUICK_CREATE_MODELS`. An empty list configuration uses
+  `gemini-3.5-flash-lite`. Optional IDs are `gemini-3.8-flash` and
+  `gemini-4-hydrogen`. Each submission makes one request, with explicit retry
+  and model choice available after errors.
+- Use proposal fills Detailed setup. Confirming Film creation writes the selected
+  storyboard to the new Film's tab-local draft before consuming the pending create
+  request. Story & Bible edits and Save new revision remain explicit. If the
+  producer changes the target duration, Quick Create must return an updated plan
+  before the old storyboard can be applied. Manual creation remains available.
+
+Source: [FR-01–FR-03](../../docs/PRD/PRD_AI_Short_Film_Assistant_v1.0.md),
+[Free Planner](../free-planner/spec.md), [Google API pricing](https://aistudio.google.com/docs/pricing).
 
 - **AT-FC-QUICK-01** — Prepare a Vietnamese idea without a create request. Review the draft defaults on a narrow screen and create one Film only after confirming.
 - **AT-FC-QUICK-02** — Reject blank ideas, cap the suggested title, and preserve edited fields when switching between modes.

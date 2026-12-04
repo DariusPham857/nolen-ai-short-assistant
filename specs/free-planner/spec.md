@@ -51,5 +51,11 @@ Allow producers to opt-in to generating a Story v2 proposal from a Film's saved 
 - `FP-AT-05`: Playwright E2E verifies default fixture, Gemini proposal loading into editor, error preserving existing draft, `LIVE_LLM` provenance & findings surviving reload, findings marked stale after edit, and saving revision without auto-approval.
 - `FP-AT-06`: Opt-in CLI `pnpm planner:smoke` (default `SKIPPED` exit 0 with 0 network calls; `--run-live --confirm-free-tier` + `GEMINI_NO_BILLING_ATTESTED === "true"` + preflight `ready` -> 1 generation call, no retry, allowlisted redacted JSON summary, shared transport `redirect: 'error'` and 60s deadline across fetch + body read). Live smoke PASS is recorded only after an actual live run succeeds.
 
+## Quick Create entry point
+
+[DECIDED] The [Quick Create chat](../film-creation/spec.md#gemini-chat-fr-01-fr-02-fr-03)
+uses the same structured-output transport and Free Tier attestation. Its pre-Film
+endpoints have a separate model allowlist. Story & Bible keeps its pinned default.
+
 ## Open Questions / Blocked Contracts
 - `[VERIFY]` Live Free Tier eligibility on the operator's Google AI Studio project. Neither `models.list` metadata nor a successful smoke response proves billing tier or zero cost; billing status is **operator-attested** by inspecting the AI Studio project and [Google billing rules](https://aistudio.google.com/docs/billing#projects-api-keys) before running `FP-AT-06`.

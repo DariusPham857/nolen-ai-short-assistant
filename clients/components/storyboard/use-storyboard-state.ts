@@ -1,4 +1,6 @@
 'use client';
+
+import { storyStorageKey } from '../../lib/story-storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -130,7 +132,7 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
   const router = useRouter();
   const { refresh: refreshBudget } = useBudget();
   const base = `/api/films/${filmId}`;
-  const slot = `nolen-story-${filmId}`;
+  const slot = storyStorageKey(filmId);
   const attemptSlot = `nolen-attempt-${filmId}`;
 
   const [film, setFilm] = useState<FilmDto | null>(null);

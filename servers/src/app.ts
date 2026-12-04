@@ -14,6 +14,7 @@ import { createFilmApi } from "./http/film-api.js";
  */
 import { installBoundary } from './http/boundary.js';
 import { createStoryApi } from './http/story-api.js';
+import { createQuickCreateApi } from './http/quick-create-api.js';
 import { createFinancialApi } from './http/financial-api.js';
 import { createAssetApi } from './http/asset-api.js';
 import { createExportApi } from './http/export-api.js';
@@ -24,6 +25,7 @@ installBoundary(app);
 app.use("*", logger());
 app.route("/", createFilmApi());
 app.route("/", createStoryApi());
+app.route("/", createQuickCreateApi());
 app.route("/", createFinancialApi());
 app.route("/", createAssetApi());
 app.route("/", createExportApi());
