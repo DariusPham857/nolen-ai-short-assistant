@@ -1,17 +1,17 @@
 # UI-002 tasks
 
-Status: IN_PROGRESS
+Status: IMPLEMENTED — local verification PASS; remote exact-head checks are recorded on PR #37.
 Source: [spec](spec.md), [workflow](../../.agents/rules/plan-breakdown-handoff.md).
 
 ## Tasks
 
 | Task | Tier | Scope & dependency | Deliverable | Verification / acceptance | Status |
 |---|---|---|---|---|---|
-| UI2-01 | R1/R2 | REQUIRED | Spec, typed locale and integrated shell | Locale unit/browser tests; UI2-AT-06/08 | IN_PROGRESS |
+| UI2-01 | R1/R2 | REQUIRED | Spec, typed locale and integrated shell | Locale unit/browser tests; UI2-AT-06/08 | DONE |
 | UI2-02 | R1 | REQUIRED; UI2-01 | NLE, shared media identity, Overview, reference comparison | Projection tests and focused Playwright PASS; UI2-AT-01/02/04/05 | DONE |
 | UI2-03 | R1 | REQUIRED; UI2-02 | Sequential playback and seek/failure boundaries | Unit/browser tests PASS; UI2-AT-03/04 | DONE |
-| UI2-04 | R1/R2 | REQUIRED; UI2-01 | Story/Export/Costs and complete translations | Workflow/browser tests; UI2-AT-06/07/08 | IN_PROGRESS |
-| UI2-05 | R1/R2 | REQUIRED; all | Separate read-only review and full checks | typecheck/lint/build, boundary/guardrail/evidence, PG16 E2E, health | IN_PROGRESS |
+| UI2-04 | R1/R2 | REQUIRED; UI2-01 | Story/Export/Costs and complete translations | Workflow/browser tests; UI2-AT-06/07/08 | DONE |
+| UI2-05 | R1/R2 | REQUIRED; all | Separate read-only review and full checks | typecheck/lint/build, boundary/guardrail/evidence, PG16 E2E, health | DONE |
 
 ## Test-first evidence
 - UI2-AT-03/04: `node --experimental-strip-types --test clients/scripts/nle-timeline.test.mjs` produced 4 failures before implementation. Asset identity assertion: `undefined !== approved`; newest pending media: `undefined !== new`. This establishes missing projection behavior. Initial missing-package run was environment setup, not RED evidence.
@@ -36,13 +36,18 @@ Source: [spec](spec.md), [workflow](../../.agents/rules/plan-breakdown-handoff.m
 
 ## Current verification
 
-- Focused Chromium run against the final UI behavior and PostgreSQL 16/worker/FFmpeg: **14/14 PASS** (17.0s), including the two original matrix/tab-order regressions, seek/hold, decoder failure, 20 shots/multiple references, review comparison/pause, locale/storage/drafts, Film readiness and export shot links.
-- Client unit/runtime checks: **39/39 PASS** before the additional literal-name dictionary case; that added case also passed in its focused 5-test locale run. Full final aggregate will be recorded after execution.
+- Earlier focused Chromium run against PostgreSQL 16/worker/FFmpeg: **14/14 PASS** (17.0s), including the two original matrix/tab-order regressions, seek/hold, decoder failure, 20 shots/multiple references, review comparison/pause, locale/storage/drafts, Film readiness and export shot links.
+- Client unit/runtime checks on the final locale source: **40/40 PASS**. The full repository lint and web typecheck passed; web lint was repeated successfully after the final dialog copy change.
 - Contracts: **24/24 PASS**; guardrails **4/4 PASS** after running outside the sandbox that denied esbuild access to parent directories; evidence **49 documents PASS** (structure/file links only).
-- Web typecheck/lint and Docker production build passed. Full current-source workflow regression, final artifact review and PR/CI remain pending.
+- Full final Chromium workflow regression: **61/61 PASS (4.8m)** on 2026-12-05, PostgreSQL 16 with real worker/FFmpeg. Includes current media/review races, keyframe gating, exact budget/ledger, Export approval proof/manifest/checksums, master seek to 10s plus advancing playback, both VI legacy-draft confirmation cases, 20-shot 3:1 timeline sizing, all four viewports and existing Create/Quick Create workflows. This is REPLAY/mocked-provider plus deterministic local media evidence, not paid-provider acceptance.
+- Runtime source: `732de74`; final run includes the master-player locator correction committed with this handoff. `nolen-ui2:locale-final` production build PASS (image manifest list `8965ebe3fa0be17ee34516b559de547bc014b79bd8584743dc589d48a0d13628`); promoted only to the isolated test stack. Client unit/runtime 40/40, web typecheck/lint and the previous all-package lint are green. No runtime source changed after the final build/browser snapshot.
+- Health live **PASS**, ready **PASS**: database connected and storage writable via the canonical-Host test proxy. Direct requests to the alternate backend port correctly rejected its noncanonical Host; this was not a health failure.
+- A preceding 61-case run had **60 PASS / 1 FAIL** because `getByLabel('Completed export')` matched both a video and a region. The final test explicitly locates the named video; it retains visibility, metadata, seek, advancing playback and checksum assertions. Final 61/61 supersedes that invalid-selector run.
+- Reviewed saved desktop/reference, mobile review and completed-export browser artifacts. Layout/reference screenshots with synthetic 20-shot data establish presentation behavior only. No human design approval or real-model quality/price benchmark is claimed.
+- [Draft PR #37 checks](https://github.com/DariusPham857/nolen-ai-short-assistant/pull/37/checks) are the authoritative live record for exact-head GitHub checks and uploaded browser evidence; do not reuse a previous-SHA result as a new-head PASS.
 
 ## Handoff
-Branch codex/ui-redesign-v2, baseline origin/main 93eacc7. Separate worktree preserves original checkout changes. No backend/schema/provider mutations planned. See spec for FR/DEC mapping.
+Branch codex/ui-redesign-v2, baseline origin/main 93eacc7. Separate worktree preserves original checkout changes. Draft [PR #37](https://github.com/DariusPham857/nolen-ai-short-assistant/pull/37) targets main; no merge or deployment has been performed. No backend/schema/provider mutations planned. See spec for FR/DEC mapping.
 
 
 ## File ownership and client interfaces
@@ -75,7 +80,7 @@ All mappings inherit FR-11 and DEC-P01/P02/P03/P05/P06/P08 from [spec](spec.md).
 | [NLE browser tests](../../tests/e2e/nle-workspace.spec.ts), [media browser tests](../../tests/e2e/nle-media.spec.ts) | Selection/Overview, playback, VI/EN/drafts/storage failure, references, 20 shots, responsive states and export links. |
 | [navigation regression](../../tests/e2e/ui-navigation.spec.ts), [static video](../../tests/e2e/local-pan-zoom.spec.ts), [review](../../tests/e2e/shot-review.spec.ts), [Story](../../tests/e2e/story.spec.ts) | Adapt matrix-specific cases to explicit Overview and the approved new tab order; preserve underlying recovery, revision, review and export assertions. |
 
-| [CI workflow](../../.github/workflows/quality.yml) | Run the client projection, locale, safe-error and existing runtime regression suite in addition to existing quality gates. |
+The [CI workflow](../../.github/workflows/quality.yml) now runs the client projection, locale, safe-error and existing runtime regression suite in addition to existing quality gates.
 
 ## Verification environment
 
@@ -85,4 +90,16 @@ This session isolates test data/services under Compose project `nolen-ui2`, Post
 
 ## Remaining verification
 
-Full current-source browser run, final read-only review, evidence registration, commits/push and draft PR are pending. Do not infer readiness from intermediate passing snapshots.
+Local required gates and the separate read-only review are complete. Source and evidence are published through draft PR #37; remote exact-head CI is checked before final handoff. Next dependency is owner review/merge and visual acceptance. No release acceptance or paid LIVE inference is included.
+
+## Read-only review
+
+A separate read-only pass by the implementing agent inspected the approved spec, source diff, media projection/buffering/playback, controller and review callers, budget/error rendering, Export/Costs and regression tests. This is AI implementation review, not independent human approval.
+
+- Projection uses the output asset's own attempt/revision; rejected and old-revision media are excluded from the sequence. Approval, selected assets, budget admission, ledger and assembly eligibility remain server-owned. Preview and language switches make no billable dispatch calls.
+- Current/next local video buffering changes browser reads only; aborted/replaced downloads and object URLs are released. Whole-file buffering uses browser memory and waits for the file before first playback; streaming/range support is outside this UI scope.
+- Review context pauses playback; the shared reference component reads saved Bible bindings and preserves aspect ratio. Locale switches preserve film content and technical identifiers. Unknown public API errors retain validated original diagnostics.
+- Layout review caught the short-duration timeline clamp; the recorded 3:1 browser assertion replaces that mismatch. API error fixture and ambiguous master-player test locator failures are documented, without changing product policy or weakening assertions.
+- Runtime rollback is a revert of this client/design branch; no schema, data migration, provider adapter or ledger changes need reversal. The original checkout's tracked and untracked changes remain outside these commits.
+
+Final full browser outcome is 61/61 PASS. Remote exact-head CI remains independently observable in the linked PR checks; no release or human design acceptance is inferred from this review.

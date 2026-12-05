@@ -233,7 +233,7 @@ test('EP-06: export approved replay clips with WAV provenance, subtitles, and ap
     expect(response.status()).toBe(200);
     expect(createHash('sha256').update(await response.body()).digest('hex')).toBe(checksum);
   }
-  const master = page.getByLabel('Completed export', { exact: true });
+  const master = page.locator('video[aria-label="Completed export"]');
   await expect(master).toBeVisible();
   await expect.poll(() => master.evaluate((media: HTMLVideoElement) => media.readyState)).toBeGreaterThanOrEqual(1);
   await master.evaluate((media: HTMLVideoElement) => { media.currentTime = 10; });
