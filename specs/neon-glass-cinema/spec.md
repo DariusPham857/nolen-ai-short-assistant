@@ -7,7 +7,7 @@ Source: [PRD §16](../../docs/PRD/PRD_AI_Short_Film_Assistant_v1.0.md), [UI-002]
 Apply Neon Glass Cinema to the real editor and a separately labeled prototype, reducing permanent chrome while preserving production gates.
 
 ## Scope
-[DECIDED] REQUIRED: apply the user's Neon Glass Cinema prompt to the application and a separately labeled browser-only prototype. Replace zinc/amber branding and the previous ban on atmospheric blue/violet gradients with midnight navy, glass, cyan and electric blue; preserve semantic status colors and all approval/financial rules.
+[DECIDED] REQUIRED: apply the user's Neon Glass Cinema prompt to the application and a separately labeled browser-only prototype. Replace zinc/amber branding and the previous ban on atmospheric blue/violet gradients with navy #222663, primary #5048CA, lavender #B5A8D9 and a restrained orchid #C14FBF action (owner palette revision); preserve semantic status colors and all approval/financial rules.
 
 REQUIRED R2: local Sora/Inter fonts, shared theme tokens and primitives, two CSS light layers, restrained motion, accessible responsive surfaces across every existing screen. REQUIRED R1: collapsible scene drawer, mobile inspector disclosure, Shot / Continuity / Actions sections, and a compact planning menu. APIs, schemas, provider calls, media selection, ledger and backend policies are UNRELATED and unchanged.
 

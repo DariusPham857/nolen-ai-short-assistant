@@ -289,7 +289,7 @@ export function StoryBiblePanel({
                     tabIndex={-1}
                     aria-label={d.name}
                     data-testid={`bible-card-${group}-${d.id}`}
-                    className="scroll-mt-56 rounded-lg border border-studio-800 bg-studio-900/50 p-3 space-y-2.5 focus-visible:outline-2 focus-visible:outline-cyan-400"
+                    className="scroll-mt-56 rounded-lg border border-studio-800 bg-studio-900/50 p-3 space-y-2.5 focus-visible:outline-2 focus-visible:outline-lavender"
                   >
                     <div className="flex items-start gap-3">
                       {primaryThumb && (

@@ -30,7 +30,7 @@ export default function FilmBrief({params}:{params:Promise<{id:string}>}) {
           <span className="rounded border border-studio-700 px-3 py-1">{film.status}</span>
           <span>{film.durationTargetSeconds}s · {film.aspectRatio}</span>
           <span className="font-mono">Budget limit: ${formatMicros(film.budgetLimitUsdMicros)}</span>
-          <Link className="cinema-button button-primary rounded-full px-3 py-1.5 font-medium text-white hover:bg-blue-500" href={`/films/${id}/storyboard`}>Open storyboard</Link>
+          <Link className="cinema-button button-primary rounded-full px-3 py-1.5 font-medium text-white hover:bg-primary" href={`/films/${id}/storyboard`}>Open storyboard</Link>
           <Link className="text-amber-300 underline" href={`/films/${id}/budget`}>Budget status</Link>
         </div>
         <section className="border-t border-studio-800 py-6"><h2 className="font-semibold mb-4">Production brief</h2><p className="whitespace-pre-wrap text-studio-300">{film.brief}</p></section>

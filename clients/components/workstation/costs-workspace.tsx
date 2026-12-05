@@ -140,7 +140,7 @@ export function CostsWorkspace({ filmId }: { filmId: string }) {
                     <Button type="button" variant="outline" aria-pressed={attemptId === selected} aria-label={copy(`Attempt ${attemptId}`)}
                       onClick={() => setSelectedId(attemptId)}
                       className={`h-auto min-h-11 w-full justify-between gap-2 px-2 text-left text-xs ${
-                        attemptId === selected ? 'border-cyan-400/50 bg-cyan-400/10 text-cyan-200' : ''
+                        attemptId === selected ? 'border-lavender/50 bg-lavender/10 text-studio-300' : ''
                       }`}>
                       <span className="font-mono">{attemptId.slice(0, 8)}</span>
                       <span>{groups.get(attemptId)?.length} {copy(" events")}</span>

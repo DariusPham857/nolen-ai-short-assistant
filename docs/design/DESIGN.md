@@ -3,17 +3,17 @@
 [DECIDED] Approved 2026-12-05 for the application and prototype. Supersedes the previous zinc/amber branding and prohibition on atmospheric blue/violet gradients. Sources: [approved scope](../../specs/neon-glass-cinema/spec.md), [PRD §16](../PRD/PRD_AI_Short_Film_Assistant_v1.0.md), [UI-002](../../specs/ui-redesign-v2/spec.md). The user's supplied Neon Glass Cinema prompt is the visual direction; ui-ux-pro-max glassmorphism/contrast and reduced-motion guidance informed its application to an editor.
 
 ## Tokens and type
-Void #03040B, midnight #070B1F, navy #0B1330; primary #2457E6, electric blue #2F6BFF, cyan #22E4FF, violet #8B5CF6 and magenta #FF2BD6. Neon is light and accent rather than a large surface fill. Text #F4F7FF; readable secondary text #A8B6D6 and #97A8CC. Disabled text may be lower contrast; active labels may not.
+[DECIDED] Palette revision approved by the user: navy #222663 for the main background and dark surfaces; primary #5048CA for interaction and the main light beam; lavender #B5A8D9 for glass edges, focus and secondary text; orchid #C14FBF for at most one most-important action per screen. Cyan and electric blue are removed. Derived void #09091C, midnight #141638, glass #24254D and text #F6F2FC keep the editor readable. Orchid actions use dark text #12082A (white does not meet AA). Primary actions retain white text. Neon is light and accent rather than a large surface fill. Disabled text may be lower contrast; active labels may not.
 
 Sora headings, Inter body, existing Geist Mono for currency/timecode/hash. Fonts self-hosted with SIL OFL licenses. Screen headings 28–40px; tools 12–14px. No oversized landing-page hero in the workstation. All domain status identifiers and Film content remain unchanged under VI/EN.
 
 ## Surface and motion
-Panels: 28px radius (20px mobile), thin luminous border rgba(157,184,255,.25), subtle top reflection and a dark readability scrim above translucent glass. Main panels use 24px backdrop blur, with an opaque navy fallback. Fields 16px radius, inset navy; buttons/pipeline pills fully rounded. Avoid nested blur on small cards.
+Panels: 28px radius (20px mobile), thin luminous border rgba(181,168,217,.25), subtle top reflection and a dark readability scrim above translucent glass. Main panels use 24px backdrop blur, with an opaque navy fallback. Fields 16px radius, inset navy; buttons/pipeline pills fully rounded. Avoid nested blur on small cards.
 
 Two CSS light layers behind the app drift over 24 seconds; media remains on neutral black. Interactive transitions 240–320ms, no bounce, no animation dependency. Reduced-motion disables decorative animation and transitions. Never blur or glow financial numbers or error text.
 
 ## Meaning and accessibility
-Emerald = approved/succeeded; amber = reserved/pending/warning; rose = rejected/error/over-budget; violet = explicitly labeled REPLAY. Cyan indicates focus/active selection, not approval. Maintain separate story/attempt/asset review states and explicit approval controls.
+Emerald = approved/succeeded; amber = reserved/pending/warning; rose = rejected/error/over-budget; violet = explicitly labeled REPLAY. Lavender indicates focus/active selection, not approval. Maintain separate story/attempt/asset review states and explicit approval controls.
 
 Normal text >=4.5:1 on the rendered background; keyboard focus and active controls visibly distinct. Controls retain accessible names and touch targets; tables retain all authoritative cost data. Five pinned budget values: Spent, Reserved, Pending, Available, Limit. No hidden financial/provenance warnings for visual simplicity.
 

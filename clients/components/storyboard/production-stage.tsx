@@ -275,7 +275,7 @@ export function ProductionStage({
             onClick={() => setFilter(item.id)}
             className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
               filter === item.id
-                ? 'border-cyan-400/50 bg-cyan-400/10 text-cyan-200 font-medium'
+                ? 'border-lavender/50 bg-lavender/10 text-studio-300 font-medium'
                 : 'border-studio-800 bg-studio-900/60 text-studio-400 hover:border-studio-700 hover:text-studio-200'
             }`}
           >
@@ -301,7 +301,7 @@ export function ProductionStage({
               <h3 className="text-xs font-medium text-studio-400">{scene.title}</h3>
               {filteredRows.filter(row => row.sceneIndex === index).map(row => <button type="button" key={row.shotId}
                 aria-pressed={row.shotId === activeRow.shotId} onClick={() => { onSelectShot(row.shotId); closeScenes(); }}
-                className={`w-full rounded border p-3 text-left ${row.shotId === activeRow.shotId ? 'border-cyan-400/50 bg-studio-800' : 'border-studio-800 bg-studio-900'}`}>
+                className={`w-full rounded border p-3 text-left ${row.shotId === activeRow.shotId ? 'border-lavender/50 bg-studio-800' : 'border-studio-800 bg-studio-900'}`}>
                 <span className="flex justify-between text-sm"><span>S{String(row.flatIndex + 1).padStart(2, '0')}</span><span>{row.spec.durationSeconds}s</span></span>
                 <span className="mt-1 block line-clamp-2 text-xs text-studio-400">{row.spec.prompt}</span>
                 <span className="mt-2 block text-xs text-studio-300">{row.media.previewVideo?.review ?? row.media.latestVideoAttemptState ?? t('missing')}</span>

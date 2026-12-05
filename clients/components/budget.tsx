@@ -27,7 +27,7 @@ function BudgetWorkspaceInner({filmId}:{filmId:string}){
     <FilmShell filmId={filmId} activeStage="budget">
       <div className="flex justify-between flex-wrap gap-4 mb-8">
         <div><p className="text-xs uppercase tracking-widest text-studio-400">{copy('Financial Core · G2')}</p><h1 className="text-2xl font-bold">{copy('Budget status')}</h1></div>
-        <Link href={`/films/${filmId}/storyboard`} className="self-start cinema-button button-primary rounded-full px-3 py-2 text-sm font-medium text-white hover:bg-blue-500">{copy('Next: Story & Bible →')}</Link>
+        <Link href={`/films/${filmId}/storyboard`} className="self-start cinema-button button-primary rounded-full px-3 py-2 text-sm font-medium text-white hover:bg-primary">{copy('Next: Story & Bible →')}</Link>
       </div>
       {budget.warning&&<p role="status" className="border border-amber-600 rounded p-3 mb-5 text-amber-200">{copy('Budget exposure reached the 80% warning threshold.')}</p>}
       <div className="grid sm:grid-cols-5 gap-3 mb-8">{cards.map(([label,value])=><section key={label} className="border border-studio-700 rounded p-4"><h2 className="text-xs uppercase text-studio-400">{copy(label)}</h2><p className="font-mono mt-2">{usd(value)}</p></section>)}</div>

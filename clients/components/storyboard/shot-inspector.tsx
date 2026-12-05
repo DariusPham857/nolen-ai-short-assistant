@@ -112,7 +112,7 @@ export function ShotInspector({
   return (
     <div id="production-shot-inspector" ref={inspectorRef} tabIndex={-1} role="region" aria-label={copy("Shot inspector")} data-testid="production-inspector"
       data-attention-required={Boolean(pendingAttempt || generatingKind || generationError)}
-      className={`production-inspector scroll-mt-56 space-y-4 focus-visible:outline-2 focus-visible:outline-cyan-400 ${mobileOpen ? 'is-open' : ''}`}>
+      className={`production-inspector scroll-mt-56 space-y-4 focus-visible:outline-2 focus-visible:outline-lavender ${mobileOpen ? 'is-open' : ''}`}>
       {!pendingAttempt && !generatingKind && !generationError && <Button type="button" variant="outline" onClick={onClose} className="md:hidden">{copy("Close inspector")}</Button>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -143,7 +143,7 @@ export function ShotInspector({
         ] as const).map(tab => (
           <Button key={tab.id} type="button" variant="outline" aria-pressed={selectedLens === tab.id}
             onClick={() => setSelectedLens(tab.id)}
-            className={`h-11 px-1 text-xs ${selectedLens === tab.id ? 'border-cyan-400/50 bg-cyan-400/10 text-cyan-200' : 'text-studio-300'}`}>
+            className={`h-11 px-1 text-xs ${selectedLens === tab.id ? 'border-lavender/50 bg-lavender/10 text-studio-300' : 'text-studio-300'}`}>
             {copy(tab.label)}
           </Button>
         ))}
@@ -327,7 +327,7 @@ export function ShotInspector({
               type="button"
               onClick={() => setGenerationError(null)}
               aria-label={copy("Dismiss generation error")}
-              className="ml-2 flex size-11 shrink-0 items-center justify-center rounded text-studio-300 hover:bg-studio-800 focus-visible:outline-2 focus-visible:outline-cyan-400"
+              className="ml-2 flex size-11 shrink-0 items-center justify-center rounded text-studio-300 hover:bg-studio-800 focus-visible:outline-2 focus-visible:outline-lavender"
             >
               <XIcon />
             </button>
@@ -351,7 +351,7 @@ function ProviderEstimates({ rateCards, mode, provider, duration, keyframeApprov
     keyframeApproved, storyApproved: true });
   return (
     <details className="rounded border border-studio-800 p-2 text-xs" data-testid="provider-cost-comparison">
-      <summary className="cursor-pointer text-studio-300 focus-visible:outline-2 focus-visible:outline-cyan-400">
+      <summary className="cursor-pointer text-studio-300 focus-visible:outline-2 focus-visible:outline-lavender">
         {copy("Estimated shot cost (")}{duration}s)
       </summary>
       <dl className="mt-2 space-y-1">

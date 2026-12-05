@@ -16,8 +16,8 @@ export function StoryShotCard({ number, spec, media, blockers, selected, onSelec
     <li>
       <button type="button" aria-pressed={selected} aria-label={`Shot ${number}`}
         onClick={onSelect}
-        className={`block min-h-11 w-full space-y-1 rounded-md border p-2 text-left focus-visible:outline-2 focus-visible:outline-cyan-400 ${
-          selected ? 'border-cyan-400/50 bg-cyan-400/10' : 'border-studio-800 bg-studio-950/70 hover:border-studio-600'
+        className={`block min-h-11 w-full space-y-1 rounded-md border p-2 text-left focus-visible:outline-2 focus-visible:outline-lavender ${
+          selected ? 'border-lavender/50 bg-lavender/10' : 'border-studio-800 bg-studio-950/70 hover:border-studio-600'
         }`}>
         <span className="flex flex-wrap justify-between gap-x-2 text-xs text-studio-300">
           <span className="font-semibold text-studio-100">Shot {number}</span>

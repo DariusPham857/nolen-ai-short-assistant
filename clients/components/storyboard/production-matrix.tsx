@@ -31,11 +31,11 @@ interface ProductionMatrixProps {
 }
 
 const columns = 'md:grid md:grid-cols-[minmax(0,0.85fr)_minmax(0,0.8fr)_minmax(0,1.1fr)_minmax(0,1.25fr)] md:gap-2';
-const cell = 'min-w-0 rounded-md border p-2 text-left text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400';
+const cell = 'min-w-0 rounded-md border p-2 text-left text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lavender';
 
 /** Give keyboard focus and the selected cell separate, visible treatments. */
 function cellTone(selected: boolean) {
-  return selected ? 'border-cyan-400/50 bg-cyan-400/10' : 'border-studio-800 bg-studio-950/50 hover:border-studio-600';
+  return selected ? 'border-lavender/50 bg-lavender/10' : 'border-studio-800 bg-studio-950/50 hover:border-studio-600';
 }
 
 /** Mount only inline images in the matrix. Video playback belongs to the Inspector. */
@@ -226,7 +226,7 @@ export function ProductionMatrix({ scenes, rows, activeRow, lens, onSelect, onGo
                   if (open) next.add(group.id); else next.delete(group.id);
                   return next;
                 })}
-                className="flex min-h-11 w-full items-center gap-2 bg-studio-900 px-3 py-2 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cyan-400">
+                className="flex min-h-11 w-full items-center gap-2 bg-studio-900 px-3 py-2 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-lavender">
                 <Icon className="size-4 text-studio-400" aria-hidden="true" />
                 <span className="min-w-0 flex-1 break-words">{group.title}</span>
                 <span className="text-xs text-studio-400">

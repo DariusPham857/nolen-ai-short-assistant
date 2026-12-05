@@ -91,7 +91,7 @@ export function PinnedBudgetBar({ filmId }: { filmId: string }) {
               <span>{copy("80%+ committed · Adjust budget")}</span>
             </Link>
           ) : (
-            <Link href={`/films/${filmId}/budget`} className="text-studio-400 hover:text-cyan-200 hover:underline">
+            <Link href={`/films/${filmId}/budget`} className="text-studio-400 hover:text-studio-300 hover:underline">
               {copy("Adjust budget")}</Link>
           )}
         </div>

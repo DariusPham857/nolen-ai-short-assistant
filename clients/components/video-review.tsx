@@ -199,7 +199,7 @@ export function VideoReviewModal({
           <button
             type="button"
             onClick={onClose}
-            className="flex size-11 shrink-0 items-center justify-center rounded text-studio-300 hover:bg-studio-800 focus-visible:outline-2 focus-visible:outline-cyan-400"
+            className="flex size-11 shrink-0 items-center justify-center rounded text-studio-300 hover:bg-studio-800 focus-visible:outline-2 focus-visible:outline-lavender"
             aria-label={copy("Close dialog")}
           >
             <XIcon />

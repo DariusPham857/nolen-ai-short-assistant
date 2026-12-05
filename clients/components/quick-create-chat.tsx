@@ -28,7 +28,7 @@ type Props = {
   onPrepareManual: (idea: string) => void;
 };
 
-const fieldClass = 'w-full min-w-0 rounded-md border border-studio-700 bg-studio-950 px-3 py-2 text-sm text-studio-100 focus-visible:outline-2 focus-visible:outline-cyan-400';
+const fieldClass = 'w-full min-w-0 rounded-md border border-studio-700 bg-studio-950 px-3 py-2 text-sm text-studio-100 focus-visible:outline-2 focus-visible:outline-lavender';
 
 /** Restore only validated proposals and compact turn summaries from this tab. */
 function parseDraft(raw: string): ChatDraft {

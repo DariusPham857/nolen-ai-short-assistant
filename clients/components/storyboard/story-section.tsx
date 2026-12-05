@@ -30,7 +30,7 @@ export function StorySection({ sectionKey, title, open, onOpenChange, count, pre
   return (
     <details open={open} data-story-section data-testid={`story-section-${sectionKey}`} className="min-w-0 border-b border-studio-800">
       <summary aria-expanded={open} aria-controls={id} onClick={event => { event.preventDefault(); onOpenChange(!open); }}
-        className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded px-2 py-2 text-sm text-studio-100 hover:bg-studio-900 focus-visible:outline-2 focus-visible:outline-cyan-400 [&::-webkit-details-marker]:hidden">
+        className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded px-2 py-2 text-sm text-studio-100 hover:bg-studio-900 focus-visible:outline-2 focus-visible:outline-lavender [&::-webkit-details-marker]:hidden">
         <ChevronRightIcon className={`size-4 shrink-0 ${open ? 'rotate-90' : ''}`} />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2"><span className="font-semibold">{copy(title)}</span>{count !== undefined && <span className="text-xs text-studio-400">{count} {count === 1 ? 'item' : 'items'}</span>}</span>

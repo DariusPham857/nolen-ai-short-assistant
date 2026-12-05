@@ -78,7 +78,7 @@ export function CostAttempt({ attemptId, filmId, events, onUnauthorized }: {
         )}
       </section>
       <div role="region" aria-label={copy("Scrollable ledger events")} tabIndex={0}
-        className="overflow-x-auto rounded border border-studio-800 focus-visible:outline-2 focus-visible:outline-cyan-400">
+        className="overflow-x-auto rounded border border-studio-800 focus-visible:outline-2 focus-visible:outline-lavender">
         <table className="w-full min-w-[36rem] text-left text-sm text-studio-300">
           <caption className="sr-only">{copy("Ledger events")}</caption>
           <thead className="bg-studio-950 text-xs text-studio-400">

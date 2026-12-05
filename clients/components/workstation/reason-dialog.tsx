@@ -218,7 +218,7 @@ export function ReasonDialog({
             disabled={busy}
             onClick={onCancel}
             aria-label={copy("Close dialog")}
-            className="flex size-11 shrink-0 items-center justify-center rounded text-studio-300 hover:bg-studio-800 focus-visible:outline-2 focus-visible:outline-cyan-400 disabled:pointer-events-none disabled:opacity-50"
+            className="flex size-11 shrink-0 items-center justify-center rounded text-studio-300 hover:bg-studio-800 focus-visible:outline-2 focus-visible:outline-lavender disabled:pointer-events-none disabled:opacity-50"
           >
             <XIcon className="size-4" />
           </button>

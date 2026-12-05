@@ -18,10 +18,10 @@ When tasked with creating, editing, or auditing user interface components and pa
 ## 2. Execute the 6-Step Implementation Flow
 - **Step 1 (Scope)**: Identify which of the 7 screens is being built/modified and which domain entities (`Film`, `Scene`, `Shot`, `Attempt`, `AssetReview`) it interacts with.
 - **Step 2 (Layout)**: Use the approved NLE layout: Preview/Player and contextual Inspector above the timeline, with Scene/Shot drawer and pinned Budget Status. See DESIGN.md for responsive behavior.
-- **Step 3 (Tokens & Primitives)**: Use the shared studio-neutral tokens and glass primitives from DESIGN.md. Primary actions are electric blue; cyan marks focus/active selection; semantic amber remains financial/warning-only.
+- **Step 3 (Tokens & Primitives)**: Use the shared studio-neutral tokens and glass primitives from DESIGN.md. Primary actions are #5048CA; lavender marks focus/active selection; orchid with dark #12082A text is reserved for at most one key action per screen; semantic amber remains financial/warning-only.
 - **Step 4 (State Separation)**: Always render distinct visual badges for Story state (`DRAFT` $\rightarrow$ `APPROVED`), Generation Attempt state (`QUEUED` $\rightarrow$ `RUNNING` $\rightarrow$ `SUCCEEDED` / `FAILED`), and Asset Review state (`PENDING_REVIEW` $\rightarrow$ `APPROVED` / `REJECTED`).
 - **Step 5 (Anti-Slop Audit)**: Apply "The Floor":
-  - Atmospheric blue/violet light is allowed by the user-approved Neon Glass Cinema direction. Avoid gratuitous gradients on data and media.
+  - Atmospheric primary/orchid light is allowed by the user-approved Neon Glass Cinema direction. Avoid gratuitous gradients on data and media.
   - Zero arbitrary emojis as icons (use Lucide React icons only).
   - Zero hardcoded fake metrics or fluff.
   - Skeletons instead of full-screen blocking spinners for async generation.

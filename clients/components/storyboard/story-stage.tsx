@@ -611,7 +611,7 @@ export function StoryStage({
           {/* Right Pane: Shot Inspector, Continuity Strip & Slotted Production Panel */}
           <aside className="story-shot-editor space-y-4 min-w-0"><fieldset disabled={disabled} className="min-w-0 space-y-4">
             <h2 id={shotInspectorId} ref={shotInspectorRef} tabIndex={-1}
-              className="scroll-mt-56 rounded font-semibold focus-visible:outline-2 focus-visible:outline-cyan-400">{copy("Shot inspector")}</h2>
+              className="scroll-mt-56 rounded font-semibold focus-visible:outline-2 focus-visible:outline-lavender">{copy("Shot inspector")}</h2>
             {shot && (
               <>
                 <Field

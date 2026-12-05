@@ -175,7 +175,7 @@ export function FilmShell({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
             <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-studio-100 truncate">
-              <FilmIcon className="size-4 text-cyan-300" />
+              <FilmIcon className="size-4 text-lavender" />
               <span className="truncate">{title ?? t('filmWorkspace')}</span>
             </span>
             {metaText && <span className="font-mono text-xs text-studio-400">{metaText}</span>}
@@ -190,7 +190,7 @@ export function FilmShell({
             const lockReason = stageLock(stage.id, effectiveLockCtx);
             const isLocked = Boolean(lockReason) || !stage.available;
             const pillClass = isActive
-              ? 'border-cyan-400/50 bg-cyan-400/10 text-cyan-200 font-semibold'
+              ? 'border-lavender/50 bg-lavender/10 text-studio-300 font-semibold'
               : isLocked
                 ? 'border-studio-800 bg-studio-900/50 text-studio-500 hover:border-studio-700 hover:text-studio-300'
                 : 'border-studio-800 bg-studio-900 text-studio-300 hover:border-studio-600 hover:text-studio-100';
