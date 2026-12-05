@@ -142,7 +142,7 @@ test('GI-AT-11: upload reference -> bind to Bible -> set camera angle -> approve
   const sharedReference = page.getByTestId('story-reference-card').filter({ hasText: 'Hero Portrait' });
   await expect(sharedReference).toContainText('Used by 8 shots');
   await sharedReference.getByRole('link', { name: 'Shot 2', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Shot inspector' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Editing Scene 1 · Shot 2', exact: true })).toBeFocused();
   await expect(page.getByLabel('Shot prompt', { exact: true })).toHaveValue(/Shot 2:/);
   await sharedReference.getByRole('link', { name: 'Shot 1', exact: true }).click();
 

@@ -1,0 +1,122 @@
+import { test, expect, type Cookie } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { signInTestOperator } from './helpers/session';
+import { approveStoryViaDialog } from './helpers/dialogs';
+let cookies: Cookie[];
+test.beforeAll(async ({browser}) => {
+  test.setTimeout(90000);
+  const context=await browser.newContext(); const page=await context.newPage();
+  expect((await signInTestOperator(page.request)).status()).toBe(204);
+  cookies=await context.cookies(); await context.close();
+});
+test.beforeEach(async ({page}) => {
+  await page.context().addCookies(cookies);
+  const res=await page.request.post('/api/films',{headers:{Origin:'http://127.0.0.1:3000','Idempotency-Key':randomUUID()},data:{title:'Shot action regression',brief:'The Last Light',durationTargetSeconds:45,aspectRatio:'9:16',budgetLimitUsdMicros:'10000000'}});
+  expect(res.status()).toBe(201); const film=await res.json();
+  await page.goto(`/films/${film.id}/storyboard`);
+  await expect(page.getByText('Shot action regression',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Planning tools',exact:true}).click();
+  await page.getByRole('button',{name:'Load 45s fixture proposal',exact:true}).click();
+  await page.getByRole('button',{name:'Save new revision',exact:true}).click();
+  await page.getByRole('button',{name:'Mark planned',exact:true}).click();
+  await page.getByRole('button',{name:'Submit for review',exact:true}).click();
+  await approveStoryViaDialog(page);
+  await expect(page.getByTestId('story-state')).toHaveText('APPROVED');
+});
+
+test('SA-01: row duplication targets an unselected shot, preserves drafts and forks approved history only on save',async ({page})=>{
+  const rows=page.locator('[data-testid="story-scene-card"] li');
+  const prompt=page.getByLabel('Shot prompt',{exact:true});
+  await prompt.fill('Keep this unsaved first shot');
+  const secondPrompt=await rows.nth(1).locator('.line-clamp-2').innerText();
+  let mutations=0; page.on('request',r=>{if(r.method()!=='GET') mutations++;});
+  await expect(rows.nth(1).getByRole('button',{name:'Actions for Shot 2',exact:true})).toBeVisible();
+  await rows.nth(1).getByRole('button',{name:'Actions for Shot 2',exact:true}).click();
+  await rows.nth(1).getByRole('button',{name:'Duplicate shot',exact:true}).click();
+  await expect(rows).toHaveCount(9);
+  await expect(prompt).toHaveValue(secondPrompt);
+  await rows.nth(0).getByRole('button',{name:'Shot 1',exact:true}).click();
+  await expect(prompt).toHaveValue('Keep this unsaved first shot');
+  expect(mutations).toBe(0);
+  await page.getByRole('button',{name:'Save new revision',exact:true}).click();
+  await expect(page.getByTestId('story-state')).toHaveText('DRAFT');
+  const filmId=page.url().split('/')[4];
+  const board=await (await page.request.get(`/api/films/${filmId}/storyboard`)).json();
+  expect(board.history).toHaveLength(2);
+  expect(board.history.some((r:{state:string})=>r.state==='APPROVED')).toBe(true);
+  expect(board.active.state).toBe('DRAFT');
+  expect(board.active.content.scenes[0].shots).toHaveLength(9);
+  const approvedId=board.history.find((r:{state:string})=>r.state==='APPROVED').id;
+  const previous=await (await page.request.get(`/api/films/${filmId}/storyboard/revisions/${approvedId}`)).json();
+  expect(previous.revision.content.scenes[0].shots).toHaveLength(8);
+  expect(previous.revision.content.scenes[0].shots[0].spec.prompt).not.toBe('Keep this unsaved first shot');
+});
+
+test('SA-02: keyboard row actions preserve shot identity and Escape returns focus to the trigger',async ({page})=>{
+  const rows=page.locator('[data-testid="story-scene-card"] li');
+  const firstPrompt=await page.getByLabel('Shot prompt',{exact:true}).inputValue();
+  const trigger=rows.nth(0).getByRole('button',{name:'Actions for Shot 1',exact:true});
+  await expect(trigger).toBeVisible();
+  await expect(trigger).toBeEnabled();
+  await trigger.focus(); await expect(trigger).toBeFocused(); await trigger.press('Enter');
+  await expect(trigger).toHaveAttribute('aria-expanded','true');
+  await expect(rows.nth(0).getByRole('button',{name:'Move shot up',exact:true})).toBeDisabled();
+  await rows.nth(0).getByRole('button',{name:'Move shot down',exact:true}).click();
+  await expect(rows.nth(1).getByRole('button',{name:'Shot 2',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByLabel('Shot prompt',{exact:true})).toHaveValue(firstPrompt);
+  const moved=rows.nth(1).getByRole('button',{name:'Actions for Shot 2',exact:true});
+  await moved.click(); await page.keyboard.press('Escape'); await expect(moved).toBeFocused();
+  await expect(rows.nth(1).getByRole('button',{name:'Remove shot',exact:true})).toBeHidden();
+  await expect(page.getByRole('heading',{name:'Editing Scene 1 · Shot 2',exact:true})).toBeVisible();
+  await moved.click(); await rows.nth(1).getByRole('button',{name:'Remove shot',exact:true}).click();
+  await expect(rows).toHaveCount(7);
+  await expect(page.getByRole('button',{name:'Remove shot',exact:true})).toHaveCount(0);
+});
+
+
+test('SA-03: legacy duplication asks for an angle at its row, cross-scene movement and last-shot guards remain intact',async ({page})=>{
+  const filmId=page.url().split('/')[4];
+  const board=await (await page.request.get(`/api/films/${filmId}/storyboard`)).json();
+  const extra=structuredClone(board.active.content.scenes[0]);
+  extra.clientRef='extra-scene';extra.id=randomUUID();extra.title='Second scene';extra.shots=extra.shots.slice(0,1);
+  const extraRevision=structuredClone(board.active.shotRevisions[extra.shots[0].id]);
+  extraRevision.id=randomUUID();
+  extra.shots[0].clientRef='extra-shot';extra.shots[0].id=randomUUID();
+  board.active.shotRevisions[extra.shots[0].id]=extraRevision;
+  board.active.content.scenes.push(extra);
+  const legacy=board.active.content.scenes[0].shots[0].spec;
+  legacy.schemaVersion='1'; delete legacy.camera.angle;
+  board.revision=structuredClone(board.active);
+  await page.route(`**/api/films/${filmId}/storyboard`,r=>r.fulfill({json:board}));
+  await page.reload();
+  const scenes=page.getByTestId('story-scene-card');
+  const first=scenes.first();
+  await first.getByRole('button',{name:'Actions for Shot 1',exact:true}).click();
+  await first.getByRole('button',{name:'Duplicate shot',exact:true}).click();
+  await first.getByLabel('Select camera angle to duplicate legacy shot').selectOption('LOW_ANGLE');
+  await first.getByRole('button',{name:'Confirm duplicate',exact:true}).click();
+  await first.getByRole('button',{name:'Shot 2',exact:true}).click();
+  await expect(page.getByLabel('Camera angle',{exact:true})).toHaveValue('LOW_ANGLE');
+  await first.getByRole('button',{name:'Actions for Shot 2',exact:true}).click();
+  await first.getByRole('combobox',{name:'Move to scene',exact:true}).selectOption('1');
+  await expect(scenes.nth(1).getByRole('button',{name:'Shot 10',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(scenes.nth(1).getByRole('button',{name:'Shot 10',exact:true})).toBeFocused();
+  await expect(page.getByRole('heading',{name:'Editing Scene 2 · Shot 10',exact:true})).toBeVisible();
+  await scenes.nth(1).getByRole('button',{name:'Actions for Shot 10',exact:true}).click();
+  await scenes.nth(1).getByRole('button',{name:'Remove shot',exact:true}).click();
+  await scenes.nth(1).getByRole('button',{name:'Actions for Shot 9',exact:true}).click();
+  for (const name of ['Move shot up','Move shot down','Remove shot']) await expect(scenes.nth(1).getByRole('button',{name,exact:true})).toBeDisabled();
+});
+
+test('SA-04: narrow Vietnamese disclosure fits the viewport, dismisses outside and preserves editing context',async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'VI',exact:true}).click();
+  const trigger=page.getByRole('button',{name:'Thao tác cho shot 2',exact:true});
+  await trigger.click();
+  const panel=page.getByRole('group',{name:'Thao tác cho shot 2',exact:true});
+  const bounds=await panel.boundingBox();expect(bounds).not.toBeNull();expect(bounds!.x).toBeGreaterThanOrEqual(0);expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(390);
+  await expect(page.getByRole('heading',{name:'Đang sửa cảnh 1 · Shot 1',exact:true})).toBeVisible();
+  await page.getByRole('heading',{name:'Đang sửa cảnh 1 · Shot 1',exact:true}).click();
+  await expect(panel).toHaveCount(0);
+  await trigger.click();await page.keyboard.press('Escape');await expect(trigger).toBeFocused();
+});

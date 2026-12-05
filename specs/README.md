@@ -22,3 +22,5 @@ Source: [ENG-DEC-001](../docs/development/ENG-DEC-001.md).
 Commands and gate limitations: [verification](../docs/development/verification.md).
 
 - [NLE workspace redesign v2](ui-redesign-v2/spec.md) and [implementation evidence](ui-redesign-v2/tasks.md)
+
+- [Contextual Story shot actions](story-shot-actions/spec.md) and [verification](story-shot-actions/tasks.md)

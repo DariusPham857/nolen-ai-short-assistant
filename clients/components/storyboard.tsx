@@ -90,8 +90,6 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
     setBindSelections,
     addShotPrompt,
     setAddShotPrompt,
-    duplicateV1Angle,
-    setDuplicateV1Angle,
     imagePreview,
     videoPreview,
     previewError,
@@ -254,8 +252,6 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
           setBindSelections={setBindSelections}
           addShotPrompt={addShotPrompt}
           setAddShotPrompt={setAddShotPrompt}
-          duplicateV1Angle={duplicateV1Angle}
-          setDuplicateV1Angle={setDuplicateV1Angle}
           total={total}
           onStartManualPlan={startManualPlan}
           onRequestProposal={requestProposal}

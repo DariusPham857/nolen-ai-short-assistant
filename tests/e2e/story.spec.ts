@@ -74,9 +74,9 @@ test('canonical 45s/eight-shot approval persists; edits fork history, mobile rem
   await page.getByLabel('Shot prompt',{exact:true}).fill('Updated shot after approval');await save(page);
   await expect(page.getByTestId('story-state')).toHaveText('DRAFT');
   await page.getByRole('button',{name:'Revision 1 · APPROVED',exact:true}).click();
-  await expect(page.getByTestId('story-state')).toHaveText('History · APPROVED');await expect(page.getByLabel('Shot prompt',{exact:true})).toBeDisabled();
+  await expect(page.getByTestId('story-state')).toHaveText('History · APPROVED');await expect(page.getByLabel('Shot prompt',{exact:true})).toBeDisabled();await expect(page.getByRole('button',{name:'Actions for Shot 1',exact:true})).toBeDisabled();
   await page.getByRole('button',{name:'Reload current revision',exact:true}).click();await expect(page.getByLabel('Shot prompt',{exact:true})).toHaveValue('Updated shot after approval');
-  await page.setViewportSize({width:390,height:844});await expect(page.getByRole('button',{name:'Move shot down',exact:true})).toBeVisible();
+  await page.setViewportSize({width:390,height:844});await page.getByRole('button',{name:'Actions for Shot 1',exact:true}).click();await expect(page.getByRole('button',{name:'Move shot down',exact:true})).toBeVisible();
   await page.screenshot({path:test.info().outputPath('story-mobile.png'),fullPage:true});
   const read=await page.request.get(`/api/films/${id}/storyboard`);const board=await read.json() as Storyboard;expect(board.history).toHaveLength(2);expect(board.currentRuleSetVersion).toBe('story-approval-2');
 });
@@ -93,8 +93,11 @@ test('lost response preserves pending key/payload across reload and retry create
 
 test('stale external write rejects save without losing draft; manual planning, duplicate/remove/reorder controls work',async({page})=>{
   const id=await open(page);await openPlanningTools(page);await page.getByRole('button',{name:'Start manual plan',exact:true}).click();await save(page);
+  await page.getByRole('button',{name:'Actions for Shot 1',exact:true}).click();
   await page.getByRole('button',{name:'Duplicate shot',exact:true}).click();await expect(page.getByText('60s · 2 shots · 9:16',{exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Move shot down',exact:true}).focus();await page.keyboard.press('Enter');await page.getByRole('button',{name:'Remove shot',exact:true}).click();
+  await page.getByRole('button',{name:'Actions for Shot 1',exact:true}).click();
+  await page.getByRole('button',{name:'Move shot down',exact:true}).focus();await page.keyboard.press('Enter');
+  await page.getByRole('button',{name:'Actions for Shot 2',exact:true}).click();await page.getByRole('button',{name:'Remove shot',exact:true}).click();
   await page.getByLabel('Shot prompt',{exact:true}).fill('Keep my unsaved draft');
   const board=await (await page.request.get(`/api/films/${id}/storyboard`)).json() as Storyboard;
   const external=await page.request.post(`/api/films/${id}/storyboard/revisions`,{headers:{Origin:'http://127.0.0.1:3000','Idempotency-Key':randomUUID()},data:{expectedStoryRevisionId:board.active!.id,expectedStateVersion:board.active!.stateVersion,content:canonicalStory()}});expect(external.status()).toBe(201);
@@ -273,7 +276,7 @@ test('UI-AT-05: computeGate1 surfaces TARGET_DURATION warning without blocking, 
   await expect(page.getByTestId('story-state')).toHaveText('APPROVED');
 
   // Edit Shot 2 -> Impact Preview shows Revision 2 (DRAFT) and affected Shot 2
-  await page.getByRole('button',{name:/Shot 2/i}).click();
+  await page.getByRole('button',{name:'Shot 2',exact:true}).click();
   await page.getByLabel('Shot prompt',{exact:true}).fill('Edited Shot 2 prompt after approval');
   const impact=page.getByTestId('impact-preview-banner');
   await expect(impact).toBeVisible();
@@ -281,9 +284,9 @@ test('UI-AT-05: computeGate1 surfaces TARGET_DURATION warning without blocking, 
   await expect(impact).toContainText('Scene 1 · Shot 2');
 
   // Create continuity mismatch between Shot 1 End and Shot 2 Start
-  await page.getByRole('button',{name:/Shot 1/i}).click();
+  await page.getByRole('button',{name: 'Shot 1', exact: true}).click();
   await page.getByLabel('end held: Lamp',{exact:true}).check();
-  await page.getByRole('button',{name:/Shot 2/i}).click();
+  await page.getByRole('button',{name:'Shot 2',exact:true}).click();
   const strip=page.getByTestId('continuity-strip');
   await expect(strip).toContainText('Shot 1 End → Shot 2 Start');
   await expect(strip).toContainText('MISMATCH');
@@ -298,7 +301,7 @@ test('UI-AT-05: computeGate1 surfaces TARGET_DURATION warning without blocking, 
   const shotLink = blocker.getByRole('link', { name: 'Go to Shot 2', exact: true });
   await expect(shotLink).toBeVisible();
   await shotLink.click();
-  const inspector = page.getByRole('heading', { name: 'Shot inspector', exact: true });
+  const inspector = page.getByRole('heading', { name: 'Editing Scene 1 · Shot 2', exact: true });
   await expect(inspector).toBeFocused();
   await expect(strip).toContainText('Shot 1 End → Shot 2 Start');
   await page.getByTestId('story-section-characters').locator('summary').click();
@@ -327,7 +330,8 @@ test('UI-AT-05: computeGate1 surfaces TARGET_DURATION warning without blocking, 
 
   // Part 3: Removing a shot or reordering on an APPROVED revision keeps Impact Preview visible;
   // Sync mismatches preserves INTENDED_TRANSITION on location while syncing lighting MISMATCH
-  await page.getByRole('button',{name:/Shot 8/i}).click();
+  await page.getByRole('button',{name:'Shot 8',exact:true}).click();
+  await page.getByRole('button',{name:'Actions for Shot 8',exact:true}).click();
   await page.getByRole('button',{name:'Remove shot',exact:true}).click();
   await expect(impact).toBeVisible();
   await expect(impact).toContainText('1 removed');
@@ -338,7 +342,8 @@ test('UI-AT-05: computeGate1 surfaces TARGET_DURATION warning without blocking, 
   await expect(impact).toBeHidden();
 
   await expect(shotLink).toBeVisible();
-  await page.getByRole('button',{name:/Shot 2/i}).click();
+  await page.getByRole('button',{name:'Shot 2',exact:true}).click();
+  await page.getByRole('button',{name:'Actions for Shot 2',exact:true}).click();
   await page.getByRole('button',{name:'Move shot up',exact:true}).click();
   await expect(drawer.getByRole('link', { name: 'Go to Shot 2', exact: true })).toHaveCount(0);
   await expect(impact).toBeVisible();
@@ -351,7 +356,7 @@ test('UI-AT-05: computeGate1 surfaces TARGET_DURATION warning without blocking, 
   // Selective sync on Shot 3 (Shot 2 -> Shot 3): switch Shot 3 to Hallway with Intentional location change + lighting mismatch
   await page.getByRole('button',{name:'Add locations',exact:true}).click();
   await page.getByLabel('locations 2 name',{exact:false}).fill('Hallway');
-  await page.getByRole('button',{name:/Shot 3/i}).click();
+  await page.getByRole('button',{name: 'Shot 3', exact: true}).click();
   await page.getByLabel('Shot location',{exact:true}).selectOption({label:'Hallway'});
   await page.getByLabel('Intentional location change',{exact:true}).check();
   await page.getByLabel('start lighting',{exact:true}).fill('Harsh neon');

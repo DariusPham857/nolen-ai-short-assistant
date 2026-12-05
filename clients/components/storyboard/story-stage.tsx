@@ -33,6 +33,7 @@ import { ImpactPreviewBanner } from './impact-preview-banner';
 import { StorySection, allStorySections, initialStorySections, type StorySectionKey } from './story-section';
 import { StoryBiblePanel } from './story-bible-panel';
 import { StoryShotCard } from './story-shot-card';
+import { StoryShotActions } from './story-shot-actions';
 import { TopFindingsDrawer } from './top-findings-drawer';
 import {
   CAMERA_ANGLES,
@@ -111,8 +112,6 @@ export interface StoryStageProps {
   setBindSelections: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   addShotPrompt: { sceneIndex: number; angle: CameraAngle } | null;
   setAddShotPrompt: React.Dispatch<React.SetStateAction<{ sceneIndex: number; angle: CameraAngle } | null>>;
-  duplicateV1Angle: CameraAngle | null;
-  setDuplicateV1Angle: React.Dispatch<React.SetStateAction<CameraAngle | null>>;
   total: number;
   onStartManualPlan: () => void;
   onRequestProposal: (mode: 'FIXTURE' | 'GEMINI_FREE_PLANNER') => Promise<void>;
@@ -171,8 +170,6 @@ export function StoryStage({
   setBindSelections,
   addShotPrompt,
   setAddShotPrompt,
-  duplicateV1Angle,
-  setDuplicateV1Angle,
   total,
   onStartManualPlan,
   onRequestProposal,
@@ -466,7 +463,9 @@ export function StoryStage({
                       <StoryShotCard key={shot.clientRef} number={number} spec={shot.spec}
                         media={shot.id ? shotMediaMap[shot.id] : undefined}
                         blockers={blockers} selected={selected.scene === si && selected.shot === qi}
-                        onSelect={() => setSelected({ scene: si, shot: qi })} />
+                        onSelect={() => setSelected({ scene: si, shot: qi })}
+                        actions={<StoryShotActions content={content} sceneIndex={si} shotIndex={qi} number={number}
+                          disabled={disabled} onEdit={onEdit} onSelect={(scene, shot) => setSelected({ scene, shot })} />} />
                     );
                   })}
                 </ul>
@@ -611,7 +610,7 @@ export function StoryStage({
           {/* Right Pane: Shot Inspector, Continuity Strip & Slotted Production Panel */}
           <aside className="story-shot-editor space-y-4 min-w-0"><fieldset disabled={disabled} className="min-w-0 space-y-4">
             <h2 id={shotInspectorId} ref={shotInspectorRef} tabIndex={-1}
-              className="scroll-mt-56 rounded font-semibold focus-visible:outline-2 focus-visible:outline-cyan-400">{copy("Shot inspector")}</h2>
+              className="scroll-mt-56 rounded font-semibold focus-visible:outline-2 focus-visible:outline-cyan-400">{shot ? copy(`Editing Scene ${selected.scene + 1} · Shot ${flatIndex + 1}`) : copy("Shot inspector")}</h2>
             {shot && (
               <>
                 <Field
@@ -962,123 +961,7 @@ export function StoryStage({
                   </label>
                 ))}
 
-                <div className="flex gap-2 flex-wrap">
-                  <Button
-                    variant="outline"
-                    disabled={selected.shot === 0}
-                    onClick={() => {
-                      onEdit(c => {
-                        const a = c.scenes[selected.scene].shots;
-                        [a[selected.shot - 1], a[selected.shot]] = [a[selected.shot], a[selected.shot - 1]];
-                      });
-                      setSelected(s => ({ ...s, shot: s.shot - 1 }));
-                    }}
-                  >
-                    {copy("Move shot up")}</Button>
-                  <Button
-                    variant="outline"
-                    disabled={selected.shot === content.scenes[selected.scene].shots.length - 1}
-                    onClick={() => {
-                      onEdit(c => {
-                        const a = c.scenes[selected.scene].shots;
-                        [a[selected.shot + 1], a[selected.shot]] = [a[selected.shot], a[selected.shot + 1]];
-                      });
-                      setSelected(s => ({ ...s, shot: s.shot + 1 }));
-                    }}
-                  >
-                    {copy("Move shot down")}</Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      if (shot.spec.schemaVersion === '1') {
-                        setDuplicateV1Angle('EYE_LEVEL');
-                        return;
-                      }
-                      onEdit(c => {
-                        c.scenes[selected.scene].shots.splice(selected.shot + 1, 0, {
-                          clientRef: `shot-${crypto.randomUUID()}`,
-                          spec: structuredClone(shot.spec),
-                        });
-                      });
-                    }}
-                  >
-                    {copy("Duplicate shot")}</Button>
-                  {duplicateV1Angle && shot.spec.schemaVersion === '1' && (
-                    <div className="w-full space-y-2 rounded border border-amber-700/60 bg-studio-900/70 p-2 text-xs">
-                      <label className="block">
-                        {copy("Select camera angle to duplicate legacy shot")}<select
-                          className={inputClass}
-                          value={duplicateV1Angle}
-                          onChange={e => setDuplicateV1Angle(e.target.value as CameraAngle)}
-                        >
-                          {CAMERA_ANGLES.map(a => (
-                            <option key={a} value={a}>
-                              {a}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <div className="flex gap-2">
-                        <Button
-                          type="button"
-                          onClick={() => {
-                            const nextSpec = createShotSpecV2({
-                              ...shot.spec,
-                              camera: {
-                                angle: duplicateV1Angle,
-                                framing: shot.spec.camera.framing,
-                                movement: shot.spec.camera.movement,
-                              },
-                            });
-                            onEdit(c => {
-                              c.scenes[selected.scene].shots.splice(selected.shot + 1, 0, {
-                                clientRef: `shot-${crypto.randomUUID()}`,
-                                spec: nextSpec,
-                              });
-                            });
-                            setDuplicateV1Angle(null);
-                          }}
-                        >
-                          {copy("Confirm duplicate")}</Button>
-                        <Button type="button" variant="outline" onClick={() => setDuplicateV1Angle(null)}>
-                          {copy("Cancel")}</Button>
-                      </div>
-                    </div>
-                  )}
-                  <Button
-                    variant="outline"
-                    disabled={content.scenes[selected.scene].shots.length < 2}
-                    onClick={() => {
-                      onEdit(c => {
-                        c.scenes[selected.scene].shots.splice(selected.shot, 1);
-                      });
-                      setSelected(s => ({ ...s, shot: 0 }));
-                    }}
-                  >
-                    {copy("Remove shot")}</Button>
-                </div>
-                {content.scenes.length > 1 && (
-                  <label className="block text-sm">
-                    {copy("Move to scene")}<select
-                      className={inputClass}
-                      value={selected.scene}
-                      onChange={e => {
-                        const target = Number(e.target.value);
-                        onEdit(c => {
-                          const [moved] = c.scenes[selected.scene].shots.splice(selected.shot, 1);
-                          c.scenes[target].shots.push(moved);
-                        });
-                        setSelected({ scene: target, shot: content.scenes[target].shots.length });
-                      }}
-                    >
-                      {content.scenes.map((s, i) => (
-                        <option key={s.clientRef} value={i}>
-                          {s.title}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
+
               </>
             )}
           </fieldset></aside>
