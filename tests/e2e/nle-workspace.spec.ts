@@ -1,3 +1,5 @@
+import { signInTestOperator } from './helpers/session';
+import { loadFixtureProposal } from './helpers/dialogs';
 import { test, expect, type Cookie } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { approveStoryViaDialog } from './helpers/dialogs';
@@ -7,12 +9,11 @@ let cookies: Cookie[];
 let firstDuration: number;
 
 test.beforeAll(async ({ browser }) => {
+  test.setTimeout(90000);
   const context = await browser.newContext();
   const page = await context.newPage();
-  const login = await page.request.post('/api/operator/session', {
-    headers: { Origin: 'http://127.0.0.1:3000' }, data: { token: 'test-only-operator-token-32-bytes-minimum' },
-  });
-  expect(login.ok()).toBe(true);
+  const login = await signInTestOperator(page.request);
+  expect(login.status()).toBe(204);
   cookies = await context.cookies();
   const created = await page.request.post('/api/films', {
     headers: { Origin: 'http://127.0.0.1:3000', 'Idempotency-Key': randomUUID() },
@@ -22,7 +23,7 @@ test.beforeAll(async ({ browser }) => {
   filmId = (await created.json()).id as string;
   await page.goto(`/films/${filmId}/storyboard`);
   await expect(page.getByText('NLE redesign fixture', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Load 45s fixture proposal', exact: true }).click();
+  await loadFixtureProposal(page);
   await page.getByRole('button', { name: 'Save new revision', exact: true }).click();
   await page.getByRole('button', { name: 'Mark planned', exact: true }).click();
   await page.getByRole('button', { name: 'Submit for review', exact: true }).click();

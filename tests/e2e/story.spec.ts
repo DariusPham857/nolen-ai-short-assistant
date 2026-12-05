@@ -1,3 +1,5 @@
+import { openPlanningTools } from './helpers/dialogs';
+import { loadFixtureProposal } from './helpers/dialogs';
 import { test, expect, type Page, type Cookie } from '@playwright/test';
 import { canonicalStory, type Storyboard } from '@nolen/contracts';
 import { mkdirSync } from 'node:fs';
@@ -26,7 +28,7 @@ async function open(page:Page){
   expect(response.status()).toBe(201);const film=await response.json() as {id:string};
   await page.goto(`/films/${film.id}/storyboard`);await expect(page.getByRole('heading',{name:'Story Planning',exact:true})).toBeVisible();return film.id;
 }
-async function fixture(page:Page){await page.getByRole('button',{name:'Load 45s fixture proposal',exact:true}).click();await expect(page.getByText(/FIXTURE proposal —/)).toBeVisible();}
+async function fixture(page:Page){await loadFixtureProposal(page);await expect(page.getByText(/FIXTURE proposal —/)).toBeVisible();}
 async function save(page:Page){await page.getByRole('button',{name:'Save new revision',exact:true}).click();await expect(page.getByRole('button',{name:'Validate story',exact:true})).toBeEnabled();}
 
 for (const status of [401, 409]) test(`preserves a pending-only legacy Story after HTTP ${status}`, async ({page}) => {
@@ -90,7 +92,7 @@ test('lost response preserves pending key/payload across reload and retry create
 });
 
 test('stale external write rejects save without losing draft; manual planning, duplicate/remove/reorder controls work',async({page})=>{
-  const id=await open(page);await page.getByRole('button',{name:'Start manual plan',exact:true}).click();await save(page);
+  const id=await open(page);await openPlanningTools(page);await page.getByRole('button',{name:'Start manual plan',exact:true}).click();await save(page);
   await page.getByRole('button',{name:'Duplicate shot',exact:true}).click();await expect(page.getByText('60s · 2 shots · 9:16',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Move shot down',exact:true}).focus();await page.keyboard.press('Enter');await page.getByRole('button',{name:'Remove shot',exact:true}).click();
   await page.getByLabel('Shot prompt',{exact:true}).fill('Keep my unsaved draft');
@@ -112,13 +114,13 @@ test('5xx after Story commit retains the same key and payload until a definite r
 test('Gemini proposal loads LIVE_LLM provenance, preserves draft on error, survives reload, marks findings stale on edit, and saves without auto-approve (FP-AT-05)',async({page})=>{
   const id=await open(page);
   // Start manual plan and save so we have a baseline, then edit or start fresh
-  await page.getByRole('button',{name:'Start manual plan',exact:true}).click();
+  await openPlanningTools(page);await page.getByRole('button',{name:'Start manual plan',exact:true}).click();
   await page.getByLabel('Shot prompt',{exact:true}).fill('Draft before Gemini error');
 
   // Generate button is locked when dirty
-  await expect(page.getByRole('button',{name:'Generate story with Gemini',exact:true})).toBeDisabled();
+  await openPlanningTools(page);await expect(page.getByRole('button',{name:'Generate story with Gemini',exact:true})).toBeDisabled();
   await save(page);
-  await expect(page.getByRole('button',{name:'Generate story with Gemini',exact:true})).toBeEnabled();
+  await openPlanningTools(page);await expect(page.getByRole('button',{name:'Generate story with Gemini',exact:true})).toBeEnabled();
 
   // Error preserves existing saved/loaded draft
   await page.route('**/storyboard/plan-proposals',async route=>{
@@ -126,7 +128,7 @@ test('Gemini proposal loads LIVE_LLM provenance, preserves draft on error, survi
     expect(body.mode).toBe('GEMINI_FREE_PLANNER');
     await route.fulfill({status:422,contentType:'application/json',body:JSON.stringify({error:{code:'FREE_PLANNER_BILLING_UNATTESTED',message:'Attestation required',requestId:'test-only'}})});
   });
-  await page.getByRole('button',{name:'Generate story with Gemini',exact:true}).click();
+  await openPlanningTools(page);await page.getByRole('button',{name:'Generate story with Gemini',exact:true}).click();
   await expect(page.getByRole('alert').filter({hasText:'Attestation required'})).toContainText('Attestation required');
   await expect(page.getByLabel('Shot prompt',{exact:true})).toHaveValue('Draft before Gemini error');
   await page.unroute('**/storyboard/plan-proposals');
@@ -144,7 +146,7 @@ test('Gemini proposal loads LIVE_LLM provenance, preserves draft on error, survi
       }),
     });
   });
-  await page.getByRole('button',{name:'Generate story with Gemini',exact:true}).click();
+  await openPlanningTools(page);await page.getByRole('button',{name:'Generate story with Gemini',exact:true}).click();
   await expect(page.getByTestId('proposal-banner')).toContainText('LIVE_LLM proposal · gemini-3.5-flash-lite · liveInference: true');
   await expect(page.getByTestId('proposal-banner')).toContainText('TARGET_DURATION');
   await page.unroute('**/storyboard/plan-proposals');
@@ -157,7 +159,7 @@ test('Gemini proposal loads LIVE_LLM provenance, preserves draft on error, survi
   // Editing marks findings stale and locks Gemini button
   await page.getByLabel('Shot prompt',{exact:true}).fill('Edited Gemini shot prompt');
   await expect(page.getByTestId('proposal-banner')).toContainText('stale (edited since proposal)');
-  await expect(page.getByRole('button',{name:'Generate story with Gemini',exact:true})).toBeDisabled();
+  await openPlanningTools(page);await expect(page.getByRole('button',{name:'Generate story with Gemini',exact:true})).toBeDisabled();
 
   // Saving sends clean saveStorySchema without auto-approve and clears proposal banner
   await save(page);
@@ -169,7 +171,7 @@ test('Gemini proposal loads LIVE_LLM provenance, preserves draft on error, survi
 
 test('Gemini proposal locks workspace with storageBlocked when sessionStorage.setItem fails (FP-AT-05b)',async({page})=>{
   await open(page);
-  await page.getByRole('button',{name:'Start manual plan',exact:true}).click();
+  await openPlanningTools(page);await page.getByRole('button',{name:'Start manual plan',exact:true}).click();
   await page.getByLabel('Shot prompt',{exact:true}).fill('Saved before quota error');
   await save(page);
 
@@ -194,7 +196,7 @@ test('Gemini proposal locks workspace with storageBlocked when sessionStorage.se
     };
   });
 
-  await page.getByRole('button',{name:'Generate story with Gemini',exact:true}).click();
+  await openPlanningTools(page);await page.getByRole('button',{name:'Generate story with Gemini',exact:true}).click();
   await expect(page.getByRole('alert').filter({hasText:'Tab storage is unavailable. Restore storage before sending changes.'})).toContainText('Tab storage is unavailable. Restore storage before sending changes.');
   await expect(page.getByRole('button',{name:'Discard local state',exact:true})).toBeEnabled();
   await expect(page.getByLabel('Shot prompt',{exact:true})).toBeDisabled();
@@ -248,7 +250,7 @@ test('UI-AT-04: ReasonDialog enforces non-empty reason and 2000-char waiverSchem
 test('UI-AT-05: computeGate1 surfaces TARGET_DURATION warning without blocking, blocks on unwaived ERROR, and renders Impact Preview + N-1->N continuity strip',async({page})=>{
   // Part 1: 30s manual plan on 45s target film triggers TARGET_DURATION WARNING without blocking Gate 1
   await open(page);
-  await page.getByRole('button',{name:'Start manual plan',exact:true}).click();
+  await openPlanningTools(page);await page.getByRole('button',{name:'Start manual plan',exact:true}).click();
   await save(page);
   const drawer=page.getByTestId('top-findings-drawer');
   await expect(drawer).toContainText('TARGET_DURATION');

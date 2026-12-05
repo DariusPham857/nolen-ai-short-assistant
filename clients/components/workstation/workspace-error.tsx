@@ -25,6 +25,6 @@ export function WorkspaceError({ value }: { value: WorkspaceErrorValue }) {
   return <span>{summary ?? copy(original)}{uncertain && <> {copy('Outcome is uncertain; retry the same request.')}</>}{code && <>
     {' '}<button type="button" aria-expanded={expanded} onClick={() => setExpanded(open => !open)}
       className="underline underline-offset-4">{copy('Diagnostic details')}</button>
-    {expanded && <span className="mt-1 block break-words text-xs text-zinc-400">{code} · {original}</span>}
+    {expanded && <span className="mt-1 block break-words text-xs text-studio-400">{code} · {original}</span>}
   </>}</span>;
 }

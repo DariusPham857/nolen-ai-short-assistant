@@ -31,8 +31,8 @@ export function useWorkspaceLocale() {
 /** Explicit language choice, persisted where browser storage permits. */
 export function WorkspaceLanguageSwitch() {
   const { locale, setLocale, t } = useWorkspaceLocale();
-  return <div role="group" aria-label={t('language')} className="flex gap-1 rounded border border-zinc-700 p-1">
+  return <div role="group" aria-label={t('language')} className="flex gap-1 rounded border border-studio-700 p-1">
     {(['vi', 'en'] as const).map(value => <button key={value} type="button" aria-pressed={locale === value}
-      onClick={() => setLocale(value)} className={`min-h-9 rounded px-2 text-xs ${locale === value ? 'bg-zinc-700 text-zinc-100' : 'text-zinc-400'}`}>{value.toUpperCase()}</button>)}
+      onClick={() => setLocale(value)} className={`min-h-9 rounded px-2 text-xs ${locale === value ? 'bg-studio-700 text-studio-100' : 'text-studio-400'}`}>{value.toUpperCase()}</button>)}
   </div>;
 }

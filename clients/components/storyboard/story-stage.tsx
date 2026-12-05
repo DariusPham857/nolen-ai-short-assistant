@@ -41,7 +41,7 @@ import {
   type ShotMediaSummary,
 } from './use-storyboard-state';
 
-const inputClass = 'w-full rounded border border-zinc-700 bg-zinc-950 p-2 text-sm text-zinc-100';
+const inputClass = 'w-full rounded border border-studio-700 bg-studio-950 p-2 text-sm text-studio-100';
 
 function Field({
   label,
@@ -56,7 +56,7 @@ function Field({
 }) {
   const id = useId();
   return (
-    <div className="text-xs text-zinc-400 space-y-1">
+    <div className="text-xs text-studio-400 space-y-1">
       <label htmlFor={id}>{label}</label>
       {multiline ? (
         <textarea
@@ -263,12 +263,12 @@ export function StoryStage({
 
   return (
     <section aria-label={copy("Story & Bible")} data-story-workspace id="story-top" className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-studio-800 pb-3">
         <h1 className="text-2xl font-bold">{copy("Story Planning")}</h1>
         <div className="flex flex-wrap gap-4 text-sm items-center">
           <span
             data-testid="story-state"
-            className="rounded border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-xs font-medium"
+            className="rounded border border-studio-700 bg-studio-900 px-2 py-0.5 text-xs font-medium"
           >
             {historical ? copy("History · ") : ''}
             {board?.revision?.state ?? copy("No plan")}
@@ -276,8 +276,8 @@ export function StoryStage({
           <span className="font-mono">
             {total}s · {flatShots.length} shots · 9:16
           </span>
-          {budget && <span className="font-mono text-zinc-400">{copy("Budget limit: $")}{formatMicros(budget)}</span>}
-          <span role="status" className="text-zinc-400">
+          {budget && <span className="font-mono text-studio-400">{copy("Budget limit: $")}{formatMicros(budget)}</span>}
+          <span role="status" className="text-studio-400">
             {pending ? copy("Uncertain / pending") : dirty ? copy("Unsaved changes") : 'Saved'}
           </span>
         </div>
@@ -301,10 +301,11 @@ export function StoryStage({
       {/* Phase-Grouped Action Bar */}
       <div
         data-testid="story-phase-toolbar"
-        className="flex flex-wrap items-center gap-3 rounded-lg border border-zinc-800 bg-zinc-900/50 p-3"
+        className="story-phase-toolbar flex flex-wrap items-center gap-4 p-4"
       >
-        <div className="flex flex-wrap items-center gap-2 pr-3 border-r border-zinc-800">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{copy("1. Plan")}</span>
+        <details onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus(); } }}>
+          <summary role="button" className="cinema-button button-secondary rounded-full border border-studio-700 px-4 py-2 text-sm">{copy("Planning tools")}</summary>
+          <div className="planning-menu" onClick={event => { const disclosure = event.currentTarget.closest('details'); if (disclosure) { disclosure.open = false; disclosure.querySelector('summary')?.focus(); } }}>
           {!content && (
             <Button disabled={disabled} onClick={onStartManualPlan}>
               {copy("Start manual plan")}</Button>
@@ -320,10 +321,11 @@ export function StoryStage({
             <SparklesIcon className="size-3.5 text-amber-400" />
             <span>{copy("Generate story with Gemini")}</span>
           </Button>
-        </div>
+          </div>
+        </details>
 
-        <div className="flex flex-wrap items-center gap-2 pr-3 border-r border-zinc-800">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{copy("2. Revision")}</span>
+        <div className="flex flex-wrap items-center gap-2 pr-3 border-r border-studio-800">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-studio-500">{copy("2. Revision")}</span>
           <Button
             variant={dirty ? 'default' : 'outline'}
             disabled={disabled || !dirty || !content}
@@ -335,7 +337,7 @@ export function StoryStage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{copy("3. Gate 1")}</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-studio-500">{copy("3. Gate 1")}</span>
           <Button variant="outline" disabled={disabled || dirty || !board?.active} onClick={() => void onValidateStory()}>
             {copy("Validate story")}</Button>
           {board?.active?.state === 'DRAFT' && (
@@ -351,7 +353,7 @@ export function StoryStage({
               disabled={disabled || dirty || !gate1.canApprove}
               title={!gate1.canApprove ? gate1.blockingReasons[0] : undefined}
               onClick={onApproveStory}
-              className="h-11"
+              variant="accent" className="h-11"
             >
               {copy("Approve story")}</Button>
           )}
@@ -362,11 +364,11 @@ export function StoryStage({
         </div>
 
         {dirty && !disabled && (
-          <p role="status" className="w-full text-xs text-amber-300 pt-1 border-t border-zinc-800/70">
+          <p role="status" className="w-full text-xs text-amber-300 pt-1 border-t border-studio-800/70">
             {copy("Unsaved edits active — click Save new revision before validating or advancing Gate 1.")}</p>
         )}
         {board?.active?.state === 'IN_REVIEW' && !dirty && !gate1.canApprove && gate1.blockingReasons.length > 0 && (
-          <p role="status" className="w-full text-xs text-rose-300 pt-1 border-t border-zinc-800/70">
+          <p role="status" className="w-full text-xs text-rose-300 pt-1 border-t border-studio-800/70">
             {copy("Gate 1 blocked: ")}{gate1.blockingReasons[0]}
           </p>
         )}
@@ -389,7 +391,7 @@ export function StoryStage({
                 {copy("Proposal continuity findings (")}{proposalMeta.findings.length})
                 {proposalMeta.findingsStale ? copy(" · stale (edited since proposal)") : ''}:
               </p>
-              <ul className="list-disc pl-5 space-y-0.5 text-zinc-300">
+              <ul className="list-disc pl-5 space-y-0.5 text-studio-300">
                 {proposalMeta.findings.map(f => (
                   <li key={f.fingerprint}>
                     [{f.severity}] {f.code}: {f.message}
@@ -438,10 +440,10 @@ export function StoryStage({
             <h2 className="font-semibold">{copy("Scenes and shots")}</h2>
             {content.scenes.map((scene, si) => (
               <section key={scene.clientRef} data-testid="story-scene-card"
-                className="min-w-0 space-y-3 rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
+                className="min-w-0 space-y-3 rounded-lg border border-studio-800 bg-studio-900/60 p-3">
                 <header>
-                  <h3 className="break-words text-sm font-semibold text-zinc-100">{scene.title || `Scene ${si + 1}`}</h3>
-                  <p className="text-xs text-zinc-400">
+                  <h3 className="break-words text-sm font-semibold text-studio-100">{scene.title || `Scene ${si + 1}`}</h3>
+                  <p className="text-xs text-studio-400">
                     {scene.shots.length} {scene.shots.length === 1 ? 'shot' : 'shots'} · {scene.shots.reduce((seconds, shot) => seconds + shot.spec.durationSeconds, 0)}s
                   </p>
                 </header>
@@ -471,7 +473,7 @@ export function StoryStage({
                 <Button variant="outline" onClick={() => setAddShotPrompt({ sceneIndex: si, angle: 'EYE_LEVEL' })}>
                   {copy("Add shot")}</Button>
                 {addShotPrompt && addShotPrompt.sceneIndex === si && (
-                  <div className="space-y-2 rounded border border-amber-700/60 bg-zinc-900/70 p-2 text-xs">
+                  <div className="space-y-2 rounded border border-amber-700/60 bg-studio-900/70 p-2 text-xs">
                     <label className="block">
                       {copy("New shot camera angle")}<select
                         className={inputClass}
@@ -609,7 +611,7 @@ export function StoryStage({
           {/* Right Pane: Shot Inspector, Continuity Strip & Slotted Production Panel */}
           <aside className="story-shot-editor space-y-4 min-w-0"><fieldset disabled={disabled} className="min-w-0 space-y-4">
             <h2 id={shotInspectorId} ref={shotInspectorRef} tabIndex={-1}
-              className="scroll-mt-56 rounded font-semibold focus-visible:outline-2 focus-visible:outline-amber-400">{copy("Shot inspector")}</h2>
+              className="scroll-mt-56 rounded font-semibold focus-visible:outline-2 focus-visible:outline-cyan-400">{copy("Shot inspector")}</h2>
             {shot && (
               <>
                 <Field
@@ -743,7 +745,7 @@ export function StoryStage({
                   );
                 })}
 
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-studio-400">
                   Keyframe: {shotRev?.policy.effectiveRequirement ?? copy("Classified on save")}
                 </p>
 
@@ -835,7 +837,7 @@ export function StoryStage({
                 ))}
 
                 {(['start', 'end'] as const).map(side => (
-                  <section key={side} className="space-y-2 border-t border-zinc-800 pt-3">
+                  <section key={side} className="space-y-2 border-t border-studio-800 pt-3">
                     <h3 className="font-semibold">{copy("Continuity ")}{side}</h3>
                     <Field
                       label={`${side} lighting`}
@@ -846,7 +848,7 @@ export function StoryStage({
                         })
                       }
                     />
-                    <p className="text-sm text-zinc-400">
+                    <p className="text-sm text-studio-400">
                       {copy("Location:")}{' '}
                       {content.storyBible.locations.find(d => d.id === shot.spec.locationId)?.name ??
                         shot.spec.locationId}
@@ -1002,7 +1004,7 @@ export function StoryStage({
                   >
                     {copy("Duplicate shot")}</Button>
                   {duplicateV1Angle && shot.spec.schemaVersion === '1' && (
-                    <div className="w-full space-y-2 rounded border border-amber-700/60 bg-zinc-900/70 p-2 text-xs">
+                    <div className="w-full space-y-2 rounded border border-amber-700/60 bg-studio-900/70 p-2 text-xs">
                       <label className="block">
                         {copy("Select camera angle to duplicate legacy shot")}<select
                           className={inputClass}
@@ -1083,7 +1085,7 @@ export function StoryStage({
         </fieldset>
       )}
 
-      <section className="border-t border-zinc-800 py-5">
+      <section className="border-t border-studio-800 py-5">
         <h2 className="font-semibold mb-3">{copy("Revision history")}</h2>
         <div className="flex gap-2 flex-wrap">
           {board?.history.map(r => (

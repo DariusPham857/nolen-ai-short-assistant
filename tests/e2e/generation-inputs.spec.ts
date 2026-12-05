@@ -1,3 +1,4 @@
+import { loadFixtureProposal } from './helpers/dialogs';
 import { test, expect, type Cookie } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
@@ -95,7 +96,7 @@ test('GI-AT-11: upload reference -> bind to Bible -> set camera angle -> approve
   await expect(page.getByRole('heading', { name: 'Story Planning', exact: true })).toBeVisible();
 
   // 1. Load v2 fixture proposal
-  await page.getByRole('button', { name: 'Load 45s fixture proposal', exact: true }).click();
+  await loadFixtureProposal(page);
   await expect(page.getByText(/FIXTURE proposal —/)).toBeVisible();
 
   await page.getByTestId('story-section-references').locator('summary').click();

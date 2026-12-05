@@ -1,3 +1,5 @@
+> [DECIDED 2026-12-05] Visual styling is governed by [Neon Glass Cinema](DESIGN.md). This supersedes older zinc/amber and flat-surface examples below; functional ownership, review gates and workflow remain authoritative. Source: [approved scope](../../specs/neon-glass-cinema/spec.md).
+
 # UI/UX Design & Implementation Workflow
 
 ## FC-001 scoped application [DECIDED, 2026-11-20]

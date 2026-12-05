@@ -171,33 +171,33 @@ export function FilmShell({
 
   return (
     <div data-workstation-shell className="space-y-6">
-      <header className="sticky top-0 z-20 -mx-2 border-b border-zinc-800 bg-zinc-950/95 px-2 py-3 backdrop-blur space-y-2.5">
+      <header className="film-shell-header space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-100 truncate">
-              <FilmIcon className="size-4 text-amber-400" />
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-studio-100 truncate">
+              <FilmIcon className="size-4 text-cyan-300" />
               <span className="truncate">{title ?? t('filmWorkspace')}</span>
             </span>
-            {metaText && <span className="font-mono text-xs text-zinc-400">{metaText}</span>}
+            {metaText && <span className="font-mono text-xs text-studio-400">{metaText}</span>}
             {executionMode && <ExecutionModeBadge mode={executionMode} />}
           </div>
-          <div className="flex items-center gap-3"><WorkspaceLanguageSwitch /><Navigation /></div>
+          <div className="shell-actions flex items-center gap-3"><WorkspaceLanguageSwitch /><Navigation /></div>
         </div>
 
-        <nav aria-label={copy("Film pipeline")} data-testid="pipeline-stepper" className="flex flex-wrap items-center gap-1.5">
+        <nav aria-label={copy("Film pipeline")} data-testid="pipeline-stepper" className="pipeline-nav flex items-center gap-1.5">
           {stages.map((stage, idx) => {
             const isActive = stage.id === activeStage;
             const lockReason = stageLock(stage.id, effectiveLockCtx);
             const isLocked = Boolean(lockReason) || !stage.available;
             const pillClass = isActive
-              ? 'border-amber-500/80 bg-amber-500/15 text-amber-200 font-semibold'
+              ? 'border-cyan-400/50 bg-cyan-400/10 text-cyan-200 font-semibold'
               : isLocked
-                ? 'border-zinc-800 bg-zinc-900/50 text-zinc-500 hover:border-zinc-700 hover:text-zinc-300'
-                : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-600 hover:text-zinc-100';
+                ? 'border-studio-800 bg-studio-900/50 text-studio-500 hover:border-studio-700 hover:text-studio-300'
+                : 'border-studio-800 bg-studio-900 text-studio-300 hover:border-studio-600 hover:text-studio-100';
 
             const content = (
               <>
-                {isLocked && <LockIcon className="size-3.5 text-zinc-500" />}
+                {isLocked && <LockIcon className="size-3.5 text-studio-500" />}
                 <span>{stage.label}</span>
               </>
             );
@@ -223,7 +223,7 @@ export function FilmShell({
                     {content}
                   </button>
                 )}
-                {idx < stages.length - 1 && <ChevronRightIcon className="size-3.5 text-zinc-700" />}
+                {idx < stages.length - 1 && <ChevronRightIcon className="size-3.5 text-studio-700" />}
               </div>
             );
           })}
@@ -278,7 +278,7 @@ export function FilmShell({
               <button
                 type="button"
                 onClick={() => setInspectedStage(null)}
-                className="text-zinc-400 hover:text-zinc-200"
+                className="text-studio-400 hover:text-studio-200"
                 aria-label={copy("Dismiss stage notice")}
               >
                 {copy("Dismiss")}</button>

@@ -155,18 +155,18 @@ export function NlePreview({ rows, scenes, activeRow, selectedLens, reviewOpen, 
   const displayPosition = Math.max(item.startSeconds, Math.min(position, item.endSeconds));
   const pending = source?.review === 'PENDING_REVIEW';
   return <div className="nle-preview-layout"><section className="nle-stage min-w-0" data-testid="nle-preview">
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 px-4 py-3">
-      <div><h2 className="text-sm font-semibold">{t('preview')}</h2><p className="text-xs text-zinc-400">{t('browserPreview')}</p></div>
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-studio-800 px-4 py-3">
+      <div><h2 className="text-sm font-semibold">{t('preview')}</h2><p className="text-xs text-studio-400">{t('browserPreview')}</p></div>
       <Button type="button" variant="outline" aria-pressed={compare} onClick={() => setCompare(value => !value)}>{t('compare')}</Button>
     </div>
     <div className={`nle-viewer ${compare ? 'nle-compare' : ''}`}>
       {compare && <ReferenceAnchor references={references} />}
       <div className="min-w-0 space-y-2">
         <div className="nle-media-heading flex flex-wrap justify-center gap-2 text-xs">
-          {source?.attemptState && <span className="text-zinc-300">{source.attemptState}</span>}
-          {source?.provider && <span className="text-zinc-400">{source.provider} · {source.executionMode}</span>}
+          {source?.attemptState && <span className="text-studio-300">{source.attemptState}</span>}
+          {source?.provider && <span className="text-studio-400">{source.provider} · {source.executionMode}</span>}
           {source?.attemptState === 'SUCCEEDED' && <span className={pending ? 'text-amber-300' : 'text-emerald-300'}>{source.review}</span>}
-          {source?.selected && source.review === 'APPROVED' && source.shotRevisionId && <span className="text-zinc-400">{t('selected')}</span>}
+          {source?.selected && source.review === 'APPROVED' && source.shotRevisionId && <span className="text-studio-400">{t('selected')}</span>}
         </div>
         <div className="nle-frame" data-testid="nle-frame">
           {mediaFailed ? <div role="alert" className="space-y-3 p-4 text-center text-sm text-rose-200"><p>{t('mediaError')}</p>
@@ -178,10 +178,10 @@ export function NlePreview({ rows, scenes, activeRow, selectedLens, reviewOpen, 
                 const video = event.currentTarget;
                 setClipDuration(video.duration);
                 syncVideo(video);
-              }} /> : <div role="status" className="h-full w-full animate-pulse bg-zinc-900" aria-label={t('preview')} />
+              }} /> : <div role="status" className="h-full w-full animate-pulse bg-studio-900" aria-label={t('preview')} />
             : source ? <img key={source.url} src={source.url} alt={`Shot ${activeRow.flatIndex + 1}`}
               onError={() => { setPlaying(false); setError(true); }} />
-            : <p className="p-4 text-center text-sm text-zinc-400">{t('missing')}</p>}
+            : <p className="p-4 text-center text-sm text-studio-400">{t('missing')}</p>}
         </div>
         <div className="text-center text-xs text-amber-200">
           {pending && <span>{t('pending')} · </span>}{source?.kind === 'IMAGE' ? t('keyframeOnly') : !source ? t('missing') : ''}
@@ -193,7 +193,7 @@ export function NlePreview({ rows, scenes, activeRow, selectedLens, reviewOpen, 
       <Button type="button" variant="outline" disabled={activeIndex === 0} aria-label={t('previous')} onClick={() => seek(timeline[activeIndex - 1].startSeconds)}><ChevronRightIcon className="size-4 rotate-180" /></Button>
       <Button type="button" disabled={mediaFailed} onClick={() => { if (displayPosition >= total) seek(0, false); setSequenceRequested(true); setPlaying(value => !value); }}>{playing ? t('pause') : t('play')}</Button>
       <Button type="button" variant="outline" disabled={activeIndex === rows.length - 1} aria-label={t('next')} onClick={() => seek(timeline[activeIndex + 1].startSeconds)}><ChevronRightIcon className="size-4" /></Button>
-      <output className="font-mono text-xs text-zinc-300">{displayPosition.toFixed(2)} / {total.toFixed(2)}s</output>
+      <output className="font-mono text-xs text-studio-300">{displayPosition.toFixed(2)} / {total.toFixed(2)}s</output>
     </div>
     <label className="sr-only" htmlFor="nle-seek">{t('seek')}</label>
     <input id="nle-seek" type="range" min={0} max={total} step={0.01} value={displayPosition} onChange={event => seek(Number(event.target.value))} className="nle-seek" />
@@ -211,9 +211,9 @@ export function NlePreview({ rows, scenes, activeRow, selectedLens, reviewOpen, 
         aria-label={`Shot ${index + 1} · ${segment.durationSeconds}s`} onClick={() => seek(segment.startSeconds)}
         className={`nle-segment ${activeIndex === index ? 'nle-segment-active' : ''}`}
         style={{ flexBasis: `${segment.durationSeconds * 48}px` }}>
-        <span className="text-xs text-zinc-400">{scenes[rows[index].sceneIndex]?.title}</span>
+        <span className="text-xs text-studio-400">{scenes[rows[index].sceneIndex]?.title}</span>
         <span className="text-sm font-medium">S{String(index + 1).padStart(2, '0')} · {segment.durationSeconds}s</span>
-        <span className="text-xs text-zinc-400">{segment.source?.review ?? t('missing')}</span>
+        <span className="text-xs text-studio-400">{segment.source?.review ?? t('missing')}</span>
       </button>)}
     </div>
 

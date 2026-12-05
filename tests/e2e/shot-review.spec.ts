@@ -1,3 +1,4 @@
+import { loadFixtureProposal } from './helpers/dialogs';
 import { test, expect, type Page, type Cookie } from '@playwright/test';
 import { createHash, randomUUID } from 'node:crypto';
 import { openProduction, production } from './helpers';
@@ -71,7 +72,7 @@ async function openStoryboard(page: Page): Promise<string> {
   await expect(page.getByRole('heading', { name: 'Story Planning', exact: true })).toBeVisible();
 
   // Load fixture proposal and save
-  await page.getByRole('button', { name: 'Load 45s fixture proposal', exact: true }).click();
+  await loadFixtureProposal(page);
   await expect(page.getByText(/FIXTURE proposal —/)).toBeVisible();
   await page.getByRole('button', { name: 'Save new revision', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Validate story', exact: true })).toBeEnabled();
@@ -446,6 +447,14 @@ test('EP-05: Pending attempt on Shot 1 locks fresh generation on Shot 2 and pres
   await expect(bannerShot1).toBeVisible();
   await expect(bannerShot1).toContainText(shot1Key);
 
+  // Recovery remains visible across the new presentation sections without resubmitting.
+  const sections = page.getByRole('group', { name: 'Inspector sections', exact: true });
+  for (const name of ['Shot', 'Continuity', 'Actions']) {
+    await sections.getByRole('button', { name, exact: true }).click();
+    await expect(bannerShot1).toBeVisible();
+    await expect(bannerShot1).toContainText(shot1Key);
+  }
+  expect(postCount).toBe(1);
   // Read stored record from sessionStorage
   const attemptSlot = `nolen-attempt-${filmId}`;
   const recordBefore = await page.evaluate(slot => sessionStorage.getItem(slot), attemptSlot);

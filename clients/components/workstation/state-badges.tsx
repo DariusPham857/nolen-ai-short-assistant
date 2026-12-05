@@ -22,7 +22,7 @@ export function StoryStateBadge({
 }) {
   if (!state) {
     return (
-      <span className="inline-flex items-center rounded border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-zinc-400">
+      <span className="inline-flex items-center rounded border border-studio-700 bg-studio-900 px-2 py-0.5 text-[11px] font-medium text-studio-400">
         NO PLAN
       </span>
     );
@@ -32,7 +32,7 @@ export function StoryStateBadge({
       ? 'border-emerald-700/70 bg-emerald-950/70 text-emerald-300'
       : state === 'IN_REVIEW' || state === 'PLANNED'
         ? 'border-amber-700/70 bg-amber-950/70 text-amber-300'
-        : 'border-zinc-700 bg-zinc-900 text-zinc-300';
+        : 'border-studio-700 bg-studio-900 text-studio-300';
   return (
     <span className={`inline-flex items-center rounded border px-2 py-0.5 text-[11px] font-medium ${tone}`}>
       {historical ? `History · ${state}` : state}
@@ -86,7 +86,7 @@ export function KeyframePolicyBadge({ requirement }: { requirement: 'REQUIRED' |
   const tone =
     requirement === 'REQUIRED'
       ? 'border-amber-700/60 bg-amber-950/60 text-amber-300'
-      : 'border-zinc-700 bg-zinc-900 text-zinc-400';
+      : 'border-studio-700 bg-studio-900 text-studio-400';
   return (
     <span
       className={`inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium ${tone}`}

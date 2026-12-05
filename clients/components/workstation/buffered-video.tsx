@@ -13,6 +13,6 @@ export function BufferedVideo({ src, ...props }: Omit<ComponentProps<'video'>, '
   if (buffer.error || decodeError) return <div role="alert" className="space-y-2 p-3 text-center text-sm text-rose-200">
     <p>{t('mediaError')}</p><Button type="button" variant="outline" onClick={() => { setDecodeError(false); buffer.retry(); }}>{t('retry')}</Button>
   </div>;
-  if (!buffer.url) return <div role="status" className="animate-pulse p-3 text-sm text-zinc-400">{copy('Loading video assets…')}</div>;
+  if (!buffer.url) return <div role="status" className="animate-pulse p-3 text-sm text-studio-400">{copy('Loading video assets…')}</div>;
   return <video {...props} src={buffer.url} data-media-url={src} onError={event => { setDecodeError(true); props.onError?.(event); }} />;
 }

@@ -1,0 +1,27 @@
+[
+  {
+    "route": "",
+    "count": 80,
+    "failures": []
+  },
+  {
+    "route": "films/new/",
+    "count": 26,
+    "failures": []
+  },
+  {
+    "route": "films/00000000-0000-4000-8000-000000000001/budget/",
+    "count": 52,
+    "failures": []
+  },
+  {
+    "route": "films/00000000-0000-4000-8000-000000000001/export/",
+    "count": 55,
+    "failures": []
+  },
+  {
+    "route": "films/00000000-0000-4000-8000-000000000001/costs/",
+    "count": 51,
+    "failures": []
+  }
+]

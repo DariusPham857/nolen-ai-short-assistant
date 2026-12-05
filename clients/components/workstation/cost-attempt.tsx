@@ -52,12 +52,12 @@ export function CostAttempt({ attemptId, filmId, events, onUnauthorized }: {
   return (
     <section aria-label={copy("Attempt ledger")} className="min-w-0 space-y-3 p-3 sm:p-4">
       <div>
-        <h3 className="font-semibold text-zinc-100">{copy("Attempt detail")}</h3>
-        <p className="mt-1 break-all font-mono text-xs text-zinc-400">{attemptId}</p>
+        <h3 className="font-semibold text-studio-100">{copy("Attempt detail")}</h3>
+        <p className="mt-1 break-all font-mono text-xs text-studio-400">{attemptId}</p>
       </div>
       <section aria-label={copy("Attempt financials")} className="text-sm">
         {financial ? (
-          <dl className="grid grid-cols-2 gap-3 rounded border border-zinc-800 bg-zinc-950/60 p-3 sm:grid-cols-3">
+          <dl className="grid grid-cols-2 gap-3 rounded border border-studio-800 bg-studio-950/60 p-3 sm:grid-cols-3">
             {[
               [copy("Attempt state"), financial.state],
               [copy("Billing status"), financial.billingStatus],
@@ -66,22 +66,22 @@ export function CostAttempt({ attemptId, filmId, events, onUnauthorized }: {
               [copy("Pending"), formatSignedUsd(financial.pendingLiabilityUsdMicros)],
             ].map(([label, value]) => (
               <div key={label} className="min-w-0">
-                <dt className="text-xs text-zinc-400">{copy(label)}</dt>
-                <dd className="break-words font-mono [overflow-wrap:anywhere] text-zinc-100">{value}</dd>
+                <dt className="text-xs text-studio-400">{copy(label)}</dt>
+                <dd className="break-words font-mono [overflow-wrap:anywhere] text-studio-100">{value}</dd>
               </div>
             ))}
           </dl>
         ) : error ? (
-          <p role="status" className="text-zinc-300">{copy("Attempt financials unavailable. Recorded ledger events are shown below.")}</p>
+          <p role="status" className="text-studio-300">{copy("Attempt financials unavailable. Recorded ledger events are shown below.")}</p>
         ) : (
-          <p role="status" className="text-zinc-400">{copy("Loading attempt financials…")}</p>
+          <p role="status" className="text-studio-400">{copy("Loading attempt financials…")}</p>
         )}
       </section>
       <div role="region" aria-label={copy("Scrollable ledger events")} tabIndex={0}
-        className="overflow-x-auto rounded border border-zinc-800 focus-visible:outline-2 focus-visible:outline-amber-400">
-        <table className="w-full min-w-[36rem] text-left text-sm text-zinc-300">
+        className="overflow-x-auto rounded border border-studio-800 focus-visible:outline-2 focus-visible:outline-cyan-400">
+        <table className="w-full min-w-[36rem] text-left text-sm text-studio-300">
           <caption className="sr-only">{copy("Ledger events")}</caption>
-          <thead className="bg-zinc-950 text-xs text-zinc-400">
+          <thead className="bg-studio-950 text-xs text-studio-400">
             <tr>
               <th scope="col" className="px-3 py-2">{copy("Recorded at (UTC)")}</th>
               <th scope="col" className="px-3 py-2">{copy("Event")}</th>
@@ -89,14 +89,14 @@ export function CostAttempt({ attemptId, filmId, events, onUnauthorized }: {
               <th scope="col" className="px-3 py-2">{copy("Billing status")}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-800">
+          <tbody className="divide-y divide-studio-800">
             {events.map(event => (
               <tr key={event.id}>
                 <td className="whitespace-nowrap px-3 py-2">
                   <time dateTime={event.createdAt} className="font-mono text-xs">{event.createdAt.slice(0, 19).replace('T', ' ')}</time>
                 </td>
-                <th scope="row" className="px-3 py-2 font-medium text-zinc-100">{copy(eventLabels[event.eventType])}</th>
-                <td className="whitespace-nowrap px-3 py-2 text-right font-mono text-zinc-100">{formatSignedUsd(event.amountUsdMicros)}</td>
+                <th scope="row" className="px-3 py-2 font-medium text-studio-100">{copy(eventLabels[event.eventType])}</th>
+                <td className="whitespace-nowrap px-3 py-2 text-right font-mono text-studio-100">{formatSignedUsd(event.amountUsdMicros)}</td>
                 <td className="px-3 py-2 text-xs">{event.billingStatus}</td>
               </tr>
             ))}

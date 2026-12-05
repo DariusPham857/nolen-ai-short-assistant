@@ -41,11 +41,11 @@ export default function EditFilm({ params }: { params: Promise<{ id: string }> }
     {error && <p role="alert">{error}</p>}
     {!film ? !error && <p role="status">Loading Film…</p> : <form className="space-y-5" onSubmit={event => { void save(event); }}>
       <div><label htmlFor="title">Film title</label><input id="title" required maxLength={255} value={film.title} onChange={event => setFilm({ ...film, title: event.target.value })} /></div>
-      {film.activeStoryRevisionId && <p className="text-sm text-zinc-400">Brief, duration and style are locked after a storyboard is created.</p>}
+      {film.activeStoryRevisionId && <p className="text-sm text-studio-400">Brief, duration and style are locked after a storyboard is created.</p>}
       <div><label htmlFor="brief">Production brief</label><textarea id="brief" required maxLength={10000} disabled={!!film.activeStoryRevisionId} value={film.brief} onChange={event => setFilm({ ...film, brief: event.target.value })} /></div>
       <div><label htmlFor="duration">Duration (seconds)</label><input id="duration" type="number" min={30} max={60} required disabled={!!film.activeStoryRevisionId} value={film.durationTargetSeconds} onChange={event => setFilm({ ...film, durationTargetSeconds: Number(event.target.value) })} /></div>
       <div><label htmlFor="style">Audience / visual style</label><textarea id="style" maxLength={2000} disabled={!!film.activeStoryRevisionId} value={film.styleNotes ?? ''} onChange={event => setFilm({ ...film, styleNotes: event.target.value || null })} /></div>
-      <button type="submit" disabled={busy} className="rounded-md bg-amber-500 px-4 py-2 font-medium text-black">{busy ? 'Saving…' : 'Save changes'}</button>
+      <button type="submit" disabled={busy} className="cinema-button button-primary rounded-full px-4 py-2 font-medium text-white">{busy ? 'Saving…' : 'Save changes'}</button>
     </form>}
   </main>;
 }

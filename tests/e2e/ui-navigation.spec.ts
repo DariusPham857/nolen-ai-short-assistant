@@ -1,3 +1,4 @@
+import { loadFixtureProposal } from './helpers/dialogs';
 import { test, expect, type Cookie, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { openProduction as openProductionStage, production, story } from './helpers';
@@ -152,7 +153,7 @@ test('UI-01: Stepper uses real Gate 1 state from Brief/Budget and jumps directly
   // 2. Approve the story on Storyboard
   await page.goto(`/films/${filmId}/storyboard`);
   await expect(page.getByRole('heading', { name: 'Story Planning', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Load 45s fixture proposal', exact: true }).click();
+  await loadFixtureProposal(page);
   await expect(page.getByText(/FIXTURE proposal —/)).toBeVisible();
   await page.getByRole('button', { name: 'Save new revision', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Mark planned', exact: true })).toBeEnabled();
@@ -190,7 +191,7 @@ test('UI-01: Approved Production unlocks immediately on storyboard response even
 
   // Approve story first
   await page.goto(`/films/${filmId}/storyboard`);
-  await page.getByRole('button', { name: 'Load 45s fixture proposal', exact: true }).click();
+  await loadFixtureProposal(page);
   await expect(page.getByText(/FIXTURE proposal —/)).toBeVisible();
   await page.getByRole('button', { name: 'Save new revision', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Mark planned', exact: true })).toBeEnabled();
@@ -246,7 +247,7 @@ test('UI-01: Production banner updates from Checking... to Gate 1 reason and Go 
 
   // Create a saved DRAFT story revision (not yet approved)
   await page.goto(`/films/${filmId}/storyboard`);
-  await page.getByRole('button', { name: 'Load 45s fixture proposal', exact: true }).click();
+  await loadFixtureProposal(page);
   await expect(page.getByText(/FIXTURE proposal —/)).toBeVisible();
   await page.getByRole('button', { name: 'Save new revision', exact: true }).click();
   await expect(page.getByTestId('story-state')).toHaveText('DRAFT');
@@ -372,7 +373,7 @@ async function approveFixtureStory(page: Page): Promise<string> {
   const filmId = await createFilm(page);
   await page.goto(`/films/${filmId}/storyboard`);
   await expect(story(page)).toBeVisible();
-  await page.getByRole('button', { name: 'Load 45s fixture proposal', exact: true }).click();
+  await loadFixtureProposal(page);
   await expect(page.getByText(/FIXTURE proposal —/)).toBeVisible();
   await page.getByRole('button', { name: 'Save new revision', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Mark planned', exact: true })).toBeEnabled();
@@ -483,7 +484,7 @@ test('Production groups saved shots and opens media cards in the matching Inspec
 test('UI-04 (4): Go to Production -> CTA appears after Approve story without auto-switching, and navigates to #production', async ({ page }) => {
   const filmId = await createFilm(page);
   await page.goto(`/films/${filmId}/storyboard`);
-  await page.getByRole('button', { name: 'Load 45s fixture proposal', exact: true }).click();
+  await loadFixtureProposal(page);
   await expect(page.getByText(/FIXTURE proposal —/)).toBeVisible();
   await page.getByRole('button', { name: 'Save new revision', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Mark planned', exact: true })).toBeEnabled();

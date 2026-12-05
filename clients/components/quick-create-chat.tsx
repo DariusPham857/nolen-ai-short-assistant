@@ -28,7 +28,7 @@ type Props = {
   onPrepareManual: (idea: string) => void;
 };
 
-const fieldClass = 'w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 focus-visible:outline-2 focus-visible:outline-amber-400';
+const fieldClass = 'w-full min-w-0 rounded-md border border-studio-700 bg-studio-950 px-3 py-2 text-sm text-studio-100 focus-visible:outline-2 focus-visible:outline-cyan-400';
 
 /** Restore only validated proposals and compact turn summaries from this tab. */
 function parseDraft(raw: string): ChatDraft {
@@ -128,22 +128,22 @@ export function QuickCreateChat({ initialIdea, busy, setBusy, onIdeaChange, onUs
 
   const latest = draft.turns.at(-1);
   return <div className="space-y-5">
-    {draft.turns.length > 1 && <details className="text-sm text-zinc-400">
+    {draft.turns.length > 1 && <details className="text-sm text-studio-400">
       <summary className="cursor-pointer">Earlier requests</summary>
-      <ol className="mt-2 space-y-2 border-l border-zinc-700 pl-3">
+      <ol className="mt-2 space-y-2 border-l border-studio-700 pl-3">
         {draft.turns.slice(0, -1).map((turn, index) => <li key={index} className="break-words">
           <p>{turn.request}</p>
           <p className="text-xs">{turn.title} · {modelLabels[turn.model]}</p>
         </li>)}
       </ol>
     </details>}
-    {latest && <p className="ml-auto w-fit max-w-[90%] whitespace-pre-wrap break-words rounded-lg bg-zinc-800 px-3 py-2 text-sm text-zinc-100">
+    {latest && <p className="ml-auto w-fit max-w-[90%] whitespace-pre-wrap break-words rounded-lg bg-studio-800 px-3 py-2 text-sm text-studio-100">
       {latest.request}
     </p>}
     {draft.result && <ProposalPreview result={draft.result} busy={busy} onUse={onUseProposal} />}
     <form className="space-y-3" onSubmit={event => { event.preventDefault(); void send(); }}>
       <div>
-        <label className="mb-2 block text-sm text-zinc-200" htmlFor="film-idea">{draft.result ? 'Refine proposal' : 'Film idea'}</label>
+        <label className="mb-2 block text-sm text-studio-200" htmlFor="film-idea">{draft.result ? 'Refine proposal' : 'Film idea'}</label>
         <textarea id="film-idea" className={fieldClass} rows={3} maxLength={draft.result ? 4000 : 10000}
           value={message} readOnly={busy}
           onChange={event => {
@@ -158,7 +158,7 @@ export function QuickCreateChat({ initialIdea, busy, setBusy, onIdeaChange, onUs
       </div>
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1 basis-48">
-          <label className="mb-1 block text-xs text-zinc-400" htmlFor="quick-create-model">Gemini model</label>
+          <label className="mb-1 block text-xs text-studio-400" htmlFor="quick-create-model">Gemini model</label>
           <select id="quick-create-model" className={fieldClass} value={draft.model}
             disabled={busy || models === null}
             onChange={event => updateDraft({ ...draft, model: quickCreateModelSchema.parse(event.target.value) })}>
@@ -179,7 +179,7 @@ export function QuickCreateChat({ initialIdea, busy, setBusy, onIdeaChange, onUs
       </Button>}
       {busy && <p role="status" className="text-sm text-amber-300">Gemini is preparing your proposal…</p>}
       {models !== null && !models.some(option => option.enabled) && !error && (
-        <p role="status" className="text-sm text-zinc-400">Gemini is unavailable. You can still prepare a Film manually.</p>
+        <p role="status" className="text-sm text-studio-400">Gemini is unavailable. You can still prepare a Film manually.</p>
       )}
       {error && <p role="alert" aria-label="Quick Create error" className="text-sm text-rose-300">{error}</p>}
       {storageError && <p role="status" className="text-sm text-amber-300">{storageError}</p>}
@@ -194,38 +194,38 @@ function ProposalPreview({ result, busy, onUse }: {
   const { proposal, provenance, findings } = result;
   const { story } = proposal;
   const shotCount = story.scenes.reduce((count, scene) => count + scene.shots.length, 0);
-  return <section aria-label="Gemini proposal" className="space-y-4 rounded-lg border border-zinc-800 bg-zinc-900 p-4 sm:p-5">
-    <p className="text-xs text-zinc-400">{modelLabels[provenance.model]}</p>
+  return <section aria-label="Gemini proposal" className="space-y-4 rounded-lg border border-studio-800 bg-studio-900 p-4 sm:p-5">
+    <p className="text-xs text-studio-400">{modelLabels[provenance.model]}</p>
     <div>
       <h2 className="break-words text-lg font-semibold">{proposal.title}</h2>
-      <p className="text-sm text-zinc-400">{proposal.durationTargetSeconds}s · 9:16 · {story.scenes.length} {story.scenes.length === 1 ? 'scene' : 'scenes'} · {shotCount} shots</p>
+      <p className="text-sm text-studio-400">{proposal.durationTargetSeconds}s · 9:16 · {story.scenes.length} {story.scenes.length === 1 ? 'scene' : 'scenes'} · {shotCount} shots</p>
     </div>
-    <p className="whitespace-pre-wrap break-words text-sm text-zinc-200">{proposal.brief}</p>
+    <p className="whitespace-pre-wrap break-words text-sm text-studio-200">{proposal.brief}</p>
     <dl className="grid gap-3 break-words text-sm sm:grid-cols-2">
-      <div className="min-w-0"><dt className="font-medium">Audience</dt><dd className="text-zinc-400">{proposal.audience}</dd></div>
-      <div className="min-w-0"><dt className="font-medium">Visual style</dt><dd className="text-zinc-400">{proposal.visualStyle}</dd></div>
+      <div className="min-w-0"><dt className="font-medium">Audience</dt><dd className="text-studio-400">{proposal.audience}</dd></div>
+      <div className="min-w-0"><dt className="font-medium">Visual style</dt><dd className="text-studio-400">{proposal.visualStyle}</dd></div>
     </dl>
-    <details className="border-t border-zinc-800 pt-3 text-sm">
+    <details className="border-t border-studio-800 pt-3 text-sm">
       <summary className="cursor-pointer font-medium">Script and Story Bible</summary>
-      <p className="mt-3 whitespace-pre-wrap break-words text-zinc-200">{story.script}</p>
-      <p className="mt-3 break-words text-zinc-400">{story.storyBible.narrative}</p>
+      <p className="mt-3 whitespace-pre-wrap break-words text-studio-200">{story.script}</p>
+      <p className="mt-3 break-words text-studio-400">{story.storyBible.narrative}</p>
       <dl className="mt-2 space-y-1">
         {Object.entries({
           Characters: story.storyBible.characters, Wardrobe: story.storyBible.wardrobes, Props: story.storyBible.props,
           Locations: story.storyBible.locations, 'Style references': story.storyBible.styleRefs,
         }).filter(([, entities]) => entities.length > 0).map(([label, entities]) => <div key={label} className="break-words">
           <dt className="font-medium">{label}</dt>
-          {entities.map(entity => <dd key={entity.id} className="text-zinc-400">{entity.name} · {entity.description}</dd>)}
+          {entities.map(entity => <dd key={entity.id} className="text-studio-400">{entity.name} · {entity.description}</dd>)}
         </div>)}
       </dl>
     </details>
-    <details className="border-t border-zinc-800 pt-3 text-sm">
+    <details className="border-t border-studio-800 pt-3 text-sm">
       <summary className="cursor-pointer font-medium">Scenes and shots</summary>
       {story.scenes.map(scene => <div key={scene.clientRef} className="mt-3 break-words">
         <h3 className="font-medium">{scene.title}</h3>
-        <ol className="ml-4 list-decimal space-y-2 text-zinc-300">
+        <ol className="ml-4 list-decimal space-y-2 text-studio-300">
           {scene.shots.map(shot => <li key={shot.clientRef}>
-            <span className="text-zinc-400">{shot.spec.durationSeconds}s · {shot.spec.camera.angle} · {shot.spec.camera.framing} · {shot.spec.camera.movement}</span>
+            <span className="text-studio-400">{shot.spec.durationSeconds}s · {shot.spec.camera.angle} · {shot.spec.camera.framing} · {shot.spec.camera.movement}</span>
             <p>{shot.spec.prompt}</p>
           </li>)}
         </ol>

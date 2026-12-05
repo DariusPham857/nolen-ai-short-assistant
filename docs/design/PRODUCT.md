@@ -1,3 +1,5 @@
+> [DECIDED 2026-12-05] Visual styling is governed by [Neon Glass Cinema](DESIGN.md). This supersedes older zinc/amber and flat-surface examples below; functional ownership, review gates and workflow remain authoritative. Source: [approved scope](../../specs/neon-glass-cinema/spec.md).
+
 # Product Vision & Experience Context
 
 ## 1. Product Overview
@@ -37,7 +39,7 @@ Unlike opaque "one-click" generation platforms, every creative decision (story a
 - **Visual Metaphor**: Professional digital audio workstation (DAW) or non-linear editor (NLE) meets modern developer workstation (Linear, DaVinci Resolve, Runway Studio).
 - **Tone**: Focused, authoritative, restrained, high-craft, dark-mode native.
 - **Anti-Slop Directives**:
-  - NO purple-to-blue AI gradients.
+  - Use restrained Neon Glass Cinema light beams per DESIGN.md; avoid gratuitous gradients on content and data.
   - NO decorative card-inside-card nesting without functional hierarchy.
   - NO fake metrics, fake reviews, or marketing fluff.
   - Status badges must represent real domain states (`APPROVED`, `QUEUED`, `RESERVED`, `FAILED`), never arbitrary decor.

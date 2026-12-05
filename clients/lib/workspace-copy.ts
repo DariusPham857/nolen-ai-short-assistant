@@ -2,6 +2,8 @@ import type { WorkspaceLocale } from './workspace-locale';
 
 /** Vietnamese UI copy keyed by its English source; user film content never enters this dictionary. */
 export const vietnameseWorkspaceCopy: Record<string, string> = {
+  'Planning tools': 'Công cụ lập kế hoạch', 'Show inspector': 'Mở bảng chi tiết', 'Close inspector': 'Đóng bảng chi tiết',
+  'Inspector sections': 'Các mục chi tiết', 'Shot': 'Shot', 'Actions': 'Thao tác', 'Camera': 'Máy quay',
   'Review Film inputs before saving your existing story.': 'Kiểm tra thông tin phim trước khi lưu kịch bản hiện có.',
   'Use these inputs for this draft?': 'Dùng thông tin này cho bản nháp?',
   'Duration': 'Thời lượng',

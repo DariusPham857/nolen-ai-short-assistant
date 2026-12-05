@@ -31,7 +31,7 @@ type SelectionState =
   | { status: 'unavailable'; error: Error }
   | { status: 'ready'; preview: Preview };
 
-const inputClass = 'min-w-0 w-full rounded border border-zinc-700 bg-zinc-950 p-2.5 text-sm text-zinc-100';
+const inputClass = 'min-w-0 w-full rounded border border-studio-700 bg-studio-950 p-2.5 text-sm text-studio-100';
 
 class ExportRequestError extends ApiResponseError {
   /** Keep the API code and ordered blockers available to the preview and confirmation flows. */
@@ -65,8 +65,8 @@ async function readResponse<T>(response: Response): Promise<T> {
 function AudioFields({ name, label }: { name: 'voiceover' | 'music'; label: string }) {
   const { copy } = useWorkspaceLocale();
   return (
-    <fieldset className="min-w-0 space-y-3 rounded border border-zinc-800 p-3">
-      <legend className="px-1 text-sm font-semibold text-zinc-100">{label}</legend>
+    <fieldset className="min-w-0 space-y-3 rounded border border-studio-800 p-3">
+      <legend className="px-1 text-sm font-semibold text-studio-100">{label}</legend>
       <label className="block text-sm">{copy("WAV file")}<input type="file" name={name} accept=".wav,audio/wav" className={inputClass} required />
       </label>
       <label className="block text-sm">{copy("Source")}<input name={`${name}Source`} className={inputClass} maxLength={500} required />
@@ -192,11 +192,11 @@ export function ExportWorkspace({ filmId }: { filmId: string }) {
 
   return (
     <FilmShell filmId={filmId} activeStage="export" executionMode={preview?.executionMode}>
-      <section aria-label={copy("Export")} className="export-workspace space-y-4 text-zinc-300">
-        <h1 className="text-xl font-semibold text-zinc-100">{copy("Export")}</h1>
+      <section aria-label={copy("Export")} className="export-workspace space-y-4 text-studio-300">
+        <h1 className="text-xl font-semibold text-studio-100">{copy("Export")}</h1>
         <div className="export-master"><div className="nle-frame">
           {masterJob?.result ? <BufferedVideo key={masterJob.id} src={`${endpoint}/${masterJob.id}/download/mp4`} controls playsInline preload="metadata" aria-label={copy('Completed export')} />
-            : <p className="p-4 text-center text-sm text-zinc-400">{copy('Master preview appears after assembly')}</p>}
+            : <p className="p-4 text-center text-sm text-studio-400">{copy('Master preview appears after assembly')}</p>}
         </div></div>
         {error && <p role="alert" className="rounded border border-amber-900 px-3 py-2 text-sm text-amber-200"><WorkspaceError value={error} /></p>}
         {selection.status === 'loading' && (
@@ -226,8 +226,8 @@ export function ExportWorkspace({ filmId }: { filmId: string }) {
               <p role="alert">{copy("Assembly failed (")}{job.errorCode}{copy("). Confirm again to retry after checking the inputs.")}</p>
             )}
             {job?.result && (
-              <section aria-label={copy("Completed export")} className="space-y-2 rounded border border-zinc-800 p-3 text-sm">
-                <h2 className="font-medium text-zinc-100">{job.executionMode} {copy(" export ready · ")}{job.result.durationSeconds}s</h2>
+              <section aria-label={copy("Completed export")} className="space-y-2 rounded border border-studio-800 p-3 text-sm">
+                <h2 className="font-medium text-studio-100">{job.executionMode} {copy(" export ready · ")}{job.result.durationSeconds}s</h2>
                 <p className="break-words">{copy("Voice-over · ")}{job.settings.voiceover.source} · {job.settings.voiceover.license}</p>
                 <p className="break-words">{copy("Music · ")}{job.settings.music.source} · {job.settings.music.license}</p>
                 <div className="flex flex-wrap gap-4 text-amber-400 underline">
@@ -245,7 +245,7 @@ export function ExportWorkspace({ filmId }: { filmId: string }) {
               <AudioFields name="voiceover" label={copy("Voice-over")} />
               <AudioFields name="music" label={copy("Background music")} />
             </div>
-            <label className="block text-sm">{copy("Subtitles")}<span className="block text-zinc-400">{copy("One cue per line, in milliseconds. Example: 0 --> 2400 The first line.")}</span>
+            <label className="block text-sm">{copy("Subtitles")}<span className="block text-studio-400">{copy("One cue per line, in milliseconds. Example: 0 --> 2400 The first line.")}</span>
               <textarea name="subtitles" className={inputClass} rows={4} maxLength={50_000} required />
             </label>
             <Button type="submit" disabled={!preview || busy || !!jobId} className="min-h-11">

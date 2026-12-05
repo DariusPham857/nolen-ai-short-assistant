@@ -161,7 +161,7 @@ export function ReasonDialog({
       ? 'border-rose-800/80'
       : tone === 'warning'
         ? 'border-amber-700/80'
-        : 'border-zinc-800';
+        : 'border-studio-800';
 
   const confirmClass =
     tone === 'danger'
@@ -200,16 +200,16 @@ export function ReasonDialog({
     >
       <form
         onSubmit={handleSubmit}
-        className={`max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-lg border ${borderTone} bg-zinc-950 p-4 text-zinc-100 shadow-2xl space-y-4 sm:p-6`}
+        className={`glass-panel max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-lg border ${borderTone} p-4 text-studio-100 shadow-2xl space-y-4 sm:p-6`}
       >
-        <header className="flex items-start justify-between gap-3 border-b border-zinc-800 pb-3">
+        <header className="flex items-start justify-between gap-3 border-b border-studio-800 pb-3">
           <div className="flex items-start gap-2.5 min-w-0">
             {tone !== 'primary' && (
               <AlertTriangleIcon
                 className={`size-5 mt-0.5 shrink-0 ${tone === 'danger' ? 'text-rose-400' : 'text-amber-400'}`}
               />
             )}
-            <h2 id={titleId} className="text-lg font-semibold tracking-tight text-zinc-100">
+            <h2 id={titleId} className="text-lg font-semibold tracking-tight text-studio-100">
               {copy(title)}
             </h2>
           </div>
@@ -218,21 +218,21 @@ export function ReasonDialog({
             disabled={busy}
             onClick={onCancel}
             aria-label={copy("Close dialog")}
-            className="flex size-11 shrink-0 items-center justify-center rounded text-zinc-300 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-amber-400 disabled:pointer-events-none disabled:opacity-50"
+            className="flex size-11 shrink-0 items-center justify-center rounded text-studio-300 hover:bg-studio-800 focus-visible:outline-2 focus-visible:outline-cyan-400 disabled:pointer-events-none disabled:opacity-50"
           >
             <XIcon className="size-4" />
           </button>
         </header>
 
         {description && (
-          <p id={descId} className="text-sm leading-relaxed text-zinc-300">
+          <p id={descId} className="text-sm leading-relaxed text-studio-300">
             {copy(description)}
           </p>
         )}
 
         {requireReason && (
           <div className="space-y-1.5">
-            <label htmlFor={inputId} className="block text-xs font-semibold text-zinc-200">
+            <label htmlFor={inputId} className="block text-xs font-semibold text-studio-200">
               {copy(reasonLabel)}
             </label>
             <textarea
@@ -248,12 +248,12 @@ export function ReasonDialog({
                 if (submitError) setSubmitError(null);
               }}
               placeholder={copy(reasonPlaceholder)}
-              className="w-full rounded border border-zinc-700 bg-zinc-900 p-2.5 text-base text-zinc-100 placeholder:text-zinc-400 sm:text-sm"
+              className="w-full rounded border border-studio-700 bg-studio-900 p-2.5 text-base text-studio-100 placeholder:text-studio-400 sm:text-sm"
             />
             <div className="flex items-center justify-between gap-2 text-[11px]">
-              <p className="text-zinc-500">
+              <p className="text-studio-500">
                 {copy("Recorded in the immutable audit trail (non-empty reason required).")}</p>
-              <span className={`font-mono shrink-0 ${overLimit ? 'text-rose-400' : 'text-zinc-500'}`}>
+              <span className={`font-mono shrink-0 ${overLimit ? 'text-rose-400' : 'text-studio-500'}`}>
                 {validation.trimmed.length}/{maxReasonLength}
               </span>
             </div>
@@ -266,7 +266,7 @@ export function ReasonDialog({
           </p>
         )}
 
-        <footer className="flex flex-wrap justify-end gap-2 border-t border-zinc-800 pt-3">
+        <footer className="flex flex-wrap justify-end gap-2 border-t border-studio-800 pt-3">
           <Button type="button" variant="outline" disabled={busy} onClick={onCancel} className="h-11">
             {copy(cancelLabel)}
           </Button>

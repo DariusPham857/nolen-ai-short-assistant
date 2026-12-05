@@ -75,15 +75,24 @@ export function ProductionStage({
   const { t , copy } = useWorkspaceLocale();
   const [view, setView] = useState<'NLE' | 'OVERVIEW'>('NLE');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const scenesTrigger = useRef<HTMLButtonElement>(null);
+  const inspectorTrigger = useRef<HTMLButtonElement>(null);
+  const inspectorVisible = inspectorOpen || Boolean(pendingAttempt || generatingKind || generationError);
+
+  /** Closing the nonmodal scene drawer restores the invoking control. */
+  function closeScenes() { setDrawerOpen(false); scenesTrigger.current?.focus(); }
   const [filter, setFilter] = useState<ProductionMatrixFilter>('ALL');
   const inspectorRef = useRef<HTMLDivElement>(null);
 
   /** On stacked layouts, bring the selected shot's review controls into reach. */
   function focusMobileInspector() {
     if (window.matchMedia('(min-width: 1100px)').matches) return;
-    const inspector = inspectorRef.current;
-    inspector?.scrollIntoView({ block: 'start' });
-    inspector?.focus({ preventScroll: true });
+    setInspectorOpen(true);
+    requestAnimationFrame(() => {
+      inspectorRef.current?.scrollIntoView({ block: 'nearest' });
+      inspectorRef.current?.focus({ preventScroll: true });
+    });
   }
 
   const isStoryApproved = board?.active?.state === 'APPROVED';
@@ -148,7 +157,7 @@ export function ProductionStage({
         data-production-stage
         className="space-y-4 scroll-mt-40"
       >
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-studio-800 pb-3">
           <h1 className="text-2xl font-bold">{copy("Production")}</h1>
         </div>
         <div
@@ -182,7 +191,7 @@ export function ProductionStage({
         className="space-y-4 scroll-mt-40"
       >
         <h1 className="text-2xl font-bold">{copy("Production")}</h1>
-        <p className="text-sm text-zinc-400">{copy("No saved shots available for production yet.")}</p>
+        <p className="text-sm text-studio-400">{copy("No saved shots available for production yet.")}</p>
       </section>
     );
   }
@@ -223,15 +232,15 @@ export function ProductionStage({
       className="space-y-4 scroll-mt-40"
     >
       <div className="production-toolbar">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-studio-800 pb-3">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold">{copy("Production")}</h1>
-          <p className="text-xs text-zinc-400 font-mono">
+          <p className="text-xs text-studio-400 font-mono">
             {readyCount}/{matrixRows.length} {copy(" shots approved for assembly · ")}{totalDuration}s · 9:16
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" onClick={onGoToStory} className="text-xs h-8 border-zinc-700">
+          <Button type="button" variant="outline" onClick={onGoToStory} className="text-xs h-8 border-studio-700">
             {copy("← Story & Bible")}</Button>
         </div>
       </div>
@@ -266,8 +275,8 @@ export function ProductionStage({
             onClick={() => setFilter(item.id)}
             className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
               filter === item.id
-                ? 'border-amber-500/80 bg-amber-500/15 text-amber-200 font-medium'
-                : 'border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                ? 'border-cyan-400/50 bg-cyan-400/10 text-cyan-200 font-medium'
+                : 'border-studio-800 bg-studio-900/60 text-studio-400 hover:border-studio-700 hover:text-studio-200'
             }`}
           >
             {item.label}
@@ -278,21 +287,24 @@ export function ProductionStage({
       <div className="flex flex-wrap gap-2" role="group" aria-label={copy("Production view")}>
         <Button type="button" variant="outline" aria-pressed={view === 'NLE'} onClick={() => setView('NLE')}>{t('studio')}</Button>
         <Button type="button" variant="outline" aria-pressed={view === 'OVERVIEW'} onClick={() => setView('OVERVIEW')}>{t('overview')}</Button>
-        {view === 'NLE' && <Button type="button" variant="outline" className="xl:hidden" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(value => !value)}>{t('openScenes')}</Button>}
+        {view === 'NLE' && <Button type="button" variant="outline" ref={scenesTrigger} aria-controls="production-scenes" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(value => !value)}>{t('openScenes')}</Button>}
+        <Button type="button" variant="outline" className="md:hidden" ref={inspectorTrigger} aria-controls="production-shot-inspector" aria-expanded={inspectorVisible}
+          onClick={focusMobileInspector}>{copy("Show inspector")}</Button>
       </div>
       </div>
       <div className={view === 'NLE' ? 'nle-workspace' : 'grid items-start gap-5 min-[1100px]:grid-cols-[minmax(0,1fr)_22rem]'}>
         {view === 'NLE' ? <>
-          <aside className={`nle-drawer ${drawerOpen ? 'nle-drawer-open' : ''}`} aria-label={t('scenes')}>
+          <aside id="production-scenes" className={`nle-drawer ${drawerOpen ? 'nle-drawer-open' : ''}`} aria-label={t('scenes')}
+            onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); closeScenes(); } }}>
             <h2 className="mb-3 text-sm font-semibold">{t('scenes')}</h2>
             {content.scenes.map((scene, index) => <section key={scene.clientRef} className="mb-4 space-y-2">
-              <h3 className="text-xs font-medium text-zinc-400">{scene.title}</h3>
+              <h3 className="text-xs font-medium text-studio-400">{scene.title}</h3>
               {filteredRows.filter(row => row.sceneIndex === index).map(row => <button type="button" key={row.shotId}
-                aria-pressed={row.shotId === activeRow.shotId} onClick={() => { onSelectShot(row.shotId); setDrawerOpen(false); }}
-                className={`w-full rounded border p-3 text-left ${row.shotId === activeRow.shotId ? 'border-amber-500 bg-zinc-800' : 'border-zinc-800 bg-zinc-900'}`}>
+                aria-pressed={row.shotId === activeRow.shotId} onClick={() => { onSelectShot(row.shotId); closeScenes(); }}
+                className={`w-full rounded border p-3 text-left ${row.shotId === activeRow.shotId ? 'border-cyan-400/50 bg-studio-800' : 'border-studio-800 bg-studio-900'}`}>
                 <span className="flex justify-between text-sm"><span>S{String(row.flatIndex + 1).padStart(2, '0')}</span><span>{row.spec.durationSeconds}s</span></span>
-                <span className="mt-1 block line-clamp-2 text-xs text-zinc-400">{row.spec.prompt}</span>
-                <span className="mt-2 block text-xs text-zinc-300">{row.media.previewVideo?.review ?? row.media.latestVideoAttemptState ?? t('missing')}</span>
+                <span className="mt-1 block line-clamp-2 text-xs text-studio-400">{row.spec.prompt}</span>
+                <span className="mt-2 block text-xs text-studio-300">{row.media.previewVideo?.review ?? row.media.latestVideoAttemptState ?? t('missing')}</span>
               </button>)}
             </section>)}
           </aside>
@@ -318,6 +330,8 @@ export function ProductionStage({
           }}
         />}
         <ShotInspector
+          mobileOpen={inspectorVisible}
+          onClose={() => { setInspectorOpen(false); inspectorTrigger.current?.focus(); }}
           inspectorRef={inspectorRef}
           activeRow={activeRow}
           activeShotRev={activeShotRev}
