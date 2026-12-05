@@ -509,7 +509,7 @@ test('UI-04 (5-6): Dirty draft and selected shot survive Story -> Production -> 
   await approveFixtureStory(page);
 
   // Select Shot 3 and dirty Story draft
-  await story(page).getByRole('button', { name: /Shot 3/i }).click();
+  await story(page).getByRole('button', { name: 'Shot 3', exact: true }).click();
   const approvedPrompt = await story(page).getByLabel('Shot prompt', { exact: true }).inputValue();
   const duration = story(page).getByLabel('Duration seconds', { exact: true });
   const approvedDuration = Number(await duration.inputValue());
@@ -532,10 +532,10 @@ test('UI-04 (5-6): Dirty draft and selected shot survive Story -> Production -> 
 
   await page.getByTestId('pipeline-stepper').getByRole('button', { name: /Story & Bible/ }).click();
   await expect(story(page)).toBeVisible();
-  await expect(story(page).getByRole('button', { name: /Shot 5/i })).toHaveAttribute('aria-pressed', 'true');
+  await expect(story(page).getByRole('button', { name: 'Shot 5', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(story(page).getByRole('status').filter({ hasText: 'Unsaved changes' })).toBeVisible();
 
-  await story(page).getByRole('button', { name: /Shot 3/i }).click();
+  await story(page).getByRole('button', { name: 'Shot 3', exact: true }).click();
   await expect(story(page).getByLabel('Shot prompt', { exact: true })).toHaveValue('Unsaved draft surviving stage switch');
 });
 

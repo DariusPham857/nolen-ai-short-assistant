@@ -178,7 +178,6 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
   const [refError, setRefError] = useState<WorkspaceErrorValue | null>(null);
   const [bindSelections, setBindSelections] = useState<Record<string, string>>({});
   const [addShotPrompt, setAddShotPrompt] = useState<{ sceneIndex: number; angle: CameraAngle } | null>(null);
-  const [duplicateV1Angle, setDuplicateV1Angle] = useState<CameraAngle | null>(null);
   const [imagePreview, setImagePreview] = useState<GenerationPreviewResponse | null>(null);
   const [videoPreview, setVideoPreview] = useState<GenerationPreviewResponse | null>(null);
   const [previewError, setPreviewError] = useState<WorkspaceErrorValue | null>(null);
@@ -984,8 +983,6 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
     setBindSelections,
     addShotPrompt,
     setAddShotPrompt,
-    duplicateV1Angle,
-    setDuplicateV1Angle,
     imagePreview,
     videoPreview,
     previewError,

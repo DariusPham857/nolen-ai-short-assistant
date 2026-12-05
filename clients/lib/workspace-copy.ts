@@ -307,6 +307,8 @@ export const vietnameseWorkspaceCopy: Record<string, string> = {
 
 /** Only explicit interface templates are eligible for interpolation translation. */
 const dynamicCopy: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^Actions for Shot (\d+)$/, 'Thao tác cho shot $1'],
+  [/^Editing Scene (\d+) · Shot (\d+)$/, 'Đang sửa cảnh $1 · Shot $2'],
   [/^Total duration (.+)s must be 30–60s\.$/, 'Tổng thời lượng $1 giây phải nằm trong 30–60 giây.'],
   [/^Validation uses (.+); current ruleset requires (.+)\.$/, 'Kết quả kiểm tra dùng $1; bộ quy tắc hiện tại yêu cầu $2.'],
   [/^(\d+) blocking continuity\/structural finding\(s\) must be resolved or waived\.$/, '$1 lỗi chặn về tính liên tục/cấu trúc cần được xử lý hoặc chấp nhận ngoại lệ.'],
