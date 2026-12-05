@@ -37,6 +37,7 @@ import {
 } from '../../lib/production-stage';
 import type { LockCtx } from '../../lib/stage-lock';
 import { useBudget } from '../workstation/budget-context';
+import { useWorkspaceLocale } from '../workstation/workspace-locale';
 
 export { pickRateCardForMode, type ProductionLens, type ShotMediaSummary };
 
@@ -132,6 +133,7 @@ function findShotSelection(content: StoryContent | null, shotId: string | null) 
 /** Strangler state hook for StoryboardWorkspace; preserves optimistic locks, drafts, and retry identity. */
 export function useStoryboardState(filmId: string, stage: 'story' | 'production') {
   const router = useRouter();
+  const { copy } = useWorkspaceLocale();
   const { refresh: refreshBudget } = useBudget();
   const base = `/api/films/${filmId}`;
   const slot = storyStorageKey(filmId);
@@ -396,7 +398,7 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
       if (!response.ok) { setError(await readApiFailure(response)); return; }
       const current = filmDtoSchema.parse(await response.json());
       const basis = { brief: current.brief, durationTargetSeconds: current.durationTargetSeconds, aspectRatio: current.aspectRatio, styleNotes: current.styleNotes };
-      if (!window.confirm(`Review Film inputs before saving your existing story.\n\nBrief: ${basis.brief}\nDuration: ${basis.durationTargetSeconds}s\nAspect ratio: ${basis.aspectRatio}\nStyle: ${basis.styleNotes ?? 'None'}\n\nUse these inputs for this draft?`)) return;
+      if (!window.confirm(`${copy("Review Film inputs before saving your existing story.")}\n\n${copy("Brief")}: ${basis.brief}\n${copy("Duration")}: ${basis.durationTargetSeconds}s\n${copy("Aspect ratio")}: ${basis.aspectRatio}\n${copy("Style")}: ${basis.styleNotes ?? copy("None")}\n\n${copy("Use these inputs for this draft?")}`)) return;
       sessionStorage.setItem(`${slot}-draft`, JSON.stringify({ draftVersion: 1, ...token, content, proposalMeta, expectedFilmBasis: basis }));
       setFilm(current);
       setStoryBasis(basis);

@@ -2,6 +2,12 @@ import type { WorkspaceLocale } from './workspace-locale';
 
 /** Vietnamese UI copy keyed by its English source; user film content never enters this dictionary. */
 export const vietnameseWorkspaceCopy: Record<string, string> = {
+  'Review Film inputs before saving your existing story.': 'Kiểm tra thông tin phim trước khi lưu kịch bản hiện có.',
+  'Use these inputs for this draft?': 'Dùng thông tin này cho bản nháp?',
+  'Duration': 'Thời lượng',
+  'Aspect ratio': 'Tỷ lệ khung hình',
+  'Style': 'Phong cách',
+  'None': 'Không có',
   'Financial Core · G2': 'Quản lý ngân sách · G2',
   'Budget status': 'Tình trạng ngân sách',
   'Next: Story & Bible →': 'Tiếp: Kịch bản & Bible →',
