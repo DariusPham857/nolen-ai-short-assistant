@@ -1,3 +1,4 @@
+import { signInTestOperator } from './helpers/session';
 import { test, expect, type Cookie } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { approveStoryViaDialog } from './helpers/dialogs';
@@ -5,10 +6,11 @@ import { approveStoryViaDialog } from './helpers/dialogs';
 let filmId: string;
 let cookies: Cookie[];
 test.beforeAll(async ({ browser }) => {
+  test.setTimeout(90000);
   const context = await browser.newContext();
   const page = await context.newPage();
-  const login = await page.request.post('/api/operator/session', { headers: { Origin: 'http://127.0.0.1:3000' }, data: { token: 'test-only-operator-token-32-bytes-minimum' } });
-  expect(login.ok()).toBe(true);
+  const login = await signInTestOperator(page.request);
+  expect(login.status()).toBe(204);
   cookies = await context.cookies();
   const created = await page.request.post('/api/films', { headers: { Origin: 'http://127.0.0.1:3000', 'Idempotency-Key': randomUUID() }, data: { title: 'Neon presentation fixture', brief: 'The Last Light', budgetLimitUsdMicros: '10000000', durationTargetSeconds: 45, aspectRatio: '9:16' } });
   expect(created.status()).toBe(201);

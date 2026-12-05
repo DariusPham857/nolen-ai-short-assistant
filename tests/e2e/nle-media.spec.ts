@@ -1,3 +1,4 @@
+import { signInTestOperator } from './helpers/session';
 import { loadFixtureProposal } from './helpers/dialogs';
 import { test, expect, type Cookie } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -12,11 +13,11 @@ const video = readFileSync('servers/fixtures/replay-pack-v1/videos/default-runwa
 const image = readFileSync('servers/fixtures/replay-pack-v1/images/default-gemini-image-9-16.png');
 
 test.beforeAll(async ({ browser }) => {
+  test.setTimeout(90000);
   const context = await browser.newContext();
   const page = await context.newPage();
-  const login = await page.request.post('/api/operator/session', { headers: { Origin: 'http://127.0.0.1:3000' },
-    data: { token: 'test-only-operator-token-32-bytes-minimum' } });
-  expect(login.ok()).toBe(true);
+  const login = await signInTestOperator(page.request);
+  expect(login.status()).toBe(204);
   cookies = await context.cookies();
   const response = await page.request.post('/api/films', {
     headers: { Origin: 'http://127.0.0.1:3000', 'Idempotency-Key': randomUUID() },

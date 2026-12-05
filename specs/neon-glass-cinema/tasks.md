@@ -1,6 +1,6 @@
 # Neon Glass Cinema — verification and handoff
 
-Status: IMPLEMENTED — local checks PASS; draft PR delivery, with remote CI reported separately.
+Status: CI FIX IMPLEMENTED — cooldown unit/type/lint checks PASS; continuous and remote run results are tracked on PR #38.
 Source: [approved spec](spec.md), [workflow](../../.agents/rules/plan-breakdown-handoff.md), [ENG-DEC-002](../../docs/development/ENG-DEC-002.md).
 
 ## Tasks
@@ -108,3 +108,14 @@ The automatic general design-system query suggested a marketing-page pattern and
 Read-only review checked the final diff, controller callbacks, state/financial boundaries, CSS fallback, local font licenses and export contents. No backend, dependency or unrelated source change; no remaining BLOCK/CONTAIN findings and no new debt exception. Existing architecture/C4 stays unchanged. Roll back by reverting the feature commit; old Vercel v2 preview remains available. Application source stays localhost-only. Prototype intentionally contains no real API/database/media and labels all sample approvals/validation as simulated. No paid provider inference or LIVE acceptance was performed.
 
 See [before/after review](../../docs/design/neon-glass-cinema/README.md). Remote PR/CI status is separate from these local results; next dependency is owner design review and normal PR merge.
+
+## CI repair — operator-session cooldown
+Status: IN PROGRESS. REQUIRED test-setup correction, R1; production auth/financial behavior is unchanged. Both initial Film jobs on 8d43121 reached E2E with 60 PASS, then NLE beforeAll asserted login.ok() against HTTP 429; PR trace response Retry-After was 29 seconds. Four tests were skipped by that failed setup. Per-suite local web resets masked the cumulative login limiter. Acceptance: bounded test-only retry after the server's cooldown, no retry for 401/other failures, and one uninterrupted E2E run without resetting web between suites; push and confirm remote CI.
+
+CI repair RED: node --test clients/scripts/e2e-session.test.mjs failed 3 cases against direct-login behavior: 429 !== 204 after the advertised cooldown, 1 !== 2 attempts for bounded retry, and missing malformed-header rejection. Invalid-credential/non-throttle test passed. This isolates test setup, with no change to production limiter or test assertions about application behavior.
+
+CI repair GREEN: 4/4 focused cooldown tests and 44/44 client/setup unit tests PASS. Helper is used by NLE media, NLE workspace and Neon workspace setup; setup timeouts allow the existing 60-second limiter window. Production auth remains unchanged. At the fix commit, the uninterrupted 65-case browser run and fresh remote jobs are running/pending; their final results are recorded in PR #38, not inferred from prior per-suite reset results.
+
+Source ownership: [session helper](../../tests/e2e/helpers/session.ts) owns bounded test-only cooldown handling; [unit regression](../../clients/scripts/e2e-session.test.mjs) owns mocked-time positive, negative and bounded-retry coverage. The three NLE beforeAll callers allow 90 seconds and still require an actual HTTP 204. No API, application or workflow guardrail changed.
+
+Failed remote evidence: [pull_request job](https://github.com/DariusPham857/nolen-ai-short-assistant/actions/runs/47514635850/job/145657343785) and [push job](https://github.com/DariusPham857/nolen-ai-short-assistant/actions/runs/47514543571/job/145657041710). Trace response: operator/session HTTP 429, Retry-After 29. Read-only review confirms one retry only, no retries for 401/403/500, and no production auth changes.
