@@ -401,7 +401,11 @@ test('UI-AT-07: collapsible Story and Bible preserves drafts and supports keyboa
   await page.keyboard.press('Space');
   await expect(section('script')).not.toHaveAttribute('open', '');
   await page.keyboard.press('Tab');
-  await expect(section('narrative').locator('summary')).toBeFocused();
+  // Script now precedes Scene/Shot editing in the left pane.
+  await expect(page.getByLabel('Scene 1 title', { exact: true })).toBeFocused();
+  await section('narrative').locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(section('narrative')).toHaveAttribute('open', '');
   await scriptToggle.focus(); await page.keyboard.press('Enter');
   await page.getByLabel('Script', { exact: true }).fill('Unsaved script survives collapse');
   await scriptToggle.click(); await scriptToggle.click();

@@ -1,4 +1,7 @@
 'use client';
+import type { WorkspaceErrorValue } from '../../lib/api';
+import { WorkspaceError } from '../workstation/workspace-error';
+import { useWorkspaceLocale } from '../workstation/workspace-locale';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   createShotSpecV2,
@@ -79,7 +82,7 @@ export interface StoryStageProps {
   board: Storyboard | null;
   content: StoryContent | null;
   budget: string;
-  error: string;
+  error: WorkspaceErrorValue;
   setError: (v: string) => void;
   busy: boolean;
   dirty: boolean;
@@ -103,7 +106,7 @@ export interface StoryStageProps {
   setRefRightsConfirmed: (v: boolean) => void;
   setRefFile: (f: File | null) => void;
   refUploading: boolean;
-  refError: string | null;
+  refError: WorkspaceErrorValue | null;
   bindSelections: Record<string, string>;
   setBindSelections: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   addShotPrompt: { sceneIndex: number; angle: CameraAngle } | null;
@@ -189,6 +192,7 @@ export function StoryStage({
   onBindReference,
   onGoToProduction,
 }: StoryStageProps) {
+  const { copy } = useWorkspaceLocale();
   const shotInspectorId = useId();
   const entityIdPrefix = useId();
   const shotInspectorRef = useRef<HTMLHeadingElement>(null);
@@ -258,41 +262,39 @@ export function StoryStage({
       : [];
 
   return (
-    <section aria-label="Story & Bible" data-story-workspace id="story-top" className="space-y-4">
+    <section aria-label={copy("Story & Bible")} data-story-workspace id="story-top" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-3">
-        <h1 className="text-2xl font-bold">Story Planning</h1>
+        <h1 className="text-2xl font-bold">{copy("Story Planning")}</h1>
         <div className="flex flex-wrap gap-4 text-sm items-center">
           <span
             data-testid="story-state"
             className="rounded border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-xs font-medium"
           >
-            {historical ? 'History · ' : ''}
-            {board?.revision?.state ?? 'No plan'}
+            {historical ? copy("History · ") : ''}
+            {board?.revision?.state ?? copy("No plan")}
           </span>
           <span className="font-mono">
             {total}s · {flatShots.length} shots · 9:16
           </span>
-          {budget && <span className="font-mono text-zinc-400">Budget limit: ${formatMicros(budget)}</span>}
+          {budget && <span className="font-mono text-zinc-400">{copy("Budget limit: $")}{formatMicros(budget)}</span>}
           <span role="status" className="text-zinc-400">
-            {pending ? 'Uncertain / pending' : dirty ? 'Unsaved changes' : 'Saved'}
+            {pending ? copy("Uncertain / pending") : dirty ? copy("Unsaved changes") : 'Saved'}
           </span>
         </div>
       </div>
 
       {error && (
         <p role="alert" className="text-rose-300">
-          {error}
+          <WorkspaceError value={error} />
         </p>
       )}
 
       {(pending || storageBlocked) && (
         <div className="flex gap-3">
           <Button disabled={busy || !pending} onClick={onRetryPending}>
-            Retry same request
-          </Button>
+            {copy("Retry same request")}</Button>
           <Button variant="outline" onClick={onDiscardStory}>
-            Discard local state
-          </Button>
+            {copy("Discard local state")}</Button>
         </div>
       )}
 
@@ -302,15 +304,13 @@ export function StoryStage({
         className="flex flex-wrap items-center gap-3 rounded-lg border border-zinc-800 bg-zinc-900/50 p-3"
       >
         <div className="flex flex-wrap items-center gap-2 pr-3 border-r border-zinc-800">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">1. Plan</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{copy("1. Plan")}</span>
           {!content && (
             <Button disabled={disabled} onClick={onStartManualPlan}>
-              Start manual plan
-            </Button>
+              {copy("Start manual plan")}</Button>
           )}
           <Button variant="outline" disabled={disabled || dirty} onClick={() => void onRequestProposal('FIXTURE')}>
-            Load 45s fixture proposal
-          </Button>
+            {copy("Load 45s fixture proposal")}</Button>
           <Button
             variant="outline"
             disabled={disabled || dirty}
@@ -318,38 +318,33 @@ export function StoryStage({
             className="inline-flex items-center gap-1.5"
           >
             <SparklesIcon className="size-3.5 text-amber-400" />
-            <span>Generate story with Gemini</span>
+            <span>{copy("Generate story with Gemini")}</span>
           </Button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 pr-3 border-r border-zinc-800">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">2. Revision</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{copy("2. Revision")}</span>
           <Button
             variant={dirty ? 'default' : 'outline'}
             disabled={disabled || !dirty || !content}
             onClick={onSaveRevision}
           >
-            Save new revision
-          </Button>
+            {copy("Save new revision")}</Button>
           <Button variant="outline" disabled={busy || Boolean(pending)} onClick={onReloadRevision}>
-            Reload current revision
-          </Button>
+            {copy("Reload current revision")}</Button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">3. Gate 1</span>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{copy("3. Gate 1")}</span>
           <Button variant="outline" disabled={disabled || dirty || !board?.active} onClick={() => void onValidateStory()}>
-            Validate story
-          </Button>
+            {copy("Validate story")}</Button>
           {board?.active?.state === 'DRAFT' && (
             <Button disabled={disabled || dirty} onClick={onMarkPlanned}>
-              Mark planned
-            </Button>
+              {copy("Mark planned")}</Button>
           )}
           {board?.active?.state === 'PLANNED' && (
             <Button disabled={disabled || dirty} onClick={onSubmitReview}>
-              Submit for review
-            </Button>
+              {copy("Submit for review")}</Button>
           )}
           {board?.active?.state === 'IN_REVIEW' && (
             <Button
@@ -358,32 +353,28 @@ export function StoryStage({
               onClick={onApproveStory}
               className="h-11"
             >
-              Approve story
-            </Button>
+              {copy("Approve story")}</Button>
           )}
           {board?.active?.state === 'APPROVED' && !historical && (
             <Button type="button" onClick={onGoToProduction} className="h-11">
-              Go to Production →
-            </Button>
+              {copy("Go to Production →")}</Button>
           )}
         </div>
 
         {dirty && !disabled && (
           <p role="status" className="w-full text-xs text-amber-300 pt-1 border-t border-zinc-800/70">
-            Unsaved edits active — click Save new revision before validating or advancing Gate 1.
-          </p>
+            {copy("Unsaved edits active — click Save new revision before validating or advancing Gate 1.")}</p>
         )}
         {board?.active?.state === 'IN_REVIEW' && !dirty && !gate1.canApprove && gate1.blockingReasons.length > 0 && (
           <p role="status" className="w-full text-xs text-rose-300 pt-1 border-t border-zinc-800/70">
-            Gate 1 blocked: {gate1.blockingReasons[0]}
+            {copy("Gate 1 blocked: ")}{gate1.blockingReasons[0]}
           </p>
         )}
       </div>
 
       {proposalMeta?.provenance.source === 'FIXTURE' && (
         <p className="text-sm text-amber-300">
-          FIXTURE proposal — The Last Light, 45s / 8 shots. No LIVE AI inference. Review before saving.
-        </p>
+          {copy("FIXTURE proposal — The Last Light, 45s / 8 shots. No LIVE AI inference. Review before saving.")}</p>
       )}
       {proposalMeta?.provenance.source === 'LIVE_LLM' && (
         <div
@@ -391,14 +382,12 @@ export function StoryStage({
           className="rounded border border-sky-800 bg-sky-950/40 p-3 text-sm text-sky-200 space-y-2"
         >
           <p>
-            LIVE_LLM proposal · {proposalMeta.provenance.model} · liveInference: true. Review, edit, and save before
-            story approval.
-          </p>
+            LIVE_LLM proposal · {proposalMeta.provenance.model} {copy(" · liveInference: true. Review, edit, and save before story approval.")}</p>
           {proposalMeta.findings.length > 0 && (
             <div className="text-xs space-y-1">
               <p className="font-semibold text-amber-300">
-                Proposal continuity findings ({proposalMeta.findings.length})
-                {proposalMeta.findingsStale ? ' · stale (edited since proposal)' : ''}:
+                {copy("Proposal continuity findings (")}{proposalMeta.findings.length})
+                {proposalMeta.findingsStale ? copy(" · stale (edited since proposal)") : ''}:
               </p>
               <ul className="list-disc pl-5 space-y-0.5 text-zinc-300">
                 {proposalMeta.findings.map(f => (
@@ -429,12 +418,24 @@ export function StoryStage({
       />
 
       {content && (
-        <fieldset className="grid min-w-0 gap-6 xl:grid-cols-[220px_minmax(0,1fr)_minmax(280px,1fr)]">
-          <legend className="sr-only">Storyboard editor</legend>
+        <fieldset className="story-authoring-grid grid min-w-0 gap-6">
+          <legend className="sr-only">{copy("Storyboard editor")}</legend>
 
           {/* Left Pane: Scene & Shot Tree */}
-          <aside className="space-y-4 border-r border-zinc-800 pr-4"><fieldset disabled={disabled} className="min-w-0 space-y-4">
-            <h2 className="font-semibold">Scenes and shots</h2>
+          <aside className="story-scenes min-w-0 space-y-4"><fieldset disabled={disabled} className="min-w-0 space-y-4">
+            <StorySection sectionKey="script" title={copy("Script")} open={openSections.script} onOpenChange={open => setSectionOpen('script', open)} preview={content.script} disabled={disabled}>
+              <Field
+                label={copy("Script")}
+                value={content.script}
+                onChange={v =>
+                  onEdit(c => {
+                    c.script = v;
+                  })
+                }
+                multiline
+              />
+            </StorySection>
+            <h2 className="font-semibold">{copy("Scenes and shots")}</h2>
             {content.scenes.map((scene, si) => (
               <section key={scene.clientRef} data-testid="story-scene-card"
                 className="min-w-0 space-y-3 rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
@@ -445,7 +446,7 @@ export function StoryStage({
                   </p>
                 </header>
                 <Field
-                  label={`Scene ${si + 1} title`}
+                  label={copy(`Scene ${si + 1} title`)}
                   value={scene.title}
                   onChange={v =>
                     onEdit(c => {
@@ -468,13 +469,11 @@ export function StoryStage({
                   })}
                 </ul>
                 <Button variant="outline" onClick={() => setAddShotPrompt({ sceneIndex: si, angle: 'EYE_LEVEL' })}>
-                  Add shot
-                </Button>
+                  {copy("Add shot")}</Button>
                 {addShotPrompt && addShotPrompt.sceneIndex === si && (
                   <div className="space-y-2 rounded border border-amber-700/60 bg-zinc-900/70 p-2 text-xs">
                     <label className="block">
-                      New shot camera angle
-                      <select
+                      {copy("New shot camera angle")}<select
                         className={inputClass}
                         value={addShotPrompt.angle}
                         onChange={e => setAddShotPrompt({ ...addShotPrompt, angle: e.target.value as CameraAngle })}
@@ -507,11 +506,9 @@ export function StoryStage({
                           setAddShotPrompt(null);
                         }}
                       >
-                        Confirm add shot
-                      </Button>
+                        {copy("Confirm add shot")}</Button>
                       <Button type="button" variant="outline" onClick={() => setAddShotPrompt(null)}>
-                        Cancel
-                      </Button>
+                        {copy("Cancel")}</Button>
                     </div>
                   </div>
                 )}
@@ -525,8 +522,7 @@ export function StoryStage({
                     setSelected({ scene: 0, shot: 0 });
                   }}
                 >
-                  Remove scene
-                </Button>
+                  {copy("Remove scene")}</Button>
                 <Button
                   variant="outline"
                   disabled={si === 0}
@@ -537,8 +533,7 @@ export function StoryStage({
                     setSelected({ scene: 0, shot: 0 });
                   }}
                 >
-                  Move scene up
-                </Button>
+                  {copy("Move scene up")}</Button>
                 <Button
                   variant="outline"
                   disabled={si === content.scenes.length - 1}
@@ -549,8 +544,7 @@ export function StoryStage({
                     setSelected({ scene: 0, shot: 0 });
                   }}
                 >
-                  Move scene down
-                </Button>
+                  {copy("Move scene down")}</Button>
               </section>
             ))}
             <Button
@@ -565,31 +559,19 @@ export function StoryStage({
                 })
               }
             >
-              Add scene
-            </Button>
+              {copy("Add scene")}</Button>
           </fieldset></aside>
 
           {/* Center Pane: Script & 5-Group Story Bible */}
-          <section aria-label="Script and Story Bible" className="space-y-6 min-w-0">
+          <section aria-label={copy("Script and Story Bible")} className="story-bible space-y-6 min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold">Script &amp; Bible</h2>
+              <h2 className="text-base font-semibold">{copy("Script & Bible")}</h2>
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" onClick={() => setOpenSections(allStorySections(true))}>Expand all</Button>
-                <Button type="button" variant="outline" onClick={() => setOpenSections(allStorySections(false))}>Collapse all</Button>
+                <Button type="button" variant="outline" onClick={() => setOpenSections(allStorySections(true))}>{copy("Expand all")}</Button>
+                <Button type="button" variant="outline" onClick={() => setOpenSections(allStorySections(false))}>{copy("Collapse all")}</Button>
               </div>
             </div>
-            <StorySection sectionKey="script" title="Script" open={openSections.script} onOpenChange={open => setSectionOpen('script', open)} preview={content.script} disabled={disabled}>
-              <Field
-                label="Script"
-                value={content.script}
-                onChange={v =>
-                  onEdit(c => {
-                    c.script = v;
-                  })
-                }
-                multiline
-              />
-            </StorySection>
+
             <StoryBiblePanel
               disabled={disabled}
               storyBible={content.storyBible}
@@ -625,13 +607,13 @@ export function StoryStage({
           </section>
 
           {/* Right Pane: Shot Inspector, Continuity Strip & Slotted Production Panel */}
-          <aside className="space-y-4 min-w-0"><fieldset disabled={disabled} className="min-w-0 space-y-4">
+          <aside className="story-shot-editor space-y-4 min-w-0"><fieldset disabled={disabled} className="min-w-0 space-y-4">
             <h2 id={shotInspectorId} ref={shotInspectorRef} tabIndex={-1}
-              className="scroll-mt-56 rounded font-semibold focus-visible:outline-2 focus-visible:outline-amber-400">Shot inspector</h2>
+              className="scroll-mt-56 rounded font-semibold focus-visible:outline-2 focus-visible:outline-amber-400">{copy("Shot inspector")}</h2>
             {shot && (
               <>
                 <Field
-                  label="Shot prompt"
+                  label={copy("Shot prompt")}
                   value={shot.spec.prompt}
                   onChange={v =>
                     onUpdateShot(s => {
@@ -641,7 +623,7 @@ export function StoryStage({
                   multiline
                 />
                 <Field
-                  label="Negative prompt"
+                  label={copy("Negative prompt")}
                   value={shot.spec.negativePrompt}
                   onChange={v =>
                     onUpdateShot(s => {
@@ -651,8 +633,7 @@ export function StoryStage({
                   multiline
                 />
                 <label className="block text-sm">
-                  Duration seconds
-                  <input
+                  {copy("Duration seconds")}<input
                     className={inputClass}
                     type="number"
                     min={1}
@@ -666,8 +647,7 @@ export function StoryStage({
                   />
                 </label>
                 <label className="block text-sm">
-                  Shot type
-                  <select
+                  {copy("Shot type")}<select
                     className={inputClass}
                     value={shot.spec.shotType}
                     onChange={e =>
@@ -685,8 +665,7 @@ export function StoryStage({
                 </label>
                 <div className="block text-sm">
                   <label htmlFor="shot-camera-angle" className="block text-sm">
-                    Camera angle
-                  </label>
+                    {copy("Camera angle")}</label>
                   <select
                     id="shot-camera-angle"
                     className={inputClass}
@@ -707,7 +686,7 @@ export function StoryStage({
                       });
                     }}
                   >
-                    {shot.spec.schemaVersion === '1' && <option value="">Unspecified — legacy</option>}
+                    {shot.spec.schemaVersion === '1' && <option value="">{copy("Unspecified — legacy")}</option>}
                     {CAMERA_ANGLES.map(a => (
                       <option key={a} value={a}>
                         {a}
@@ -716,7 +695,7 @@ export function StoryStage({
                   </select>
                 </div>
                 <Field
-                  label="Camera framing"
+                  label={copy("Camera framing")}
                   value={shot.spec.camera.framing}
                   onChange={v =>
                     onUpdateShot(s => {
@@ -725,7 +704,7 @@ export function StoryStage({
                   }
                 />
                 <Field
-                  label="Camera movement"
+                  label={copy("Camera movement")}
                   value={shot.spec.camera.movement}
                   onChange={v =>
                     onUpdateShot(s => {
@@ -765,7 +744,7 @@ export function StoryStage({
                 })}
 
                 <p className="text-xs text-zinc-400">
-                  Keyframe: {shotRev?.policy.effectiveRequirement ?? 'Classified on save'}
+                  Keyframe: {shotRev?.policy.effectiveRequirement ?? copy("Classified on save")}
                 </p>
 
                 <label className="block text-sm">
@@ -780,13 +759,11 @@ export function StoryStage({
                       })
                     }
                   />{' '}
-                  Explicit keyframe policy override (acknowledge risk)
-                </label>
+                  {copy("Explicit keyframe policy override (acknowledge risk)")}</label>
                 {shot.spec.keyframeOverride && (
                   <>
                     <label className="block text-sm">
-                      Override requirement
-                      <select
+                      {copy("Override requirement")}<select
                         className={inputClass}
                         value={shot.spec.keyframeOverride.requirement}
                         onChange={e =>
@@ -801,7 +778,7 @@ export function StoryStage({
                       </select>
                     </label>
                     <Field
-                      label="Override reason"
+                      label={copy("Override reason")}
                       value={shot.spec.keyframeOverride.reason}
                       onChange={v =>
                         onUpdateShot(s => {
@@ -827,7 +804,7 @@ export function StoryStage({
                   }
                 />
 
-                <h3 className="font-semibold">Intentional transition from preceding shot</h3>
+                <h3 className="font-semibold">{copy("Intentional transition from preceding shot")}</h3>
                 {(['wardrobe', 'heldProps', 'pose', 'location', 'lighting', 'props'] as const).map(field => (
                   <div key={field}>
                     <label className="text-sm">
@@ -842,8 +819,7 @@ export function StoryStage({
                           })
                         }
                       />{' '}
-                      Intentional {field} change
-                    </label>
+                      {copy("Intentional ")}{field} {copy(" change")}</label>
                     {shot.spec.intendedTransitions.find(t => t.field === field) && (
                       <Field
                         label={`${field} transition reason`}
@@ -860,7 +836,7 @@ export function StoryStage({
 
                 {(['start', 'end'] as const).map(side => (
                   <section key={side} className="space-y-2 border-t border-zinc-800 pt-3">
-                    <h3 className="font-semibold">Continuity {side}</h3>
+                    <h3 className="font-semibold">{copy("Continuity ")}{side}</h3>
                     <Field
                       label={`${side} lighting`}
                       value={shot.spec.continuity[side].lighting}
@@ -871,7 +847,7 @@ export function StoryStage({
                       }
                     />
                     <p className="text-sm text-zinc-400">
-                      Location:{' '}
+                      {copy("Location:")}{' '}
                       {content.storyBible.locations.find(d => d.id === shot.spec.locationId)?.name ??
                         shot.spec.locationId}
                     </p>
@@ -888,7 +864,7 @@ export function StoryStage({
                             })
                           }
                         />{' '}
-                        {side} prop: {p.name}
+                        {side} {copy(" prop: ")}{p.name}
                       </label>
                     ))}
                     {shot.spec.continuity[side].characterStates.map((c, ci) => (
@@ -906,8 +882,7 @@ export function StoryStage({
                           }
                         />
                         <label className="block text-sm">
-                          {side} wardrobe
-                          <select
+                          {side} {copy(" wardrobe")}<select
                             className={inputClass}
                             value={c.wardrobeId}
                             onChange={e =>
@@ -937,7 +912,7 @@ export function StoryStage({
                                 })
                               }
                             />{' '}
-                            {side} held: {p.name}
+                            {side} {copy(" held: ")}{p.name}
                           </label>
                         ))}
                       </div>
@@ -945,7 +920,7 @@ export function StoryStage({
                   </section>
                 ))}
 
-                <h3 className="font-semibold">On-screen characters</h3>
+                <h3 className="font-semibold">{copy("On-screen characters")}</h3>
                 {content.storyBible.characters.map(character => (
                   <label className="block text-sm" key={character.id}>
                     <input
@@ -997,8 +972,7 @@ export function StoryStage({
                       setSelected(s => ({ ...s, shot: s.shot - 1 }));
                     }}
                   >
-                    Move shot up
-                  </Button>
+                    {copy("Move shot up")}</Button>
                   <Button
                     variant="outline"
                     disabled={selected.shot === content.scenes[selected.scene].shots.length - 1}
@@ -1010,8 +984,7 @@ export function StoryStage({
                       setSelected(s => ({ ...s, shot: s.shot + 1 }));
                     }}
                   >
-                    Move shot down
-                  </Button>
+                    {copy("Move shot down")}</Button>
                   <Button
                     variant="outline"
                     onClick={() => {
@@ -1027,13 +1000,11 @@ export function StoryStage({
                       });
                     }}
                   >
-                    Duplicate shot
-                  </Button>
+                    {copy("Duplicate shot")}</Button>
                   {duplicateV1Angle && shot.spec.schemaVersion === '1' && (
                     <div className="w-full space-y-2 rounded border border-amber-700/60 bg-zinc-900/70 p-2 text-xs">
                       <label className="block">
-                        Select camera angle to duplicate legacy shot
-                        <select
+                        {copy("Select camera angle to duplicate legacy shot")}<select
                           className={inputClass}
                           value={duplicateV1Angle}
                           onChange={e => setDuplicateV1Angle(e.target.value as CameraAngle)}
@@ -1066,11 +1037,9 @@ export function StoryStage({
                             setDuplicateV1Angle(null);
                           }}
                         >
-                          Confirm duplicate
-                        </Button>
+                          {copy("Confirm duplicate")}</Button>
                         <Button type="button" variant="outline" onClick={() => setDuplicateV1Angle(null)}>
-                          Cancel
-                        </Button>
+                          {copy("Cancel")}</Button>
                       </div>
                     </div>
                   )}
@@ -1084,13 +1053,11 @@ export function StoryStage({
                       setSelected(s => ({ ...s, shot: 0 }));
                     }}
                   >
-                    Remove shot
-                  </Button>
+                    {copy("Remove shot")}</Button>
                 </div>
                 {content.scenes.length > 1 && (
                   <label className="block text-sm">
-                    Move to scene
-                    <select
+                    {copy("Move to scene")}<select
                       className={inputClass}
                       value={selected.scene}
                       onChange={e => {
@@ -1117,7 +1084,7 @@ export function StoryStage({
       )}
 
       <section className="border-t border-zinc-800 py-5">
-        <h2 className="font-semibold mb-3">Revision history</h2>
+        <h2 className="font-semibold mb-3">{copy("Revision history")}</h2>
         <div className="flex gap-2 flex-wrap">
           {board?.history.map(r => (
             <Button

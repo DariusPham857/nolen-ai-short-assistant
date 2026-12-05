@@ -1,4 +1,6 @@
 'use client';
+import { WorkspaceError } from './workspace-error';
+import { useWorkspaceLocale } from './workspace-locale';
 import Link from 'next/link';
 import { formatSignedUsd } from '../../lib/format-usd';
 import { computeBudgetSegments } from '../../lib/stage-lock';
@@ -7,6 +9,7 @@ import { AlertTriangleIcon, WalletIcon } from './icons';
 
 /** Pinned integer-micros budget bar across production workstation screens (DESIGN.md §4.1). */
 export function PinnedBudgetBar({ filmId }: { filmId: string }) {
+  const { copy } = useWorkspaceLocale();
   const { snapshot, loading, error } = useBudget();
 
   if (loading && !snapshot) {
@@ -14,7 +17,7 @@ export function PinnedBudgetBar({ filmId }: { filmId: string }) {
       <div
         data-testid="budget-bar"
         className="h-9 animate-pulse rounded border border-zinc-800 bg-zinc-900/70"
-        aria-label="Loading budget projection"
+        aria-label={copy("Loading budget projection")}
       />
     );
   }
@@ -27,11 +30,10 @@ export function PinnedBudgetBar({ filmId }: { filmId: string }) {
       >
         <span className="inline-flex items-center gap-1.5">
           <WalletIcon className="size-3.5 text-zinc-500" />
-          <span>{error || 'Budget snapshot unavailable'}</span>
+          <span><WorkspaceError value={error || copy("Budget snapshot unavailable")} /></span>
         </span>
         <Link href={`/films/${filmId}/budget`} className="text-amber-300 hover:underline">
-          Open budget
-        </Link>
+          {copy("Open budget")}</Link>
       </div>
     );
   }
@@ -53,24 +55,22 @@ export function PinnedBudgetBar({ filmId }: { filmId: string }) {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px]">
           <span className="inline-flex items-center gap-1.5 font-sans text-zinc-400">
             <WalletIcon className="size-3.5 text-zinc-400" />
-            <span>Budget</span>
+            <span>{copy("Budget")}</span>
           </span>
           <span className="text-emerald-300">
-            Spent {formatSignedUsd(snapshot.actualSpentUsdMicros)}
+            {copy("Spent ")}{formatSignedUsd(snapshot.actualSpentUsdMicros)}
           </span>
           <span className="text-amber-300">
-            Reserved {formatSignedUsd(snapshot.reservedOpenUsdMicros)}
+            {copy("Reserved ")}{formatSignedUsd(snapshot.reservedOpenUsdMicros)}
           </span>
-          {snapshot.pendingLiabilityUsdMicros !== '0' && (
-            <span className="text-amber-200">
-              Pending {formatSignedUsd(snapshot.pendingLiabilityUsdMicros)}
-            </span>
-          )}
+          <span className="text-amber-200">
+            {copy("Pending ")}{formatSignedUsd(snapshot.pendingLiabilityUsdMicros)}
+          </span>
           <span className={seg.overBudget ? 'text-rose-300 font-semibold' : 'text-zinc-300'}>
-            Available {formatSignedUsd(snapshot.availableUsdMicros)}
+            {copy("Available ")}{formatSignedUsd(snapshot.availableUsdMicros)}
           </span>
           <span className="text-zinc-500">
-            Limit {formatSignedUsd(snapshot.budgetLimitUsdMicros)}
+            {copy("Limit ")}{formatSignedUsd(snapshot.budgetLimitUsdMicros)}
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -80,7 +80,7 @@ export function PinnedBudgetBar({ filmId }: { filmId: string }) {
               className="inline-flex items-center gap-1 rounded border border-rose-600/80 bg-rose-950/80 px-2 py-0.5 font-medium text-rose-200 hover:bg-rose-900/60"
             >
               <AlertTriangleIcon className="size-3.5" />
-              <span>Over budget ({formatSignedUsd(snapshot.headroomUsdMicros)}) · Increase Budget</span>
+              <span>{copy("Over budget (")}{formatSignedUsd(snapshot.headroomUsdMicros)}{copy(") · Increase Budget")}</span>
             </Link>
           ) : snapshot.warning ? (
             <Link
@@ -88,12 +88,11 @@ export function PinnedBudgetBar({ filmId }: { filmId: string }) {
               className="inline-flex items-center gap-1 rounded border border-amber-600/70 bg-amber-950/70 px-2 py-0.5 text-amber-200 hover:bg-amber-900/50"
             >
               <AlertTriangleIcon className="size-3.5" />
-              <span>80%+ committed · Adjust budget</span>
+              <span>{copy("80%+ committed · Adjust budget")}</span>
             </Link>
           ) : (
             <Link href={`/films/${filmId}/budget`} className="text-zinc-400 hover:text-amber-300 hover:underline">
-              Adjust budget
-            </Link>
+              {copy("Adjust budget")}</Link>
           )}
         </div>
       </div>
@@ -101,7 +100,7 @@ export function PinnedBudgetBar({ filmId }: { filmId: string }) {
       <div
         className="flex h-1.5 w-full overflow-hidden rounded-full bg-zinc-800"
         role="img"
-        aria-label={`Budget bar: Spent ${formatSignedUsd(snapshot.actualSpentUsdMicros)}, Reserved ${formatSignedUsd(snapshot.reservedOpenUsdMicros)}, Available ${formatSignedUsd(snapshot.availableUsdMicros)}`}
+        aria-label={`${copy('Budget')}: ${copy('Spent')} ${formatSignedUsd(snapshot.actualSpentUsdMicros)}, ${copy('Reserved')} ${formatSignedUsd(snapshot.reservedOpenUsdMicros)}, ${copy('Pending')} ${formatSignedUsd(snapshot.pendingLiabilityUsdMicros)}, ${copy('Available')} ${formatSignedUsd(snapshot.availableUsdMicros)}`}
       >
         {seg.spentPct > 0 && (
           <div className="h-full bg-emerald-500 transition-all" style={{ width: `${seg.spentPct}%` }} />

@@ -75,6 +75,7 @@ test('LP-AT-07 / UI-06: approve a REPLAY keyframe and local video at 390px with 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: testInfo.outputPath('02-production.png') });
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
   const firstShot = production(page).locator('[data-testid^="matrix-row-"]').first();
   await firstShot.getByRole('button', { name: 'Go to Keyframe', exact: true }).click();
   const inspector = production(page).getByTestId('production-inspector');

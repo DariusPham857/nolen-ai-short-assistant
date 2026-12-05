@@ -1,4 +1,5 @@
 'use client';
+import { useWorkspaceLocale } from '../workstation/workspace-locale';
 import type { ContinuityDiffRow } from '../../lib/gate1';
 import { Button } from '../ui/button';
 
@@ -19,14 +20,14 @@ export function ContinuityStrip({
   disabled,
   onSyncFromPreviousEnd,
 }: ContinuityStripProps) {
+  const { copy } = useWorkspaceLocale();
   if (flatShotIndex === 0) {
     return (
       <div
         data-testid="continuity-strip"
         className="rounded border border-zinc-800 bg-zinc-900/50 px-3 py-2 text-xs text-zinc-400"
       >
-        Opening Shot 1 · Establishes baseline location, lighting, and character state for Shot 2.
-      </div>
+        {copy("Opening Shot 1 · Establishes baseline location, lighting, and character state for Shot 2.")}</div>
     );
   }
 
@@ -36,7 +37,7 @@ export function ContinuityStrip({
   return (
     <section
       data-testid="continuity-strip"
-      aria-label={`Continuity comparison Shot ${flatShotIndex} to Shot ${flatShotIndex + 1}`}
+      aria-label={copy(`Continuity comparison Shot ${flatShotIndex} to Shot ${flatShotIndex + 1}`)}
       className={`rounded-lg border p-3 text-xs space-y-2 ${
         mismatchCount > 0
           ? 'border-rose-900/70 bg-rose-950/15'
@@ -45,8 +46,7 @@ export function ContinuityStrip({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold text-zinc-200">
-          Shot {flatShotIndex} End → Shot {flatShotIndex + 1} Start
-        </span>
+          Shot {flatShotIndex} {copy(" End → Shot ")}{flatShotIndex + 1} {copy(" Start")}</span>
         <div className="flex items-center gap-2">
           <span
             className={`font-mono text-[10px] rounded border px-1.5 py-0.5 ${
@@ -65,21 +65,19 @@ export function ContinuityStrip({
               onClick={onSyncFromPreviousEnd}
               title={
                 locationWillSync
-                  ? 'Syncs only MISMATCH fields; syncing Location also updates this shot’s location and end state.'
-                  : 'Syncs only MISMATCH fields; intended transitions and waivers are preserved.'
+                  ? copy("Syncs only MISMATCH fields; syncing Location also updates this shot’s location and end state.")
+                  : copy("Syncs only MISMATCH fields; intended transitions and waivers are preserved.")
               }
               className="h-6 px-2 text-[11px]"
             >
-              Sync mismatches from Shot {flatShotIndex} end
-            </Button>
+              {copy("Sync mismatches from Shot ")}{flatShotIndex} {copy(" end")}</Button>
           )}
         </div>
       </div>
 
       {locationWillSync && (
         <p className="text-[11px] text-amber-300">
-          Location mismatch: syncing will also change this shot’s location and end location to satisfy the shot-location invariant.
-        </p>
+          {copy("Location mismatch: syncing will also change this shot’s location and end location to satisfy the shot-location invariant.")}</p>
       )}
 
       <div className="space-y-1">
@@ -97,7 +95,7 @@ export function ContinuityStrip({
               className="flex flex-wrap items-center justify-between gap-2 rounded border border-zinc-800/80 bg-zinc-950/70 px-2 py-1"
             >
               <div className="min-w-0">
-                <span className="font-medium text-zinc-300">{row.label}:</span>{' '}
+                <span className="font-medium text-zinc-300">{copy(row.label)}:</span>{' '}
                 <span className="font-mono text-[11px] text-zinc-400">
                   {row.previousValue} → {row.nextValue}
                 </span>

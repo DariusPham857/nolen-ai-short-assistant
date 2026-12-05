@@ -45,3 +45,18 @@ test('UI2-AT-03: timeline preserves canonical offsets and falls back to keyframe
   assert.equal(production.locatePreviewTime(timeline, -1).offsetSeconds, 0);
   assert.equal(production.locatePreviewTime([], 0), null);
 });
+
+
+test('UI2-AT-04: source metadata comes from its own attempt, not a later failed regeneration', () => {
+  const summary = production.buildShotMediaSummary({ currentShotRevisionId: 'current',
+    assets: [asset('approved', 'VIDEO', 'APPROVED', { isSelected: true })],
+    attempts: [
+      { id: 'attempt-approved', shotRevisionId: 'current', kind: 'VIDEO', state: 'SUCCEEDED', provider: 'RUNWAY', executionMode: 'REPLAY', createdAt: '2026-12-01T00:00:00Z' },
+      { id: 'later', shotRevisionId: 'current', kind: 'VIDEO', state: 'FAILED', provider: 'FAL_KLING', executionMode: 'LIVE', createdAt: '2026-12-02T00:00:00Z' },
+    ],
+  });
+  assert.equal(summary.previewVideo?.attemptState, 'SUCCEEDED');
+  assert.equal(summary.previewVideo?.provider, 'RUNWAY');
+  assert.equal(summary.previewVideo?.executionMode, 'REPLAY');
+  assert.equal(summary.latestVideoAttemptState, 'FAILED');
+});

@@ -1,9 +1,12 @@
 'use client';
+import { WorkspaceError } from './workspace-error';
+import { useWorkspaceLocale } from './workspace-locale';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { ledgerEventDtoSchema, type MoneyProjection } from '@nolen/contracts';
-import { errorMessage } from '../../lib/api';
+import { readApiFailure, type WorkspaceErrorValue } from '../../lib/api';
 import { formatSignedUsd } from '../../lib/format-usd';
 import { Button } from '../ui/button';
 import { useBudget } from './budget-context';
@@ -12,31 +15,32 @@ import { FilmShell } from './film-shell';
 
 type LedgerState =
   | { status: 'loading' | 'unauthorized' }
-  | { status: 'failed'; message: string }
+  | { status: 'failed'; message: WorkspaceErrorValue }
   | { status: 'ready'; events: CostLedgerEvent[] };
 
 /** Display the server's projection without adding pending liability to reserved funds. */
 function CostOverview({ snapshot }: { snapshot: MoneyProjection }) {
+  const { copy } = useWorkspaceLocale();
   const metrics = [
-    ['Spent', snapshot.actualSpentUsdMicros],
-    ['Reserved', snapshot.reservedOpenUsdMicros],
-    ['Pending', snapshot.pendingLiabilityUsdMicros],
-    ['Available', snapshot.availableUsdMicros],
-    ['Limit', snapshot.budgetLimitUsdMicros],
+    [copy("Spent"), snapshot.actualSpentUsdMicros],
+    [copy("Reserved"), snapshot.reservedOpenUsdMicros],
+    [copy("Pending"), snapshot.pendingLiabilityUsdMicros],
+    [copy("Available"), snapshot.availableUsdMicros],
+    [copy("Limit"), snapshot.budgetLimitUsdMicros],
   ];
   return (
-    <section aria-label="Cost overview" className="space-y-2">
-      <h2 className="font-semibold text-zinc-100">Cost overview</h2>
+    <section aria-label={copy("Cost overview")} className="space-y-2">
+      <h2 className="font-semibold text-zinc-100">{copy("Cost overview")}</h2>
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
         {metrics.map(([label, value]) => (
           <div key={label} className="min-w-0 rounded-lg border border-zinc-800 bg-zinc-900 p-3">
-            <dt className="text-xs text-zinc-400">{label}</dt>
+            <dt className="text-xs text-zinc-400">{copy(label)}</dt>
             <dd className="mt-1 break-words font-mono text-sm [overflow-wrap:anywhere] text-zinc-100">{formatSignedUsd(value)}</dd>
           </div>
         ))}
       </dl>
       {snapshot.pendingLiabilityUsdMicros !== '0' && (
-        <p className="text-xs text-amber-200">Pending liability is included in Reserved.</p>
+        <p className="text-xs text-amber-200">{copy("Pending liability is included in Reserved.")}</p>
       )}
     </section>
   );
@@ -44,6 +48,7 @@ function CostOverview({ snapshot }: { snapshot: MoneyProjection }) {
 
 /** Present the authorised cost projection and recorded ledger of one film. */
 export function CostsWorkspace({ filmId }: { filmId: string }) {
+  const { copy } = useWorkspaceLocale();
   const router = useRouter();
   const { snapshot, loading, error: summaryError, unauthorized, refresh } = useBudget();
   const [ledger, setLedger] = useState<LedgerState>({ status: 'loading' });
@@ -67,7 +72,7 @@ export function CostsWorkspace({ filmId }: { filmId: string }) {
           return;
         }
         if (!response.ok) {
-          const message = await errorMessage(response);
+          const message = await readApiFailure(response);
           if (!controller.signal.aborted) setLedger({ status: 'failed', message });
           return;
         }
@@ -101,43 +106,44 @@ export function CostsWorkspace({ filmId }: { filmId: string }) {
     void refresh();
   }
 
-  if (accessExpired) return <p role="status">Unlock to view film costs…</p>;
-  if (loading || ledger.status === 'loading') return <p role="status">Loading film costs…</p>;
+  if (accessExpired) return <p role="status">{copy("Unlock to view film costs…")}</p>;
+  if (loading || ledger.status === 'loading') return <FilmShell filmId={filmId} activeStage="costs"><p role="status">{copy("Loading film costs…")}</p></FilmShell>;
 
   const unavailable = ledger.status === 'failed' ? ledger.message : summaryError;
   if (unavailable) {
     return (
-      <section aria-label="Film costs" className="space-y-3">
-        <h1 className="text-2xl font-bold">Costs</h1>
-        <p role="alert" className="text-rose-200">{unavailable}</p>
-        <Button type="button" variant="outline" onClick={refreshCosts}>Retry loading costs</Button>
-      </section>
+      <FilmShell filmId={filmId} activeStage="costs"><section aria-label={copy("Film costs")} className="space-y-3">
+        <h1 className="text-2xl font-bold">{copy("Costs")}</h1>
+        <p role="alert" className="text-rose-200"><WorkspaceError value={unavailable} /></p>
+        <Button type="button" variant="outline" onClick={refreshCosts}>{copy("Retry loading costs")}</Button>
+      </section></FilmShell>
     );
   }
-  if (!snapshot || ledger.status !== 'ready') return <p role="status">Loading film costs…</p>;
+  if (!snapshot || ledger.status !== 'ready') return <p role="status">{copy("Loading film costs…")}</p>;
 
   return (
     <FilmShell filmId={filmId} activeStage="costs">
-      <section aria-label="Film costs" className="min-w-0 space-y-5">
+      <section aria-label={copy("Film costs")} className="min-w-0 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold">Costs</h1>
-          <Button type="button" variant="outline" onClick={refreshCosts}>Refresh costs</Button>
+          <h1 className="text-2xl font-bold">{copy("Costs")}</h1>
+          <Button type="button" variant="outline" onClick={refreshCosts}>{copy("Refresh costs")}</Button>
         </div>
         <CostOverview snapshot={snapshot} />
-        <section aria-label="Cost ledger" className="min-w-0 space-y-2">
-          <h2 className="font-semibold text-zinc-100">Cost ledger by attempt</h2>
+        <Link href={`/films/${filmId}/export`} className="inline-flex min-h-11 items-center text-sm text-amber-300 underline">{copy('Export & AI Usage Manifest')}</Link>
+        <section aria-label={copy("Cost ledger")} className="min-w-0 space-y-2">
+          <h2 className="font-semibold text-zinc-100">{copy("Cost ledger by attempt")}</h2>
           {selected ? (
             <div className="grid min-w-0 gap-2 rounded-lg border border-zinc-800 bg-zinc-900/40 md:grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)]">
-              <ul aria-label="Attempts with ledger events" className="space-y-1 border-b border-zinc-800 p-3 md:border-b-0 md:border-r">
+              <ul aria-label={copy("Attempts with ledger events")} className="max-h-[32rem] space-y-1 overflow-y-auto border-b border-zinc-800 p-3 md:border-b-0 md:border-r">
                 {attempts.map(attemptId => (
                   <li key={attemptId}>
-                    <Button type="button" variant="outline" aria-pressed={attemptId === selected} aria-label={`Attempt ${attemptId}`}
+                    <Button type="button" variant="outline" aria-pressed={attemptId === selected} aria-label={copy(`Attempt ${attemptId}`)}
                       onClick={() => setSelectedId(attemptId)}
                       className={`h-auto min-h-11 w-full justify-between gap-2 px-2 text-left text-xs ${
                         attemptId === selected ? 'border-amber-700 bg-amber-500/10 text-amber-200' : ''
                       }`}>
                       <span className="font-mono">{attemptId.slice(0, 8)}</span>
-                      <span>{groups.get(attemptId)?.length} events</span>
+                      <span>{groups.get(attemptId)?.length} {copy(" events")}</span>
                     </Button>
                   </li>
                 ))}
@@ -147,8 +153,7 @@ export function CostsWorkspace({ filmId }: { filmId: string }) {
             </div>
           ) : (
             <p className="rounded-lg border border-zinc-800 bg-zinc-900/40 p-3 text-sm text-zinc-300">
-              No cost ledger events for this film. REPLAY attempts do not create billable ledger events.
-            </p>
+              {copy("No cost ledger events for this film. REPLAY attempts do not create billable ledger events.")}</p>
           )}
         </section>
       </section>

@@ -1,4 +1,5 @@
 'use client';
+import { useWorkspaceLocale } from '../workstation/workspace-locale';
 import { useId, type ReactNode } from 'react';
 import { ChevronRightIcon } from '../workstation/icons';
 
@@ -24,6 +25,7 @@ export function StorySection({ sectionKey, title, open, onOpenChange, count, pre
   count?: number; preview?: string; thumbnails?: { id: string; mediaUrl: string; label: string }[];
   status?: string; disabled?: boolean; children: ReactNode;
 }) {
+  const { copy } = useWorkspaceLocale();
   const id = useId();
   return (
     <details open={open} data-story-section data-testid={`story-section-${sectionKey}`} className="min-w-0 border-b border-zinc-800">
@@ -31,9 +33,9 @@ export function StorySection({ sectionKey, title, open, onOpenChange, count, pre
         className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded px-2 py-2 text-sm text-zinc-100 hover:bg-zinc-900 focus-visible:outline-2 focus-visible:outline-amber-400 [&::-webkit-details-marker]:hidden">
         <ChevronRightIcon className={`size-4 shrink-0 ${open ? 'rotate-90' : ''}`} />
         <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-x-2"><span className="font-semibold">{title}</span>{count !== undefined && <span className="text-xs text-zinc-400">{count} {count === 1 ? 'item' : 'items'}</span>}</span>
-          {!open && preview !== undefined && <span className="block truncate text-xs text-zinc-400">{preview.trim() || 'No content yet'}</span>}
-          {status && <span role="status" className="block text-xs text-amber-300">{status}</span>}
+          <span className="flex flex-wrap items-center gap-x-2"><span className="font-semibold">{copy(title)}</span>{count !== undefined && <span className="text-xs text-zinc-400">{count} {count === 1 ? 'item' : 'items'}</span>}</span>
+          {!open && preview !== undefined && <span className="block truncate text-xs text-zinc-400">{preview.trim() || copy("No content yet")}</span>}
+          {status && <span role="status" className="block text-xs text-amber-300">{copy(status)}</span>}
         </span>
         {!open && <span className="flex shrink-0 gap-1">{thumbnails.slice(0, 3).map(image => <img key={image.id} src={image.mediaUrl} alt={image.label} className="size-7 rounded border border-zinc-700 object-cover" />)}</span>}
       </summary>

@@ -446,7 +446,7 @@ test('EP-05: Pending attempt on Shot 1 locks fresh generation on Shot 2 and pres
   expect(parsedBefore.key).toBe(shot1Key);
 
   // 3. Switch to Shot 2 in the Production matrix
-  const shot2Btn = production(page).getByRole('button', { name: 'Shot 2', exact: true });
+  const shot2Btn = production(page).locator('.nle-timeline button').nth(1);
   await shot2Btn.click();
 
   // 4. Assert cross-shot pending banner is visible on Shot 2
@@ -469,7 +469,7 @@ test('EP-05: Pending attempt on Shot 1 locks fresh generation on Shot 2 and pres
   expect(parsedAfter.shotId).toBe(parsedBefore.shotId);
 
   // 7. Return to Shot 1 and verify original retry banner is intact
-  const shot1Btn = production(page).getByRole('button', { name: 'Shot 1', exact: true });
+  const shot1Btn = production(page).locator('.nle-timeline button').nth(0);
   await shot1Btn.click();
   await expect(production(page).getByTestId('pending-attempt-banner')).toBeVisible();
   await expect(production(page).getByTestId('pending-attempt-banner')).toContainText(shot1Key);

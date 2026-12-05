@@ -1,4 +1,5 @@
 'use client';
+import { WorkspaceError } from './workstation/workspace-error';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -17,7 +18,7 @@ function BudgetWorkspaceInner({filmId}:{filmId:string}){
 
   useEffect(()=>{if(unauthorized){router.push(`/unlock?next=/films/${filmId}/budget`);}},[filmId,router,unauthorized]);
 
-  if(!budget)return <div role="status">{budgetError||'Loading budget…'}</div>;
+  if(!budget)return <div role="status"><WorkspaceError value={budgetError||'Loading budget…'} /></div>;
   const error=submitError||budgetError;
   const cards=[['Limit',budget.budgetLimitUsdMicros],['Spent',budget.actualSpentUsdMicros],['Reserved',budget.reservedOpenUsdMicros],['Pending',budget.pendingLiabilityUsdMicros],['Available',budget.availableUsdMicros]];
   return (
@@ -30,7 +31,7 @@ function BudgetWorkspaceInner({filmId}:{filmId:string}){
       <div className="grid sm:grid-cols-5 gap-3 mb-8">{cards.map(([label,value])=><section key={label} className="border border-zinc-700 rounded p-4"><h2 className="text-xs uppercase text-zinc-400">{label}</h2><p className="font-mono mt-2">{usd(value)}</p></section>)}</div>
       <form className="max-w-xl space-y-4 border-t border-zinc-800 pt-6" onSubmit={event=>{event.preventDefault();const formEl=event.currentTarget;setBusy(true);setSubmitError('');void(async()=>{try{const form=new FormData(formEl);const input=updateBudgetSchema.parse({budgetLimitUsdMicros:usdToMicros(String(form.get('limit'))),reason:form.get('reason'),expectedVersion:budget.version});const response=await fetch(`/api/films/${filmId}/budget`,{method:'PATCH',headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()},body:JSON.stringify(input)});if(!response.ok){setSubmitError(await errorMessage(response));if(response.status===409)void refresh();return;}const updated=moneyProjectionSchema.parse(await response.json());setSnapshotDirect(updated);formEl.reset();}catch{setSubmitError('Enter an exact nonnegative USD limit and a reason.');}finally{setBusy(false);}})();}}>
         <h2 className="font-semibold">Change budget limit</h2><div><label htmlFor="limit">New limit (USD)</label><input id="limit" name="limit" inputMode="decimal" required defaultValue={formatMicros(budget.budgetLimitUsdMicros)}/></div><div><label htmlFor="reason">Audit reason</label><textarea id="reason" name="reason" required maxLength={1000} rows={3}/></div><Button type="submit" disabled={busy}>{busy?'Saving…':'Update limit'}</Button>
-      </form>{error&&<p role="alert" className="text-rose-300 mt-4">{error}</p>}
+      </form>{error&&<p role="alert" className="text-rose-300 mt-4"><WorkspaceError value={error} /></p>}
     </FilmShell>
   );
 }

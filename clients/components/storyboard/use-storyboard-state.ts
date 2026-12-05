@@ -24,7 +24,7 @@ import {
   type StoryProposalMeta,
   type StoryFilmBasis,
 } from '@nolen/contracts';
-import { errorMessage } from '../../lib/api';
+import { ApiResponseError, readApiFailure, type WorkspaceErrorValue } from '../../lib/api';
 import {
   EMPTY_SHOT_MEDIA_SUMMARY,
   buildShotMediaSummary,
@@ -143,7 +143,7 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
   const [content, setContent] = useState<StoryContent | null>(null);
   const [token, setToken] = useState<Expected>({ expectedStoryRevisionId: null, expectedStateVersion: 0 });
   const [budget, setBudget] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<WorkspaceErrorValue>('');
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -160,7 +160,7 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
   const [rateCards, setRateCards] = useState<RateCardSummary[]>([]);
   const [generatingKind, setGeneratingKind] = useState<'IMAGE' | 'VIDEO' | null>(null);
   const [generatingProgress, setGeneratingProgress] = useState<string | null>(null);
-  const [generationError, setGenerationError] = useState<string | null>(null);
+  const [generationError, setGenerationError] = useState<WorkspaceErrorValue | null>(null);
   const [executionMode, setExecutionMode] = useState<'REPLAY' | 'LIVE'>('REPLAY');
   const [selectedVideoProvider, setSelectedVideoProvider] = useState<'RUNWAY' | 'FAL_KLING' | 'LOCAL_PAN_ZOOM'>('RUNWAY');
   const [shotMediaCache, setShotMediaCache] = useState<
@@ -173,13 +173,13 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
   const [refRightsConfirmed, setRefRightsConfirmed] = useState(false);
   const [refFile, setRefFile] = useState<File | null>(null);
   const [refUploading, setRefUploading] = useState(false);
-  const [refError, setRefError] = useState<string | null>(null);
+  const [refError, setRefError] = useState<WorkspaceErrorValue | null>(null);
   const [bindSelections, setBindSelections] = useState<Record<string, string>>({});
   const [addShotPrompt, setAddShotPrompt] = useState<{ sceneIndex: number; angle: CameraAngle } | null>(null);
   const [duplicateV1Angle, setDuplicateV1Angle] = useState<CameraAngle | null>(null);
   const [imagePreview, setImagePreview] = useState<GenerationPreviewResponse | null>(null);
   const [videoPreview, setVideoPreview] = useState<GenerationPreviewResponse | null>(null);
-  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState<WorkspaceErrorValue | null>(null);
   const [previewLoadingKind, setPreviewLoadingKind] = useState<'IMAGE' | 'VIDEO' | null>(null);
 
   const refreshTokensRef = useRef<Record<string, number>>({});
@@ -283,7 +283,7 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
         router.push(`/unlock?next=/films/${filmId}/storyboard`);
         return;
       }
-      if (!response.ok) throw new Error(await errorMessage(response));
+      if (!response.ok) throw await readApiFailure(response);
       const b = (await response.json()) as Storyboard;
       boardRef.current = b;
       setBoard(b);
@@ -393,7 +393,7 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
     setBusy(true);
     try {
       const response = await fetch(base, { cache: 'no-store' });
-      if (!response.ok) { setError(await errorMessage(response)); return; }
+      if (!response.ok) { setError(await readApiFailure(response)); return; }
       const current = filmDtoSchema.parse(await response.json());
       const basis = { brief: current.brief, durationTargetSeconds: current.durationTargetSeconds, aspectRatio: current.aspectRatio, styleNotes: current.styleNotes };
       if (!window.confirm(`Review Film inputs before saving your existing story.\n\nBrief: ${basis.brief}\nDuration: ${basis.durationTargetSeconds}s\nAspect ratio: ${basis.aspectRatio}\nStyle: ${basis.styleNotes ?? 'None'}\n\nUse these inputs for this draft?`)) return;
@@ -431,7 +431,8 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
         body: JSON.stringify(p.body),
       });
       if (response.status >= 500) {
-        setError(`${await errorMessage(response)} Outcome is uncertain; retry the same request.`);
+        const failure = await readApiFailure(response);
+        setError(new ApiResponseError(`${failure.message} Outcome is uncertain; retry the same request.`, failure.code));
         return;
       }
       if (response.status >= 400 && response.status < 500 && p.route === 'revisions') {
@@ -453,7 +454,7 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
         return;
       }
       if (!response.ok) {
-        setError(await errorMessage(response));
+        setError(await readApiFailure(response));
         return;
       }
       sessionStorage.removeItem(`${slot}-draft`);
@@ -487,7 +488,7 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
         headers: { 'Content-Type': 'application/json', 'X-Nolen-Story-Basis': '1' },
         body: JSON.stringify({ ...token, mode }),
       });
-      if (!response.ok) throw new Error(await errorMessage(response));
+      if (!response.ok) throw await readApiFailure(response);
       const result = planProposalResponseSchema.parse(await response.json());
       const basis = result.filmBasis;
       if (!basis) throw new Error('Film inputs could not be verified. Review the Film before saving this proposal.');
@@ -526,10 +527,10 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...token, context: 'STORY_APPROVAL' }),
       });
-      if (!response.ok) throw new Error(await errorMessage(response));
+      if (!response.ok) throw await readApiFailure(response);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Validation unavailable');
+      setError(e instanceof Error ? e : 'Validation unavailable');
     } finally {
       setBusy(false);
     }
@@ -568,7 +569,7 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
     void load().catch(() => setError('Reload failed.'));
   }
 
-  const disabled = busy || Boolean(pending) || storageBlocked || historical;
+  const disabled = !film || busy || Boolean(pending) || storageBlocked || historical;
   const historicalValidation = Boolean(board?.validation && board.validation.ruleSetVersion !== board.currentRuleSetVersion);
   const shot = content?.scenes[selected.scene]?.shots[selected.shot];
   const updateShot = (f: (s: ShotSpec) => void) => edit(c => f(c.scenes[selected.scene].shots[selected.shot].spec));
@@ -602,7 +603,7 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
         });
         if (previewTokensRef.current[kind] !== previewToken) return null;
         if (!res.ok) {
-          const msg = await errorMessage(res);
+          const msg = await readApiFailure(res);
           setPreviewError(msg);
           if (kind === 'IMAGE') setImagePreview(null);
           else setVideoPreview(null);
@@ -681,7 +682,7 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
         method: 'POST',
         body: form,
       });
-      if (!res.ok) throw new Error(await errorMessage(res));
+      if (!res.ok) throw await readApiFailure(res);
       setRefLabel('');
       setRefSourceNote('');
       setRefLicenseUrl('');
@@ -689,7 +690,7 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
       setRefFile(null);
       await refreshReferenceAssets();
     } catch (err: unknown) {
-      setRefError(err instanceof Error ? err.message : 'Reference upload failed');
+      setRefError(err instanceof Error ? err : 'Reference upload failed');
     } finally {
       setRefUploading(false);
     }
@@ -851,7 +852,7 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
         }
       }
 
-      if (!res.ok) throw new Error(await errorMessage(res));
+      if (!res.ok) throw await readApiFailure(res);
       void refreshBudget();
       const receipt = (await res.json()) as { attemptId: string };
       const attemptId = receipt.attemptId;
@@ -894,7 +895,7 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
         throw new Error('Generation timed out. Check review modal later.');
       }
     } catch (err: unknown) {
-      setGenerationError(err instanceof Error ? err.message : 'Generation failed');
+      setGenerationError(err instanceof Error ? err : 'Generation failed');
     } finally {
       setGeneratingKind(null);
       setGeneratingProgress(null);

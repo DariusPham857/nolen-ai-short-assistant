@@ -1,4 +1,5 @@
 'use client';
+import { useWorkspaceLocale } from './workspace-locale';
 
 export type StoryStateValue = 'DRAFT' | 'PLANNED' | 'IN_REVIEW' | 'APPROVED';
 export type AttemptStateValue =
@@ -81,6 +82,7 @@ export function AssetReviewBadge({
 
 /** Deterministic Keyframe Gate Policy indicator (DEC-P03). */
 export function KeyframePolicyBadge({ requirement }: { requirement: 'REQUIRED' | 'OPTIONAL' }) {
+  const { copy } = useWorkspaceLocale();
   const tone =
     requirement === 'REQUIRED'
       ? 'border-amber-700/60 bg-amber-950/60 text-amber-300'
@@ -90,8 +92,8 @@ export function KeyframePolicyBadge({ requirement }: { requirement: 'REQUIRED' |
       className={`inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium ${tone}`}
       title={
         requirement === 'REQUIRED'
-          ? 'Keyframe approval required before video generation (DEC-P03).'
-          : 'Low-risk shot policy; video generation still requires an approved keyframe.'
+          ? copy("Keyframe approval required before video generation (DEC-P03).")
+          : copy("Low-risk shot policy; video generation still requires an approved keyframe.")
       }
     >
       {requirement} KEYFRAME
@@ -101,13 +103,14 @@ export function KeyframePolicyBadge({ requirement }: { requirement: 'REQUIRED' |
 
 /** Honest execution mode indicator (DEC-P05). */
 export function ExecutionModeBadge({ mode }: { mode: 'REPLAY' | 'LIVE' }) {
+  const { copy } = useWorkspaceLocale();
   if (mode === 'REPLAY') {
     return (
       <span
         data-testid="execution-mode-badge"
         className="inline-flex items-center gap-1.5 rounded border border-violet-700/70 bg-violet-950/70 px-2 py-0.5 font-mono text-[11px] font-semibold text-violet-300"
       >
-        REPLAY · PRE-RECORDED FIXTURES
+        {copy('REPLAY · PRE-RECORDED FIXTURES')}
       </span>
     );
   }

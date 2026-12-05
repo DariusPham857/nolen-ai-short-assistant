@@ -1,11 +1,15 @@
 'use client';
+import { useWorkspaceLocale } from './workstation/workspace-locale';
 import { useEffect, useState } from 'react';
 import { Button } from './ui/button';
+import type { ReferenceAssetDto } from '@nolen/contracts';
+import { ReferenceAnchor } from './workstation/reference-anchor';
 import { AlertTriangleIcon, CheckIcon, XIcon } from './workstation/icons';
 import { ExecutionModeBadge } from './workstation/state-badges';
 import { ReasonDialog } from './workstation/reason-dialog';
 import { ASSET_REVIEW_MAX_REASON_LENGTH } from '../lib/reason-dialog';
-import { errorMessage } from '../lib/api';
+import { readApiFailure, type WorkspaceErrorValue } from '../lib/api';
+import { WorkspaceError } from './workstation/workspace-error';
 
 export type AssetWithStatus = {
   id: string;
@@ -30,6 +34,7 @@ interface KeyframeReviewProps {
   shotId: string;
   shotRevisionId: string;
   keyframeRequirement?: 'REQUIRED' | 'OPTIONAL';
+  references?: ReferenceAssetDto[];
   isOpen: boolean;
   onClose: () => void;
   onReviewSubmitted?: () => void;
@@ -40,17 +45,19 @@ export function KeyframeReviewModal({
   shotId,
   shotRevisionId,
   keyframeRequirement = 'REQUIRED',
+  references = [],
   isOpen,
   onClose,
   onReviewSubmitted,
 }: KeyframeReviewProps) {
+  const { copy } = useWorkspaceLocale();
   const [assets, setAssets] = useState<AssetWithStatus[]>([]);
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<WorkspaceErrorValue>('');
   const [submitting, setSubmitting] = useState(false);
   const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
-  const [rejectError, setRejectError] = useState<string | null>(null);
+  const [rejectError, setRejectError] = useState<WorkspaceErrorValue | null>(null);
 
   async function loadAssets() {
     setLoading(true);
@@ -58,7 +65,7 @@ export function KeyframeReviewModal({
     try {
       const res = await fetch(`/api/films/${filmId}/shots/${shotId}/assets`, { cache: 'no-store' });
       if (!res.ok) {
-        throw new Error(await errorMessage(res));
+        throw await readApiFailure(res);
       }
       const data = (await res.json()) as AssetWithStatus[];
       const imageAssets = data.filter(a => a.kind === 'IMAGE');
@@ -67,7 +74,7 @@ export function KeyframeReviewModal({
       const selectedIdx = imageAssets.findIndex(a => a.isSelected);
       setSelectedIndex(selectedIdx >= 0 ? selectedIdx : 0);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load keyframe assets');
+      setError(err instanceof Error ? err : 'Failed to load keyframe assets');
     } finally {
       setLoading(false);
     }
@@ -84,6 +91,7 @@ export function KeyframeReviewModal({
   if (!isOpen) return null;
 
   const currentAsset = assets[selectedIndex];
+  const canCompare = Boolean(references.length && currentAsset?.shotRevisionId === shotRevisionId);
   const hasApprovedKeyframe = assets.some(a => a.latestReviewDecision === 'APPROVED' && a.isSelected);
 
   async function handleReview(decision: 'APPROVED' | 'REJECTED', reason?: string) {
@@ -113,7 +121,7 @@ export function KeyframeReviewModal({
       });
 
       if (!res.ok) {
-        throw new Error(await errorMessage(res));
+        throw await readApiFailure(res);
       }
 
       if (decision === 'REJECTED') {
@@ -123,7 +131,7 @@ export function KeyframeReviewModal({
       await loadAssets();
       if (onReviewSubmitted) onReviewSubmitted();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Review submission failed';
+      const message = err instanceof Error ? err : 'Review submission failed';
       if (decision === 'REJECTED') {
         setRejectError(message);
       } else {
@@ -141,14 +149,13 @@ export function KeyframeReviewModal({
       aria-labelledby="keyframe-review-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2 backdrop-blur-sm sm:p-4"
     >
-      <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-100 shadow-2xl sm:max-h-[90dvh]">
+      <div className={`flex max-h-[calc(100dvh-1rem)] w-full ${canCompare ? 'max-w-5xl' : 'max-w-2xl'} flex-col overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-100 shadow-2xl sm:max-h-[90dvh]`}>
         <header className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800 px-4 py-2 sm:px-6">
           <div className="min-w-0">
             <h2 id="keyframe-review-title" className="text-lg font-bold">
-              Keyframe Review & Approval
-            </h2>
+              {copy("Keyframe Review & Approval")}</h2>
             <p className="text-xs text-zinc-400">
-              Policy: <span className="font-semibold text-zinc-200">{keyframeRequirement}</span> · Revision:{' '}
+              {copy("Policy: ")}<span className="font-semibold text-zinc-200">{keyframeRequirement}</span> · Revision:{' '}
               <span className="font-mono text-zinc-300">{shotRevisionId.slice(0, 8)}</span>
             </p>
           </div>
@@ -156,7 +163,7 @@ export function KeyframeReviewModal({
             type="button"
             onClick={onClose}
             className="flex size-11 shrink-0 items-center justify-center rounded text-zinc-300 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-amber-400"
-            aria-label="Close dialog"
+            aria-label={copy("Close dialog")}
           >
             <XIcon />
           </button>
@@ -165,18 +172,17 @@ export function KeyframeReviewModal({
         <div className="min-h-0 overflow-y-auto overscroll-contain space-y-4 px-4 py-3 sm:space-y-6 sm:px-6 sm:py-4">
           {error && (
             <p role="alert" className="rounded bg-rose-950/60 p-2 text-sm text-rose-300 border border-rose-800">
-              {error}
+              <WorkspaceError value={error} />
             </p>
           )}
 
           {loading ? (
-            <div role="status" className="mx-auto aspect-[9/16] w-full max-w-[min(180px,31dvh)] sm:max-w-[180px] animate-pulse rounded-md bg-zinc-900"><span className="sr-only">Loading assets…</span></div>
+            <div role="status" className="mx-auto aspect-[9/16] w-full max-w-[min(180px,31dvh)] sm:max-w-[180px] animate-pulse rounded-md bg-zinc-900"><span className="sr-only">{copy("Loading assets…")}</span></div>
           ) : assets.length === 0 ? (
             <div className="py-8 text-center space-y-2">
-              <p className="text-zinc-300">No keyframe assets found for this shot revision.</p>
+              <p className="text-zinc-300">{copy("No keyframe assets found for this shot revision.")}</p>
               <p className="text-xs text-zinc-500">
-                Generate a keyframe attempt from the Shot Inspector to review and approve reference frames.
-              </p>
+                {copy("Generate a keyframe attempt from the Shot Inspector to review and approve reference frames.")}</p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -196,38 +202,42 @@ export function KeyframeReviewModal({
                         selectedIndex === idx ? 'border-amber-400 ring-2 ring-amber-400/20' : 'border-zinc-800'
                       }`}
                     >
-                      <img src={asset.mediaUrl} alt={`Thumbnail ${idx + 1}`} className="h-full w-full object-cover" />
+                      <img src={asset.mediaUrl} alt={copy(`Thumbnail ${idx + 1}`)} className="h-full w-full object-contain" />
                       {asset.isSelected && (
                         <span className="absolute bottom-0 inset-x-0 bg-emerald-500 text-[10px] text-black font-bold text-center">
-                          Active
-                        </span>
+                          {copy("Active")}</span>
                       )}
                     </button>
                   ))}
                 </div>
               )}
 
+              {currentAsset && currentAsset.shotRevisionId !== shotRevisionId && <p role="status" className="rounded border border-amber-800 p-2 text-xs text-amber-200">
+                STALE · {copy('Output belongs to another shot revision')}
+              </p>}
               {currentAsset && (
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-[180px_1fr]">
+                <div className={canCompare ? 'review-compare grid grid-cols-2 gap-3 sm:grid-cols-[180px_180px_minmax(0,1fr)]' : 'grid grid-cols-1 gap-6 sm:grid-cols-[180px_1fr]'}>
+                  {canCompare && <ReferenceAnchor references={references} compact />}
                   {/* 9:16 Keyframe Preview */}
-                  <div className="flex flex-col items-center">
+                  <div className="flex min-w-0 flex-col items-center">
+                    {canCompare && <div className="nle-media-heading w-full text-xs text-zinc-300">{copy('Output preview')}</div>}
                     <div className="relative aspect-[9/16] w-full max-w-[min(180px,31dvh)] sm:max-w-[180px] overflow-hidden rounded-md border border-zinc-800 bg-zinc-900 shadow-inner">
                       <img
                         src={currentAsset.mediaUrl}
                         alt="Keyframe preview 9:16"
-                        className="h-full w-full object-cover"
+                        className="h-full w-full object-contain"
                       />
                     </div>
-                    <span className="mt-2 text-[10px] font-mono text-zinc-400">9:16 Vertical Keyframe</span>
+                    <span className="mt-2 text-[10px] font-mono text-zinc-400">{copy('9:16 Vertical Keyframe')}</span>
                     {currentAsset.metadata.provenance === 'REPLAY_FIXTURE' && (
                       <div className="mt-2"><ExecutionModeBadge mode="REPLAY" /></div>
                     )}
                   </div>
 
                   {/* Metadata & Decision details */}
-                  <div className="space-y-3 text-sm">
+                  <div className={`${canCompare ? 'col-span-2 sm:col-span-1' : ''} min-w-0 space-y-3 text-sm`}>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-zinc-400">Review status:</span>
+                      <span className="text-xs text-zinc-400">{copy("Review status:")}</span>
                       {currentAsset.latestReviewDecision === 'APPROVED' ? (
                         <span className="rounded bg-emerald-950 px-2 py-0.5 text-xs font-semibold text-emerald-300 border border-emerald-800">
                           APPROVED
@@ -243,14 +253,13 @@ export function KeyframeReviewModal({
                       )}
                       {currentAsset.isSelected && (
                         <span className="rounded bg-zinc-800 px-2 py-0.5 text-xs text-zinc-300">
-                          Selected for Video
-                        </span>
+                          {copy("Selected for Video")}</span>
                       )}
                     </div>
 
                     {currentAsset.latestReviewReason && (
                       <div className="rounded bg-zinc-900 p-2 text-xs text-zinc-300">
-                        <span className="font-semibold text-zinc-400">Review note: </span>
+                        <span className="font-semibold text-zinc-400">{copy("Review note: ")}</span>
                         {currentAsset.latestReviewReason}
                       </div>
                     )}
@@ -263,17 +272,17 @@ export function KeyframeReviewModal({
                         </span>
                       </p>
                       <p>
-                        File size:{' '}
+                        {copy("File size:")}{' '}
                         <span className="text-zinc-200">
                           {(Number(currentAsset.byteSize) / 1024).toFixed(1)} KB ({currentAsset.mimeType})
                         </span>
                       </p>
                       <p>
-                        Reviews logged:{' '}
+                        {copy("Reviews logged:")}{' '}
                         <span className="text-zinc-200">{currentAsset.reviewCount}</span>
                       </p>
                       <p>
-                        Attempt ID:{' '}
+                        {copy("Attempt ID:")}{' '}
                         <span className="text-zinc-200">{currentAsset.attemptId.slice(0, 8)}…</span>
                       </p>
                     </div>
@@ -288,11 +297,11 @@ export function KeyframeReviewModal({
         <footer className="shrink-0 space-y-2 border-t border-zinc-800 bg-zinc-950 px-4 py-3 text-xs text-zinc-400 sm:px-6">
           <div>
             {hasApprovedKeyframe ? (
-              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-400"><CheckIcon />Keyframe approved — video generation enabled</span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-400"><CheckIcon />{copy("Keyframe approved — video generation enabled")}</span>
             ) : keyframeRequirement === 'REQUIRED' ? (
-              <span className="inline-flex items-center gap-1.5 font-semibold text-amber-300"><AlertTriangleIcon />Approval required before video generation</span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-amber-300"><AlertTriangleIcon />{copy("Approval required before video generation")}</span>
             ) : (
-              <span className="text-zinc-400">Keyframe optional for this shot</span>
+              <span className="text-zinc-400">{copy("Keyframe optional for this shot")}</span>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -304,8 +313,7 @@ export function KeyframeReviewModal({
                   onClick={() => void handleReview('APPROVED')}
                   className="h-11 flex-[1.35] px-3 sm:flex-none sm:px-4"
                 >
-                  Approve Keyframe
-                </Button>
+                  {copy("Approve Keyframe")}</Button>
                 <Button
                   variant="outline"
                   disabled={submitting}
@@ -315,26 +323,24 @@ export function KeyframeReviewModal({
                   }}
                   className="h-11 flex-1 sm:flex-none border-rose-800 text-rose-300 hover:bg-rose-950/60"
                 >
-                  Reject…
-                </Button>
+                  {copy("Reject…")}</Button>
               </>
             )}
             <Button variant="outline" onClick={onClose} className="ml-auto h-11 px-3">
-              Done
-            </Button>
+              {copy("Done")}</Button>
           </div>
         </footer>
       </div>
       <ReasonDialog
         open={rejectDialogOpen}
-        title="Reject Keyframe"
-        description="Rejecting records an immutable AssetReview entry and preserves all ledger attempt charges."
-        confirmLabel="Confirm Rejection"
+        title={copy("Reject Keyframe")}
+        description={copy("Rejecting records an immutable AssetReview entry and preserves all ledger attempt charges.")}
+        confirmLabel={copy("Confirm Rejection")}
         tone="danger"
         requireReason
         maxReasonLength={ASSET_REVIEW_MAX_REASON_LENGTH}
-        reasonLabel="Rejection Reason (required)"
-        reasonPlaceholder="State reason (e.g. character distortion, incorrect lighting, wrong wardrobe)..."
+        reasonLabel={copy("Rejection Reason (required)")}
+        reasonPlaceholder={copy("State reason (e.g. character distortion, incorrect lighting, wrong wardrobe)...")}
         busy={submitting}
         error={rejectError}
         onCancel={() => {

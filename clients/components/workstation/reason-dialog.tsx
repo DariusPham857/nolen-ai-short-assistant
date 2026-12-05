@@ -1,4 +1,7 @@
 'use client';
+import type { WorkspaceErrorValue } from '../../lib/api';
+import { WorkspaceError } from './workspace-error';
+import { useWorkspaceLocale } from './workspace-locale';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MAX_REASON_LENGTH, validateReasonInput } from '../../lib/reason-dialog';
@@ -19,7 +22,7 @@ export interface ReasonDialogProps {
   reasonLabel?: string;
   reasonPlaceholder?: string;
   busy?: boolean;
-  error?: string | null;
+  error?: WorkspaceErrorValue | null;
   onConfirm: (reason: string) => void | Promise<void>;
   onCancel: () => void;
 }
@@ -54,6 +57,7 @@ export function ReasonDialog({
   onConfirm,
   onCancel,
 }: ReasonDialogProps) {
+  const { copy } = useWorkspaceLocale();
   const titleId = useId();
   const descId = useId();
   const inputId = useId();
@@ -206,14 +210,14 @@ export function ReasonDialog({
               />
             )}
             <h2 id={titleId} className="text-lg font-semibold tracking-tight text-zinc-100">
-              {title}
+              {copy(title)}
             </h2>
           </div>
           <button
             type="button"
             disabled={busy}
             onClick={onCancel}
-            aria-label="Close dialog"
+            aria-label={copy("Close dialog")}
             className="flex size-11 shrink-0 items-center justify-center rounded text-zinc-300 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-amber-400 disabled:pointer-events-none disabled:opacity-50"
           >
             <XIcon className="size-4" />
@@ -222,14 +226,14 @@ export function ReasonDialog({
 
         {description && (
           <p id={descId} className="text-sm leading-relaxed text-zinc-300">
-            {description}
+            {copy(description)}
           </p>
         )}
 
         {requireReason && (
           <div className="space-y-1.5">
             <label htmlFor={inputId} className="block text-xs font-semibold text-zinc-200">
-              {reasonLabel}
+              {copy(reasonLabel)}
             </label>
             <textarea
               ref={textareaRef}
@@ -243,13 +247,12 @@ export function ReasonDialog({
                 setHasEdited(true);
                 if (submitError) setSubmitError(null);
               }}
-              placeholder={reasonPlaceholder}
+              placeholder={copy(reasonPlaceholder)}
               className="w-full rounded border border-zinc-700 bg-zinc-900 p-2.5 text-base text-zinc-100 placeholder:text-zinc-400 sm:text-sm"
             />
             <div className="flex items-center justify-between gap-2 text-[11px]">
               <p className="text-zinc-500">
-                Recorded in the immutable audit trail (non-empty reason required).
-              </p>
+                {copy("Recorded in the immutable audit trail (non-empty reason required).")}</p>
               <span className={`font-mono shrink-0 ${overLimit ? 'text-rose-400' : 'text-zinc-500'}`}>
                 {validation.trimmed.length}/{maxReasonLength}
               </span>
@@ -259,13 +262,13 @@ export function ReasonDialog({
 
         {displayError && (
           <p role="alert" className="rounded border border-rose-800 bg-rose-950/60 px-3 py-2 text-xs text-rose-300">
-            {displayError}
+            <WorkspaceError value={displayError} />
           </p>
         )}
 
         <footer className="flex flex-wrap justify-end gap-2 border-t border-zinc-800 pt-3">
           <Button type="button" variant="outline" disabled={busy} onClick={onCancel} className="h-11">
-            {cancelLabel}
+            {copy(cancelLabel)}
           </Button>
           <Button
             ref={confirmBtnRef}
@@ -274,7 +277,7 @@ export function ReasonDialog({
             disabled={busy || (requireReason && !validation.valid)}
             className={`h-11 ${confirmClass ?? ''}`}
           >
-            {busy ? 'Submitting…' : confirmLabel}
+            {busy ? copy('Submitting…') : copy(confirmLabel)}
           </Button>
         </footer>
       </form>

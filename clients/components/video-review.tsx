@@ -1,11 +1,15 @@
 'use client';
+import { useWorkspaceLocale } from './workstation/workspace-locale';
 import { useEffect, useState } from 'react';
 import type { ShotAttemptDto } from '@nolen/contracts';
 import { Button } from './ui/button';
+import type { ReferenceAssetDto } from '@nolen/contracts';
+import { ReferenceAnchor } from './workstation/reference-anchor';
 import { AlertTriangleIcon, CheckIcon, XIcon } from './workstation/icons';
 import { ReasonDialog } from './workstation/reason-dialog';
 import { ASSET_REVIEW_MAX_REASON_LENGTH } from '../lib/reason-dialog';
-import { errorMessage } from '../lib/api';
+import { readApiFailure, type WorkspaceErrorValue } from '../lib/api';
+import { WorkspaceError } from './workstation/workspace-error';
 
 export type AssetWithStatus = {
   id: string;
@@ -30,6 +34,7 @@ interface VideoReviewProps {
   shotId: string;
   shotRevisionId: string;
   shotPrompt?: string;
+  references?: ReferenceAssetDto[];
   isOpen: boolean;
   onClose: () => void;
   onReviewSubmitted?: () => void;
@@ -40,18 +45,20 @@ export function VideoReviewModal({
   shotId,
   shotRevisionId,
   shotPrompt,
+  references = [],
   isOpen,
   onClose,
   onReviewSubmitted,
 }: VideoReviewProps) {
+  const { copy } = useWorkspaceLocale();
   const [assets, setAssets] = useState<AssetWithStatus[]>([]);
   const [attempts, setAttempts] = useState<ShotAttemptDto[]>([]);
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<WorkspaceErrorValue>('');
   const [submitting, setSubmitting] = useState(false);
   const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
-  const [rejectError, setRejectError] = useState<string | null>(null);
+  const [rejectError, setRejectError] = useState<WorkspaceErrorValue | null>(null);
 
   async function loadData() {
     setLoading(true);
@@ -63,7 +70,7 @@ export function VideoReviewModal({
       ]);
 
       if (!assetsRes.ok) {
-        throw new Error(await errorMessage(assetsRes));
+        throw await readApiFailure(assetsRes);
       }
       const allAssets = (await assetsRes.json()) as AssetWithStatus[];
       const videoAssets = allAssets.filter(a => a.kind === 'VIDEO');
@@ -77,7 +84,7 @@ export function VideoReviewModal({
         setAttempts(attemptsData.filter(a => a.kind === 'VIDEO'));
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load video assets');
+      setError(err instanceof Error ? err : 'Failed to load video assets');
     } finally {
       setLoading(false);
     }
@@ -94,6 +101,7 @@ export function VideoReviewModal({
   if (!isOpen) return null;
 
   const currentAsset = assets[selectedIndex];
+  const canCompare = Boolean(references.length && currentAsset?.shotRevisionId === shotRevisionId);
   const hasApprovedVideo = assets.some(a => a.latestReviewDecision === 'APPROVED' && a.isSelected);
 
   async function handleReview(decision: 'APPROVED' | 'REJECTED', reason?: string) {
@@ -123,7 +131,7 @@ export function VideoReviewModal({
       });
 
       if (!res.ok) {
-        throw new Error(await errorMessage(res));
+        throw await readApiFailure(res);
       }
 
       if (decision === 'REJECTED') {
@@ -133,7 +141,7 @@ export function VideoReviewModal({
       await loadData();
       if (onReviewSubmitted) onReviewSubmitted();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Review submission failed';
+      const message = err instanceof Error ? err : 'Review submission failed';
       if (decision === 'REJECTED') {
         setRejectError(message);
       } else {
@@ -159,13 +167,13 @@ export function VideoReviewModal({
       });
 
       if (!res.ok) {
-        throw new Error(await errorMessage(res));
+        throw await readApiFailure(res);
       }
 
       await loadData();
       if (onReviewSubmitted) onReviewSubmitted();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Selection failed');
+      setError(err instanceof Error ? err : 'Selection failed');
     } finally {
       setSubmitting(false);
     }
@@ -178,14 +186,13 @@ export function VideoReviewModal({
       aria-labelledby="video-review-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2 backdrop-blur-sm sm:p-4"
     >
-      <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-100 shadow-2xl sm:max-h-[90dvh]">
+      <div className={`flex max-h-[calc(100dvh-1rem)] w-full ${canCompare ? 'max-w-5xl' : 'max-w-3xl'} flex-col overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-100 shadow-2xl sm:max-h-[90dvh]`}>
         <header className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800 px-4 py-2 sm:px-6">
           <div className="min-w-0">
             <h2 id="video-review-title" className="text-lg font-bold">
-              Shot Video Review & Asset Selection
-            </h2>
+              {copy("Shot Video Review & Asset Selection")}</h2>
             <p className="text-xs text-zinc-400">
-              Shot Revision: <span className="font-mono text-zinc-300">{shotRevisionId.slice(0, 8)}</span>
+              {copy("Shot Revision: ")}<span className="font-mono text-zinc-300">{shotRevisionId.slice(0, 8)}</span>
               {shotPrompt && <span className="block truncate italic text-zinc-400">“{shotPrompt.slice(0, 50)}…”</span>}
             </p>
           </div>
@@ -193,7 +200,7 @@ export function VideoReviewModal({
             type="button"
             onClick={onClose}
             className="flex size-11 shrink-0 items-center justify-center rounded text-zinc-300 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-amber-400"
-            aria-label="Close dialog"
+            aria-label={copy("Close dialog")}
           >
             <XIcon />
           </button>
@@ -202,18 +209,17 @@ export function VideoReviewModal({
         <div className="min-h-0 overflow-y-auto overscroll-contain space-y-4 px-4 py-3 sm:space-y-6 sm:px-6 sm:py-4">
           {error && (
             <p role="alert" className="rounded bg-rose-950/60 p-2 text-sm text-rose-300 border border-rose-800">
-              {error}
+              <WorkspaceError value={error} />
             </p>
           )}
 
           {loading ? (
-            <div role="status" className="mx-auto aspect-[9/16] w-full max-w-[min(220px,31dvh)] sm:max-w-[220px] animate-pulse rounded-md bg-zinc-900"><span className="sr-only">Loading video assets…</span></div>
+            <div role="status" className="mx-auto aspect-[9/16] w-full max-w-[min(220px,31dvh)] sm:max-w-[220px] animate-pulse rounded-md bg-zinc-900"><span className="sr-only">{copy("Loading video assets…")}</span></div>
           ) : assets.length === 0 ? (
             <div className="py-12 text-center space-y-3">
-              <p className="text-zinc-300 font-semibold">No video assets generated for this shot yet.</p>
+              <p className="text-zinc-300 font-semibold">{copy("No video assets generated for this shot yet.")}</p>
               <p className="text-xs text-zinc-500 max-w-md mx-auto">
-                Ensure keyframe approval is satisfied (if required), then click “Generate Video” in the Shot Inspector.
-              </p>
+                {copy("Ensure keyframe approval is satisfied (if required), then click “Generate Video” in the Shot Inspector.")}</p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -238,8 +244,7 @@ export function VideoReviewModal({
                       <span>Attempt {assets.length - idx}</span>
                       {asset.isSelected && (
                         <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-300 border border-emerald-500/40">
-                          Active
-                        </span>
+                          {copy("Active")}</span>
                       )}
                       {asset.latestReviewDecision === 'APPROVED' && (
                         <CheckIcon className="size-4 text-emerald-400" />
@@ -252,10 +257,15 @@ export function VideoReviewModal({
                 </div>
               )}
 
+              {currentAsset && currentAsset.shotRevisionId !== shotRevisionId && <p role="status" className="rounded border border-amber-800 p-2 text-xs text-amber-200">
+                STALE · {copy('Output belongs to another shot revision')}
+              </p>}
               {currentAsset && (
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-[220px_1fr]">
+                <div className={canCompare ? 'review-compare grid grid-cols-2 gap-3 sm:grid-cols-[180px_180px_minmax(0,1fr)]' : 'grid grid-cols-1 gap-6 sm:grid-cols-[220px_1fr]'}>
+                  {canCompare && <ReferenceAnchor references={references} compact />}
                   {/* 9:16 Vertical Video Preview */}
-                  <div className="flex flex-col items-center">
+                  <div className="flex min-w-0 flex-col items-center">
+                    {canCompare && <div className="nle-media-heading w-full text-xs text-zinc-300">{copy('Output preview')}</div>}
                     <div className="relative aspect-[9/16] w-full max-w-[min(220px,31dvh)] sm:max-w-[220px] overflow-hidden rounded-md border border-zinc-800 bg-zinc-900 shadow-inner">
                       <video
                         key={currentAsset.mediaUrl}
@@ -264,16 +274,16 @@ export function VideoReviewModal({
                         autoPlay
                         loop
                         playsInline
-                        className="h-full w-full object-cover"
+                        className="h-full w-full object-contain"
                       />
                     </div>
-                    <span className="mt-2 text-[10px] font-mono text-zinc-500">9:16 Vertical Video Preview</span>
+                    <span className="mt-2 text-[10px] font-mono text-zinc-500">{copy('9:16 Vertical Video Preview')}</span>
                   </div>
 
                   {/* Details & Decision Panel */}
-                  <div className="space-y-4 text-sm">
+                  <div className={`${canCompare ? 'col-span-2 sm:col-span-1' : ''} min-w-0 space-y-4 text-sm`}>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs text-zinc-400">Decision:</span>
+                      <span className="text-xs text-zinc-400">{copy("Decision:")}</span>
                       {currentAsset.latestReviewDecision === 'APPROVED' ? (
                         <span className="rounded bg-emerald-950 px-2 py-0.5 text-xs font-semibold text-emerald-300 border border-emerald-800">
                           APPROVED
@@ -289,8 +299,7 @@ export function VideoReviewModal({
                       )}
                       {currentAsset.isSelected ? (
                         <span className="rounded bg-emerald-900/60 px-2 py-0.5 text-xs text-emerald-200 border border-emerald-700">
-                          Selected for Timeline Assembly
-                        </span>
+                          {copy("Selected for Timeline Assembly")}</span>
                       ) : currentAsset.latestReviewDecision === 'APPROVED' ? (
                         <Button
                           variant="outline"
@@ -298,14 +307,13 @@ export function VideoReviewModal({
                           onClick={() => void handleSelectActive()}
                           className="text-xs h-6 px-2 border-zinc-700 hover:bg-zinc-800"
                         >
-                          Set as Active
-                        </Button>
+                          {copy("Set as Active")}</Button>
                       ) : null}
                     </div>
 
                     {currentAsset.latestReviewReason && (
                       <div className="rounded bg-zinc-900 p-2 text-xs text-zinc-300 border border-zinc-800">
-                        <span className="font-semibold text-zinc-400">Review note: </span>
+                        <span className="font-semibold text-zinc-400">{copy("Review note: ")}</span>
                         {currentAsset.latestReviewReason}
                       </div>
                     )}
@@ -313,7 +321,7 @@ export function VideoReviewModal({
                     <div className="space-y-1 border-t border-zinc-800 pt-3 text-xs text-zinc-400 font-mono">
                       {typeof currentAsset.metadata?.provenance === 'string' && (
                         <p>
-                          Provenance:{' '}
+                          {copy("Provenance:")}{' '}
                           <span className="text-zinc-200">{currentAsset.metadata.provenance}</span>
                           {typeof currentAsset.metadata?.provider === 'string' && (
                             <span className="ml-2 text-zinc-400">({currentAsset.metadata.provider})</span>
@@ -322,7 +330,7 @@ export function VideoReviewModal({
                       )}
                       {typeof currentAsset.metadata?.startFrameProvenance === 'string' && (
                         <p>
-                          Start frame:{' '}
+                          {copy("Start frame:")}{' '}
                           <span className="text-amber-300">{currentAsset.metadata.startFrameProvenance}</span>
                           {typeof currentAsset.metadata?.startFrameSha256 === 'string' && (
                             <span className="ml-2 text-zinc-500">
@@ -338,17 +346,17 @@ export function VideoReviewModal({
                         </span>
                       </p>
                       <p>
-                        File size:{' '}
+                        {copy("File size:")}{' '}
                         <span className="text-zinc-200">
                           {(Number(currentAsset.byteSize) / (1024 * 1024)).toFixed(2)} MB ({currentAsset.mimeType})
                         </span>
                       </p>
                       <p>
-                        Attempt ID:{' '}
+                        {copy("Attempt ID:")}{' '}
                         <span className="text-zinc-200">{currentAsset.attemptId.slice(0, 8)}…</span>
                       </p>
                       <p>
-                        Generated:{' '}
+                        {copy("Generated:")}{' '}
                         <span className="text-zinc-200">{new Date(currentAsset.createdAt).toLocaleString()}</span>
                       </p>
                     </div>
@@ -363,7 +371,7 @@ export function VideoReviewModal({
           {attempts.length > 0 && (
             <section className="border-t border-zinc-800 pt-3">
               <h3 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">
-                Attempt Execution History ({attempts.length})
+                {copy("Attempt Execution History (")}{attempts.length})
               </h3>
               <div className="max-h-32 overflow-y-auto space-y-1.5 text-xs font-mono">
                 {attempts.map(att => (
@@ -404,9 +412,9 @@ export function VideoReviewModal({
         <footer className="shrink-0 space-y-2 border-t border-zinc-800 bg-zinc-950 px-4 py-3 text-xs text-zinc-400 sm:px-6">
           <div>
             {hasApprovedVideo ? (
-              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-400"><CheckIcon />Approved video selected for timeline assembly</span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-400"><CheckIcon />{copy("Approved video selected for timeline assembly")}</span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 text-amber-300"><AlertTriangleIcon />Requires producer approval before final export</span>
+              <span className="inline-flex items-center gap-1.5 text-amber-300"><AlertTriangleIcon />{copy("Requires producer approval before final export")}</span>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -418,8 +426,7 @@ export function VideoReviewModal({
                   onClick={() => void handleReview('APPROVED')}
                   className="h-11 flex-1 sm:flex-none"
                 >
-                  Approve Video
-                </Button>
+                  {copy("Approve Video")}</Button>
                 <Button
                   variant="outline"
                   disabled={submitting}
@@ -429,26 +436,24 @@ export function VideoReviewModal({
                   }}
                   className="h-11 flex-1 sm:flex-none border-rose-800 text-rose-300 hover:bg-rose-950/60"
                 >
-                  Reject Video…
-                </Button>
+                  {copy("Reject Video…")}</Button>
               </>
             )}
             <Button variant="outline" onClick={onClose} className="ml-auto h-11 px-3">
-              Done
-            </Button>
+              {copy("Done")}</Button>
           </div>
         </footer>
       </div>
       <ReasonDialog
         open={rejectDialogOpen}
-        title="Reject Video"
-        description="Rejecting records an immutable AssetReview entry for the audit ledger and preserves all attempt charges."
-        confirmLabel="Confirm Rejection"
+        title={copy("Reject Video")}
+        description={copy("Rejecting records an immutable AssetReview entry for the audit ledger and preserves all attempt charges.")}
+        confirmLabel={copy("Confirm Rejection")}
         tone="danger"
         requireReason
         maxReasonLength={ASSET_REVIEW_MAX_REASON_LENGTH}
-        reasonLabel="Rejection Reason (required for audit ledger)"
-        reasonPlaceholder="Explain visual flaws (motion blur, temporal flicker, identity drift, artifacting)..."
+        reasonLabel={copy("Rejection Reason (required for audit ledger)")}
+        reasonPlaceholder={copy("Explain visual flaws (motion blur, temporal flicker, identity drift, artifacting)...")}
         busy={submitting}
         error={rejectError}
         onCancel={() => {

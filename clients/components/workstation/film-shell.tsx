@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { useWorkspaceLocale, WorkspaceLanguageSwitch } from './workspace-locale';
 import { useEffect, useState } from 'react';
 import { resolveStageBanner, stageLock, type LockCtx, type StageId } from '../../lib/stage-lock';
 import { Navigation } from '../navigation';
@@ -52,6 +53,7 @@ export function FilmShell({
   onJumpToStage,
   children,
 }: FilmShellProps) {
+  const { t , copy } = useWorkspaceLocale();
   const [inspectedStage, setInspectedStage] = useState<StageId | null>(null);
   const [fetchedLockCtx, setFetchedLockCtx] = useState<LockCtx | null>(null);
 
@@ -123,24 +125,24 @@ export function FilmShell({
   const effectiveLockCtx = lockCtx ?? fetchedLockCtx ?? LOADING_LOCK_CTX;
 
   const stages: StageDef[] = [
-    { id: 'brief', label: '1. Brief', href: `/films/${filmId}/brief`, available: true },
-    { id: 'budget', label: '2. Budget', href: `/films/${filmId}/budget`, available: true },
+    { id: 'brief', label: '1. ' + t('brief'), href: `/films/${filmId}/brief`, available: true },
+    { id: 'budget', label: '2. ' + t('budget'), href: `/films/${filmId}/budget`, available: true },
     {
       id: 'story',
-      label: '3. Story & Bible',
+      label: '3. ' + t('story'),
       href: onJumpToStage ? undefined : `/films/${filmId}/storyboard`,
       onSelect: onJumpToStage ? () => onJumpToStage('story') : undefined,
       available: true,
     },
     {
       id: 'production',
-      label: '4. Production',
+      label: '4. ' + t('production'),
       href: onJumpToStage ? undefined : `/films/${filmId}/storyboard#production`,
       onSelect: onJumpToStage ? () => onJumpToStage('production') : undefined,
       available: true,
     },
-    { id: 'export', label: '5. Export', href: `/films/${filmId}/export`, available: true },
-    { id: 'costs', label: '6. Costs', href: `/films/${filmId}/costs`, available: true },
+    { id: 'export', label: '5. ' + t('export'), href: `/films/${filmId}/export`, available: true },
+    { id: 'costs', label: '6. ' + t('costs'), href: `/films/${filmId}/costs`, available: true },
   ];
 
   const inspectedDef = inspectedStage ? stages.find(s => s.id === inspectedStage) : undefined;
@@ -174,15 +176,15 @@ export function FilmShell({
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
             <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-100 truncate">
               <FilmIcon className="size-4 text-amber-400" />
-              <span className="truncate">{title ?? 'Film Workstation'}</span>
+              <span className="truncate">{title ?? t('filmWorkspace')}</span>
             </span>
             {metaText && <span className="font-mono text-xs text-zinc-400">{metaText}</span>}
             {executionMode && <ExecutionModeBadge mode={executionMode} />}
           </div>
-          <Navigation />
+          <div className="flex items-center gap-3"><WorkspaceLanguageSwitch /><Navigation /></div>
         </div>
 
-        <nav aria-label="Film pipeline" data-testid="pipeline-stepper" className="flex flex-wrap items-center gap-1.5">
+        <nav aria-label={copy("Film pipeline")} data-testid="pipeline-stepper" className="flex flex-wrap items-center gap-1.5">
           {stages.map((stage, idx) => {
             const isActive = stage.id === activeStage;
             const lockReason = stageLock(stage.id, effectiveLockCtx);
@@ -214,7 +216,7 @@ export function FilmShell({
                   <button
                     type="button"
                     aria-current={isActive ? 'step' : undefined}
-                    title={lockReason ?? (!stage.available ? 'Upcoming stage' : undefined)}
+                    title={lockReason ? copy(lockReason) : (!stage.available ? copy("Upcoming stage") : undefined)}
                     onClick={() => handleStageClick(stage, lockReason)}
                     className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors ${pillClass}`}
                   >
@@ -233,7 +235,7 @@ export function FilmShell({
             role="status"
             className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-700/60 bg-amber-950/30 px-3 py-1.5 text-xs text-amber-200"
           >
-            <span>{displayedLockNotice.reason}</span>
+            <span>{copy(displayedLockNotice.reason)}</span>
             <div className="flex items-center gap-2">
               {displayedLockNotice.blocker === 'story' &&
                 (onJumpToStage ? (
@@ -245,16 +247,14 @@ export function FilmShell({
                     }}
                     className="font-medium text-amber-300 underline"
                   >
-                    Go to Story &amp; Bible
-                  </button>
+                    {copy("Go to Story & Bible")}</button>
                 ) : (
                   <Link
                     href={`/films/${filmId}/storyboard`}
                     onClick={() => setInspectedStage(null)}
                     className="font-medium text-amber-300 underline"
                   >
-                    Go to Story &amp; Bible
-                  </Link>
+                    {copy("Go to Story & Bible")}</Link>
                 ))}
               {displayedLockNotice.blocker === 'production' &&
                 (onJumpToStage ? (
@@ -266,25 +266,22 @@ export function FilmShell({
                     }}
                     className="font-medium text-amber-300 underline"
                   >
-                    Go to Production
-                  </button>
+                    {copy("Go to Production")}</button>
                 ) : (
                   <Link
                     href={`/films/${filmId}/storyboard#production`}
                     onClick={() => setInspectedStage(null)}
                     className="font-medium text-amber-300 underline"
                   >
-                    Go to Production
-                  </Link>
+                    {copy("Go to Production")}</Link>
                 ))}
               <button
                 type="button"
                 onClick={() => setInspectedStage(null)}
                 className="text-zinc-400 hover:text-zinc-200"
-                aria-label="Dismiss stage notice"
+                aria-label={copy("Dismiss stage notice")}
               >
-                Dismiss
-              </button>
+                {copy("Dismiss")}</button>
             </div>
           </div>
         )}

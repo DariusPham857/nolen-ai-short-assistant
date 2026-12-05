@@ -34,6 +34,7 @@ export interface ShotAssetSnapshotInput {
 }
 
 export interface ShotAttemptSnapshotInput {
+  executionMode?: 'LIVE' | 'REPLAY';
   id?: string;
   shotRevisionId?: string | null;
   kind: string;
@@ -43,6 +44,9 @@ export interface ShotAttemptSnapshotInput {
 }
 
 export interface PreviewMedia {
+  attemptState: AttemptStateSnapshot | null;
+  provider: string | null;
+  executionMode: 'LIVE' | 'REPLAY' | null;
   assetId: string | null;
   attemptId: string | null;
   shotRevisionId: string | null;
@@ -262,8 +266,8 @@ export function buildShotMediaSummary(input: {
   const latestVideoAttempt = pickLatestAttempt(scopedAttempts, 'VIDEO');
 
   return {
-    previewKeyframe: projectPreviewMedia(selectedKf ?? pendingKf),
-    previewVideo: projectPreviewMedia(selectedVideo ?? pendingVideo),
+    previewKeyframe: projectPreviewMedia(selectedKf ?? pendingKf, scopedAttempts),
+    previewVideo: projectPreviewMedia(selectedVideo ?? pendingVideo, scopedAttempts),
     keyframeApproved,
     keyframePending,
     videoApproved,
@@ -322,9 +326,11 @@ export function adjacentShotSelection(
 }
 
 /** Keep the displayed asset identity separate from the latest generation attempt. */
-function projectPreviewMedia(asset: ShotAssetSnapshotInput | undefined): PreviewMedia | null {
+function projectPreviewMedia(asset: ShotAssetSnapshotInput | undefined, attempts: ShotAttemptSnapshotInput[]): PreviewMedia | null {
   if (!asset?.mediaUrl || (asset.kind !== 'IMAGE' && asset.kind !== 'VIDEO')) return null;
-  return { assetId: asset.id ?? null, attemptId: asset.attemptId ?? null,
+  const attempt = asset.attemptId ? attempts.find(candidate => candidate.id === asset.attemptId) : undefined;
+  return { attemptState: attempt?.state ?? null, provider: attempt?.provider ?? null, executionMode: attempt?.executionMode ?? null,
+    assetId: asset.id ?? null, attemptId: asset.attemptId ?? null,
     shotRevisionId: asset.shotRevisionId ?? null, kind: asset.kind, url: asset.mediaUrl,
     review: asset.latestReviewDecision === 'APPROVED' ? 'APPROVED' : 'PENDING_REVIEW',
     selected: asset.isSelected };

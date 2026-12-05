@@ -1,4 +1,7 @@
 'use client';
+import type { WorkspaceErrorValue } from '../../lib/api';
+import { WorkspaceError } from '../workstation/workspace-error';
+import { useWorkspaceLocale } from '../workstation/workspace-locale';
 import { useEffect, useId } from 'react';
 import type { BibleGroup, ReferenceAssetDto, StoryContent } from '@nolen/contracts';
 import type { buildStoryShotUsage, StoryEntityLink, StoryShotLink } from '../../lib/gate1';
@@ -26,10 +29,11 @@ function SmallField({
   onChange: (value: string) => void;
   multiline?: boolean;
 }) {
+  const { copy } = useWorkspaceLocale();
   const id = useId();
   return (
     <div className="text-xs text-zinc-400 space-y-1">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}>{copy(label)}</label>
       {multiline ? (
         <textarea
           id={id}
@@ -71,7 +75,7 @@ interface StoryBiblePanelProps {
   setRefRightsConfirmed: (v: boolean) => void;
   setRefFile: (file: File | null) => void;
   refUploading: boolean;
-  refError: string | null;
+  refError: WorkspaceErrorValue | null;
   bindSelections: Record<string, string>;
   setBindSelections: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   onReferenceUpload: (e: React.FormEvent) => Promise<void>;
@@ -85,13 +89,14 @@ function UsedByShots({ shots = [], inspectorId, onOpenShot }: {
   inspectorId: string;
   onOpenShot: (target: StoryShotLink) => void;
 }) {
+  const { copy } = useWorkspaceLocale();
   return (
     <div className="mt-2 space-y-1 text-xs">
       <p className="text-zinc-300">
-        {shots.length ? `Used by ${shots.length} ${shots.length === 1 ? 'shot' : 'shots'}` : 'No shots use this reference'}
+        {shots.length ? copy(`Used by ${shots.length} ${shots.length === 1 ? 'shot' : 'shots'}`) : copy("No shots use this reference")}
       </p>
       {shots.length > 0 && (
-        <ul className="flex flex-wrap gap-x-2" aria-label="Shots using this reference">
+        <ul className="flex flex-wrap gap-x-2" aria-label={copy("Shots using this reference")}>
           {shots.map(shot => (
             <li key={shot.number}>
               <a href={`#${inspectorId}`} onClick={e => { e.preventDefault(); onOpenShot(shot); }}
@@ -138,6 +143,7 @@ export function StoryBiblePanel({
   onBindReference,
   onEditBible,
 }: StoryBiblePanelProps) {
+  const { copy } = useWorkspaceLocale();
   useEffect(() => {
     if (!entityFocus) return;
     const card = document.getElementById(`${entityIdPrefix}-${entityFocus.group}-${entityFocus.id}`);
@@ -149,14 +155,14 @@ export function StoryBiblePanel({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-zinc-100">
-          Story Bible ({storyBible.schemaVersion === '2' ? 'v2' : 'v1'})
+          {copy("Story Bible (")}{storyBible.schemaVersion === '2' ? 'v2' : 'v1'})
         </h2>
       </div>
 
-      <StorySection sectionKey="narrative" title="Narrative & Visual Direction" open={openSections.narrative} onOpenChange={open => setSectionOpen('narrative', open)} preview={storyBible.narrative} disabled={disabled}>
+      <StorySection sectionKey="narrative" title={copy("Narrative & Visual Direction")} open={openSections.narrative} onOpenChange={open => setSectionOpen('narrative', open)} preview={storyBible.narrative} disabled={disabled}>
 
       <SmallField
-        label="Narrative and visual direction"
+        label={copy("Narrative and visual direction")}
         value={storyBible.narrative}
         onChange={v =>
           onEditBible(b => {
@@ -169,21 +175,20 @@ export function StoryBiblePanel({
       </StorySection>
 
       {/* Reference Library Upload & Gallery */}
-      <StorySection sectionKey="references" title="Reference Library" open={openSections.references} onOpenChange={open => setSectionOpen('references', open)} count={referenceAssets.length} thumbnails={referenceAssets} status={refUploading ? 'Uploading…' : refError ? 'Upload needs attention' : undefined} disabled={disabled}>
+      <StorySection sectionKey="references" title={copy("Reference Library")} open={openSections.references} onOpenChange={open => setSectionOpen('references', open)} count={referenceAssets.length} thumbnails={referenceAssets} status={refUploading ? 'Uploading…' : refError ? 'Upload needs attention' : undefined} disabled={disabled}>
         <div className="grid gap-2.5 sm:grid-cols-2 text-xs">
           <label className="block text-zinc-400 sm:col-span-2">
-            Reference image (PNG/JPEG/WebP, 300–4096px)
-            <input
+            {copy("Reference image (PNG/JPEG/WebP, 300–4096px)")}<input
               type="file"
               accept="image/png,image/jpeg,image/webp"
               onChange={e => setRefFile(e.target.files?.[0] ?? null)}
               className="mt-1 block w-full text-xs text-zinc-300"
             />
           </label>
-          <SmallField label="Reference label" value={refLabel} onChange={setRefLabel} />
-          <SmallField label="Source note" value={refSourceNote} onChange={setRefSourceNote} />
+          <SmallField label={copy("Reference label")} value={refLabel} onChange={setRefLabel} />
+          <SmallField label={copy("Source note")} value={refSourceNote} onChange={setRefSourceNote} />
           <div className="sm:col-span-2">
-            <SmallField label="License URL (optional)" value={refLicenseUrl} onChange={setRefLicenseUrl} />
+            <SmallField label={copy("License URL (optional)")} value={refLicenseUrl} onChange={setRefLicenseUrl} />
           </div>
           <label className="flex items-center gap-2 text-zinc-300 sm:col-span-2">
             <input
@@ -191,16 +196,16 @@ export function StoryBiblePanel({
               checked={refRightsConfirmed}
               onChange={e => setRefRightsConfirmed(e.target.checked)}
             />
-            <span>I confirm commercial/reference usage rights</span>
+            <span>{copy("I confirm commercial/reference usage rights")}</span>
           </label>
           {refError && (
             <p role="alert" className="text-rose-300 sm:col-span-2">
-              {refError}
+              <WorkspaceError value={refError} />
             </p>
           )}
           <div className="sm:col-span-2">
             <Button type="button" variant="outline" disabled={refUploading} onClick={e => void onReferenceUpload(e)}>
-              {refUploading ? 'Uploading…' : 'Upload reference'}
+              {refUploading ? 'Uploading…' : copy("Upload reference")}
             </Button>
           </div>
         </div>
@@ -218,8 +223,8 @@ export function StoryBiblePanel({
                   <p className="text-[10px] font-mono text-zinc-400">
                     {ra.width}×{ra.height} · {ra.mimeType}
                   </p>
-                  <p className="text-[10px] text-zinc-400 truncate">Source: {ra.sourceNote}</p>
-                  <p className="text-[10px] text-emerald-400">Rights: {ra.rightsConfirmedBy}</p>
+                  <p className="text-[10px] text-zinc-400 truncate">{copy("Source: ")}{ra.sourceNote}</p>
+                  <p className="text-[10px] text-emerald-400">{copy("Rights: ")}{ra.rightsConfirmedBy}</p>
                   <UsedByShots shots={usage?.references.get(ra.id)} inspectorId={shotInspectorId} onOpenShot={onOpenShot} />
                 </div>
               </div>
@@ -233,7 +238,7 @@ export function StoryBiblePanel({
         {BIBLE_GROUPS.map(({ key: group, label }) => (
           <StorySection key={group} sectionKey={group} title={label} open={openSections[group]} onOpenChange={open => setSectionOpen(group, open)} count={storyBible[group].length} disabled={disabled}
             thumbnails={referenceAssets.filter(asset => storyBible.schemaVersion === '2' && storyBible[group].some(def => def.referenceAssetIds.includes(asset.id)))}>
-            {storyBible[group].length === 0 && <p className="text-sm text-zinc-400">No {label.toLowerCase()} yet. Add one to define this story.</p>}
+            {storyBible[group].length === 0 && <p className="text-sm text-zinc-400">{copy("No ")}{label.toLowerCase()} {copy(" yet. Add one to define this story.")}</p>}
             <div className="flex justify-end">
               <Button
                 type="button"
@@ -265,7 +270,7 @@ export function StoryBiblePanel({
                   })
                 }
               >
-                Add {group}
+                {copy("Add ")}{copy(group)}
               </Button>
             </div>
 
@@ -325,8 +330,7 @@ export function StoryBiblePanel({
                                 })
                               }
                             />
-                            Hero / brand-critical prop
-                          </label>
+                            {copy("Hero / brand-critical prop")}</label>
                         )}
                       </div>
                     </div>
@@ -335,7 +339,7 @@ export function StoryBiblePanel({
                       <UsedByShots shots={usage.entities.get(bindKey)} inspectorId={shotInspectorId} onOpenShot={onOpenShot} />
                     )}
                     <div className="space-y-1.5 rounded border border-zinc-800/80 bg-zinc-950/60 p-2 text-xs">
-                      <p className="text-zinc-400">Bound references ({boundIds.length})</p>
+                      <p className="text-zinc-400">{copy("Bound references (")}{boundIds.length})</p>
                       {boundIds.map(refId => {
                         const meta = referenceAssets.find(r => r.id === refId);
                         return (
@@ -365,15 +369,14 @@ export function StoryBiblePanel({
                                 })
                               }
                             >
-                              Unbind
-                            </Button>
+                              {copy("Unbind")}</Button>
                           </div>
                         );
                       })}
                       {referenceAssets.length > 0 && (
                         <div className="flex gap-2 pt-1">
                           <select
-                            aria-label={`Select reference for ${d.name}`}
+                            aria-label={copy(`Select reference for ${d.name}`)}
                             className={`${inputClass} h-7 py-0 text-xs`}
                             value={bindSelections[bindKey] ?? referenceAssets[0].id}
                             onChange={e =>
@@ -392,8 +395,7 @@ export function StoryBiblePanel({
                             className="h-7 px-2 text-xs shrink-0"
                             onClick={() => onBindReference(group, d.id)}
                           >
-                            Bind reference
-                          </Button>
+                            {copy("Bind reference")}</Button>
                         </div>
                       )}
                     </div>

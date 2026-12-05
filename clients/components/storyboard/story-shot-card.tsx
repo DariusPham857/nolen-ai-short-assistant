@@ -1,4 +1,5 @@
 import type { ShotSpec } from '@nolen/contracts';
+import { useWorkspaceLocale } from '../workstation/workspace-locale';
 import type { ShotMediaSummary } from '../../lib/production-stage';
 
 /** Present shot intent, duration and available readiness evidence in storyboard order. */
@@ -10,6 +11,7 @@ export function StoryShotCard({ number, spec, media, blockers, selected, onSelec
   selected: boolean;
   onSelect: () => void;
 }) {
+  const { copy } = useWorkspaceLocale();
   return (
     <li>
       <button type="button" aria-pressed={selected} aria-label={`Shot ${number}`}
@@ -23,12 +25,12 @@ export function StoryShotCard({ number, spec, media, blockers, selected, onSelec
         </span>
         <span className="block break-words text-xs text-zinc-400">{spec.camera.framing} · {spec.camera.movement}</span>
         <span className="line-clamp-2 break-words text-sm text-zinc-200">{spec.prompt}</span>
-        {blockers > 0 && <span className="block text-xs text-rose-300">{blockers} blocking</span>}
+        {blockers > 0 && <span className="block text-xs text-rose-300">{blockers} {copy(" blocking")}</span>}
         {(media?.keyframeApproved || media?.keyframePending) && (
-          <span className="block text-xs text-zinc-300">{media.keyframeApproved ? 'Keyframe approved' : 'Keyframe needs review'}</span>
+          <span className="block text-xs text-zinc-300">{media.keyframeApproved ? copy("Keyframe approved") : copy("Keyframe needs review")}</span>
         )}
         {(media?.videoApproved || media?.videoPending) && (
-          <span className="block text-xs text-zinc-300">{media.videoApproved ? 'Video approved' : 'Video needs review'}</span>
+          <span className="block text-xs text-zinc-300">{media.videoApproved ? copy("Video approved") : copy("Video needs review")}</span>
         )}
       </button>
     </li>

@@ -1,3 +1,6 @@
+'use client';
+import Link from 'next/link';
+import { useWorkspaceLocale } from './workspace-locale';
 export type ExportTimelineClip = {
   shotId: string;
   durationSeconds: number;
@@ -24,6 +27,7 @@ export function ExportTimeline({ clips, durationSeconds, executionMode }: {
   durationSeconds: number;
   executionMode: ExportTimelineClip['executionMode'];
 }) {
+  const { copy } = useWorkspaceLocale();
   let offset = 0;
   const rows = clips.map(clip => {
     const start = offset;
@@ -32,14 +36,14 @@ export function ExportTimeline({ clips, durationSeconds, executionMode }: {
   });
   return (
     <section className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-3">
-      <h2 className="font-medium text-zinc-100">Approved clips</h2>
+      <h2 className="font-medium text-zinc-100">{copy("Approved clips")}</h2>
       <p className="text-sm text-zinc-400">{durationSeconds}s · 9:16 · {executionMode}</p>
-      <ol aria-label="Clip timeline" className="mt-2 divide-y divide-zinc-800">
+      <ol aria-label={copy("Clip timeline")} className="mt-2 divide-y divide-zinc-800">
         {rows.map(({ clip, start, end }, index) => (
           <li key={clip.shotId} className="grid gap-x-4 gap-y-1 py-2 text-sm sm:grid-cols-[1fr_auto_auto]">
             <span>Shot {index + 1} · {clip.durationSeconds}s</span>
             <span className="font-mono text-zinc-100">{timecode(start)} – {timecode(end)}</span>
-            <span className="text-zinc-400">Approved · {clip.executionMode}</span>
+            <span className="text-zinc-400">{copy("Approved · ")}{clip.executionMode}</span>
           </li>
         ))}
       </ol>
@@ -48,18 +52,19 @@ export function ExportTimeline({ clips, durationSeconds, executionMode }: {
 }
 
 /** List shot-level reasons returned by the server, in canonical story order. */
-export function ExportBlockedShots({ blockers }: { blockers: ExportShotBlocker[] }) {
+export function ExportBlockedShots({ blockers, filmId }: { blockers: ExportShotBlocker[]; filmId: string }) {
+  const { copy } = useWorkspaceLocale();
   if (blockers.length === 0) return null;
   return (
     <section className="rounded-lg border border-rose-900/70 bg-zinc-900/50 p-3">
-      <h2 className="font-medium text-zinc-100">Blocked shots</h2>
-      <ul aria-label="Blocked shots" className="mt-2 divide-y divide-zinc-800">
+      <h2 className="font-medium text-zinc-100">{copy("Blocked shots")}</h2>
+      <ul aria-label={copy("Blocked shots")} className="mt-2 divide-y divide-zinc-800">
         {blockers.map(({ shotId, position, reason }) => (
           <li key={shotId} className="flex flex-wrap gap-x-4 gap-y-1 py-2 text-sm">
-            <span className="break-all font-medium text-zinc-100">
+            <Link href={`/films/${filmId}/storyboard?shotId=${encodeURIComponent(shotId)}#production`} className="break-all font-medium text-amber-300 underline">
               {position === undefined ? `Shot ${shotId}` : `Shot ${position + 1}`}
-            </span>
-            <span className="text-rose-200">{blockerLabels[reason] ?? 'Review this shot in Production'}</span>
+            </Link>
+            <span className="text-rose-200">{copy(blockerLabels[reason] ?? 'Review this shot in Production')}</span>
           </li>
         ))}
       </ul>
