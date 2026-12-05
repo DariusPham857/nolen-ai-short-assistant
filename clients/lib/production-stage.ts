@@ -23,6 +23,8 @@ export interface RateCardLike {
 }
 
 export interface ShotAssetSnapshotInput {
+  attemptId?: string;
+  createdAt?: string;
   id?: string;
   shotRevisionId?: string | null;
   kind: string;
@@ -40,7 +42,19 @@ export interface ShotAttemptSnapshotInput {
   createdAt?: string;
 }
 
+export interface PreviewMedia {
+  assetId: string | null;
+  attemptId: string | null;
+  shotRevisionId: string | null;
+  kind: 'IMAGE' | 'VIDEO';
+  url: string;
+  review: 'APPROVED' | 'PENDING_REVIEW';
+  selected: boolean;
+}
+
 export interface ShotMediaSummary {
+  previewKeyframe: PreviewMedia | null;
+  previewVideo: PreviewMedia | null;
   keyframeApproved: boolean;
   keyframePending: boolean;
   videoApproved: boolean;
@@ -56,6 +70,8 @@ export interface ShotMediaSummary {
 }
 
 export const EMPTY_SHOT_MEDIA_SUMMARY: ShotMediaSummary = {
+  previewKeyframe: null,
+  previewVideo: null,
   keyframeApproved: false,
   keyframePending: false,
   videoApproved: false,
@@ -229,9 +245,10 @@ export function buildShotMediaSummary(input: {
     ? input.attempts.filter(a => !a.shotRevisionId || a.shotRevisionId === revId)
     : input.attempts;
 
-  const selectedKf = scopedAssets.find(a => a.kind === 'IMAGE' && a.isSelected);
-  const selectedVideo = scopedAssets.find(a => a.kind === 'VIDEO' && a.isSelected);
-  const pendingAssets = scopedAssets.filter(a => !a.latestReviewDecision || a.latestReviewDecision === 'PENDING_REVIEW');
+  const selectedKf = scopedAssets.find(a => a.kind === 'IMAGE' && a.isSelected && a.latestReviewDecision === 'APPROVED');
+  const selectedVideo = scopedAssets.find(a => a.kind === 'VIDEO' && a.isSelected && a.latestReviewDecision === 'APPROVED');
+  const pendingAssets = scopedAssets.filter(a => !a.latestReviewDecision || a.latestReviewDecision === 'PENDING_REVIEW')
+    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
   const pendingKf = pendingAssets.find(a => a.kind === 'IMAGE');
   const pendingVideo = pendingAssets.find(a => a.kind === 'VIDEO');
 
@@ -245,6 +262,8 @@ export function buildShotMediaSummary(input: {
   const latestVideoAttempt = pickLatestAttempt(scopedAttempts, 'VIDEO');
 
   return {
+    previewKeyframe: projectPreviewMedia(selectedKf ?? pendingKf),
+    previewVideo: projectPreviewMedia(selectedVideo ?? pendingVideo),
     keyframeApproved,
     keyframePending,
     videoApproved,
@@ -300,4 +319,41 @@ export function adjacentShotSelection(
   const targetIdx = direction === 'prev' ? safeIdx - 1 : safeIdx + 1;
   if (targetIdx < 0 || targetIdx >= flatShots.length) return null;
   return flatShots[targetIdx];
+}
+
+/** Keep the displayed asset identity separate from the latest generation attempt. */
+function projectPreviewMedia(asset: ShotAssetSnapshotInput | undefined): PreviewMedia | null {
+  if (!asset?.mediaUrl || (asset.kind !== 'IMAGE' && asset.kind !== 'VIDEO')) return null;
+  return { assetId: asset.id ?? null, attemptId: asset.attemptId ?? null,
+    shotRevisionId: asset.shotRevisionId ?? null, kind: asset.kind, url: asset.mediaUrl,
+    review: asset.latestReviewDecision === 'APPROVED' ? 'APPROVED' : 'PENDING_REVIEW',
+    selected: asset.isSelected };
+}
+
+export interface PreviewTimelineItem {
+  shotId: string;
+  durationSeconds: number;
+  startSeconds: number;
+  endSeconds: number;
+  source: PreviewMedia | null;
+}
+
+/** Project saved canonical durations; readiness filters never alter playback order. */
+export function buildPreviewTimeline(shots: Array<{ shotId: string; durationSeconds: number; media: ShotMediaSummary }>): PreviewTimelineItem[] {
+  let cursor = 0;
+  return shots.map(shot => {
+    const startSeconds = cursor;
+    cursor += shot.durationSeconds;
+    return { shotId: shot.shotId, durationSeconds: shot.durationSeconds, startSeconds,
+      endSeconds: cursor, source: shot.media.previewVideo ?? shot.media.previewKeyframe ?? null };
+  });
+}
+
+/** Resolve seek boundaries deterministically, including exact cuts and the final frame. */
+export function locatePreviewTime(items: PreviewTimelineItem[], seconds: number): { index: number; offsetSeconds: number } | null {
+  if (!items.length) return null;
+  const clamped = Math.min(Math.max(Number.isFinite(seconds) ? seconds : 0, 0), items[items.length - 1].endSeconds);
+  const found = items.findIndex(item => clamped < item.endSeconds);
+  const index = found < 0 ? items.length - 1 : found;
+  return { index, offsetSeconds: clamped - items[index].startSeconds };
 }
