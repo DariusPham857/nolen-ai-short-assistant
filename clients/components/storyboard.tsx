@@ -156,7 +156,7 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
 
   if (!board && !error) {
     return (
-      <div role="status" className="h-64 animate-pulse bg-zinc-900 rounded">
+      <div role="status" className="h-64 animate-pulse bg-studio-900 rounded">
         {copy("Loading storyboard…")}</div>
     );
   }

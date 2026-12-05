@@ -186,20 +186,20 @@ export function VideoReviewModal({
       aria-labelledby="video-review-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2 backdrop-blur-sm sm:p-4"
     >
-      <div className={`flex max-h-[calc(100dvh-1rem)] w-full ${canCompare ? 'max-w-5xl' : 'max-w-3xl'} flex-col overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-100 shadow-2xl sm:max-h-[90dvh]`}>
-        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800 px-4 py-2 sm:px-6">
+      <div className={`flex max-h-[calc(100dvh-1rem)] w-full ${canCompare ? 'max-w-5xl' : 'max-w-3xl'} flex-col overflow-hidden rounded-lg border border-studio-800 bg-studio-950 text-studio-100 shadow-2xl sm:max-h-[90dvh]`}>
+        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-studio-800 px-4 py-2 sm:px-6">
           <div className="min-w-0">
             <h2 id="video-review-title" className="text-lg font-bold">
               {copy("Shot Video Review & Asset Selection")}</h2>
-            <p className="text-xs text-zinc-400">
-              {copy("Shot Revision: ")}<span className="font-mono text-zinc-300">{shotRevisionId.slice(0, 8)}</span>
-              {shotPrompt && <span className="block truncate italic text-zinc-400">“{shotPrompt.slice(0, 50)}…”</span>}
+            <p className="text-xs text-studio-400">
+              {copy("Shot Revision: ")}<span className="font-mono text-studio-300">{shotRevisionId.slice(0, 8)}</span>
+              {shotPrompt && <span className="block truncate italic text-studio-400">“{shotPrompt.slice(0, 50)}…”</span>}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex size-11 shrink-0 items-center justify-center rounded text-zinc-300 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-amber-400"
+            className="flex size-11 shrink-0 items-center justify-center rounded text-studio-300 hover:bg-studio-800 focus-visible:outline-2 focus-visible:outline-cyan-400"
             aria-label={copy("Close dialog")}
           >
             <XIcon />
@@ -214,18 +214,18 @@ export function VideoReviewModal({
           )}
 
           {loading ? (
-            <div role="status" className="mx-auto aspect-[9/16] w-full max-w-[min(220px,31dvh)] sm:max-w-[220px] animate-pulse rounded-md bg-zinc-900"><span className="sr-only">{copy("Loading video assets…")}</span></div>
+            <div role="status" className="mx-auto aspect-[9/16] w-full max-w-[min(220px,31dvh)] sm:max-w-[220px] animate-pulse rounded-md bg-studio-900"><span className="sr-only">{copy("Loading video assets…")}</span></div>
           ) : assets.length === 0 ? (
             <div className="py-12 text-center space-y-3">
-              <p className="text-zinc-300 font-semibold">{copy("No video assets generated for this shot yet.")}</p>
-              <p className="text-xs text-zinc-500 max-w-md mx-auto">
+              <p className="text-studio-300 font-semibold">{copy("No video assets generated for this shot yet.")}</p>
+              <p className="text-xs text-studio-500 max-w-md mx-auto">
                 {copy("Ensure keyframe approval is satisfied (if required), then click “Generate Video” in the Shot Inspector.")}</p>
             </div>
           ) : (
             <div className="space-y-4">
               {/* Version / Attempt Selector Tabs */}
               {assets.length > 1 && (
-                <div className="flex gap-2 overflow-x-auto pb-2 border-b border-zinc-800">
+                <div className="flex gap-2 overflow-x-auto pb-2 border-b border-studio-800">
                   {assets.map((asset, idx) => (
                     <button
                       key={asset.id}
@@ -237,8 +237,8 @@ export function VideoReviewModal({
                       }}
                       className={`flex items-center gap-2 rounded px-3 py-1.5 text-xs font-medium border ${
                         selectedIndex === idx
-                          ? 'bg-zinc-800 border-amber-400 text-amber-300'
-                          : 'border-zinc-800 text-zinc-400 hover:bg-zinc-900'
+                          ? 'bg-studio-800 border-amber-400 text-amber-300'
+                          : 'border-studio-800 text-studio-400 hover:bg-studio-900'
                       }`}
                     >
                       <span>Attempt {assets.length - idx}</span>
@@ -265,8 +265,8 @@ export function VideoReviewModal({
                   {canCompare && <ReferenceAnchor references={references} compact />}
                   {/* 9:16 Vertical Video Preview */}
                   <div className="flex min-w-0 flex-col items-center">
-                    {canCompare && <div className="nle-media-heading w-full text-xs text-zinc-300">{copy('Output preview')}</div>}
-                    <div className="relative aspect-[9/16] w-full max-w-[min(220px,31dvh)] sm:max-w-[220px] overflow-hidden rounded-md border border-zinc-800 bg-zinc-900 shadow-inner">
+                    {canCompare && <div className="nle-media-heading w-full text-xs text-studio-300">{copy('Output preview')}</div>}
+                    <div className="relative aspect-[9/16] w-full max-w-[min(220px,31dvh)] sm:max-w-[220px] overflow-hidden rounded-md border border-studio-800 bg-studio-900 shadow-inner">
                       <video
                         key={currentAsset.mediaUrl}
                         src={currentAsset.mediaUrl}
@@ -277,13 +277,13 @@ export function VideoReviewModal({
                         className="h-full w-full object-contain"
                       />
                     </div>
-                    <span className="mt-2 text-[10px] font-mono text-zinc-500">{copy('9:16 Vertical Video Preview')}</span>
+                    <span className="mt-2 text-[10px] font-mono text-studio-500">{copy('9:16 Vertical Video Preview')}</span>
                   </div>
 
                   {/* Details & Decision Panel */}
                   <div className={`${canCompare ? 'col-span-2 sm:col-span-1' : ''} min-w-0 space-y-4 text-sm`}>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs text-zinc-400">{copy("Decision:")}</span>
+                      <span className="text-xs text-studio-400">{copy("Decision:")}</span>
                       {currentAsset.latestReviewDecision === 'APPROVED' ? (
                         <span className="rounded bg-emerald-950 px-2 py-0.5 text-xs font-semibold text-emerald-300 border border-emerald-800">
                           APPROVED
@@ -305,26 +305,26 @@ export function VideoReviewModal({
                           variant="outline"
                           disabled={submitting}
                           onClick={() => void handleSelectActive()}
-                          className="text-xs h-6 px-2 border-zinc-700 hover:bg-zinc-800"
+                          className="text-xs h-6 px-2 border-studio-700 hover:bg-studio-800"
                         >
                           {copy("Set as Active")}</Button>
                       ) : null}
                     </div>
 
                     {currentAsset.latestReviewReason && (
-                      <div className="rounded bg-zinc-900 p-2 text-xs text-zinc-300 border border-zinc-800">
-                        <span className="font-semibold text-zinc-400">{copy("Review note: ")}</span>
+                      <div className="rounded bg-studio-900 p-2 text-xs text-studio-300 border border-studio-800">
+                        <span className="font-semibold text-studio-400">{copy("Review note: ")}</span>
                         {currentAsset.latestReviewReason}
                       </div>
                     )}
 
-                    <div className="space-y-1 border-t border-zinc-800 pt-3 text-xs text-zinc-400 font-mono">
+                    <div className="space-y-1 border-t border-studio-800 pt-3 text-xs text-studio-400 font-mono">
                       {typeof currentAsset.metadata?.provenance === 'string' && (
                         <p>
                           {copy("Provenance:")}{' '}
-                          <span className="text-zinc-200">{currentAsset.metadata.provenance}</span>
+                          <span className="text-studio-200">{currentAsset.metadata.provenance}</span>
                           {typeof currentAsset.metadata?.provider === 'string' && (
-                            <span className="ml-2 text-zinc-400">({currentAsset.metadata.provider})</span>
+                            <span className="ml-2 text-studio-400">({currentAsset.metadata.provider})</span>
                           )}
                         </p>
                       )}
@@ -333,7 +333,7 @@ export function VideoReviewModal({
                           {copy("Start frame:")}{' '}
                           <span className="text-amber-300">{currentAsset.metadata.startFrameProvenance}</span>
                           {typeof currentAsset.metadata?.startFrameSha256 === 'string' && (
-                            <span className="ml-2 text-zinc-500">
+                            <span className="ml-2 text-studio-500">
                               ({currentAsset.metadata.startFrameSha256.slice(0, 12)}…)
                             </span>
                           )}
@@ -341,23 +341,23 @@ export function VideoReviewModal({
                       )}
                       <p>
                         SHA-256:{' '}
-                        <span className="text-zinc-200">
+                        <span className="text-studio-200">
                           {currentAsset.sha256Hash.slice(0, 16)}…{currentAsset.sha256Hash.slice(-8)}
                         </span>
                       </p>
                       <p>
                         {copy("File size:")}{' '}
-                        <span className="text-zinc-200">
+                        <span className="text-studio-200">
                           {(Number(currentAsset.byteSize) / (1024 * 1024)).toFixed(2)} MB ({currentAsset.mimeType})
                         </span>
                       </p>
                       <p>
                         {copy("Attempt ID:")}{' '}
-                        <span className="text-zinc-200">{currentAsset.attemptId.slice(0, 8)}…</span>
+                        <span className="text-studio-200">{currentAsset.attemptId.slice(0, 8)}…</span>
                       </p>
                       <p>
                         {copy("Generated:")}{' '}
-                        <span className="text-zinc-200">{new Date(currentAsset.createdAt).toLocaleString()}</span>
+                        <span className="text-studio-200">{new Date(currentAsset.createdAt).toLocaleString()}</span>
                       </p>
                     </div>
 
@@ -369,19 +369,19 @@ export function VideoReviewModal({
 
           {/* Attempt History List */}
           {attempts.length > 0 && (
-            <section className="border-t border-zinc-800 pt-3">
-              <h3 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">
+            <section className="border-t border-studio-800 pt-3">
+              <h3 className="text-xs font-semibold text-studio-400 uppercase tracking-wider mb-2">
                 {copy("Attempt Execution History (")}{attempts.length})
               </h3>
               <div className="max-h-32 overflow-y-auto space-y-1.5 text-xs font-mono">
                 {attempts.map(att => (
                   <div
                     key={att.id}
-                    className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-zinc-800 py-1.5 text-zinc-300"
+                    className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-studio-800 py-1.5 text-studio-300"
                   >
                     <div className="flex items-center gap-2">
-                      <span className="text-zinc-500">{att.id.slice(0, 8)}</span>
-                      <span className="rounded bg-zinc-800 px-1.5 py-0.2 text-[10px] text-zinc-400">
+                      <span className="text-studio-500">{att.id.slice(0, 8)}</span>
+                      <span className="rounded bg-studio-800 px-1.5 py-0.2 text-[10px] text-studio-400">
                         {att.executionMode}
                       </span>
                       <span>{att.provider ?? 'PROVIDER'}</span>
@@ -398,7 +398,7 @@ export function VideoReviewModal({
                       >
                         {att.state}
                       </span>
-                      <span className="text-[10px] text-zinc-500">
+                      <span className="text-[10px] text-studio-500">
                         {new Date(att.createdAt).toLocaleTimeString()}
                       </span>
                     </div>
@@ -409,7 +409,7 @@ export function VideoReviewModal({
           )}
         </div>
 
-        <footer className="shrink-0 space-y-2 border-t border-zinc-800 bg-zinc-950 px-4 py-3 text-xs text-zinc-400 sm:px-6">
+        <footer className="shrink-0 space-y-2 border-t border-studio-800 bg-studio-950 px-4 py-3 text-xs text-studio-400 sm:px-6">
           <div>
             {hasApprovedVideo ? (
               <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-400"><CheckIcon />{copy("Approved video selected for timeline assembly")}</span>

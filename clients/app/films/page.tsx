@@ -64,14 +64,14 @@ export default function FilmWorkspace() {
     <div className="flex gap-4"><button type="button" aria-pressed={!archived} onClick={() => { setOffset(0); setArchived(false); }}>Active</button><button type="button" aria-pressed={archived} onClick={() => { setOffset(0); setArchived(true); }}>Archived</button></div>
     <form className="flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); setOffset(0); setSearch(query.trim()); }}>
       <div className="min-w-0 flex-1"><label htmlFor="film-search">Search films</label><input id="film-search" maxLength={255} value={query} onChange={event => setQuery(event.target.value)} /></div>
-      <button className="rounded-md bg-amber-500 px-4 py-2 font-medium text-black" type="submit">Search</button>
+      <button className="cinema-button button-primary rounded-full px-4 py-2 font-medium text-white" type="submit">Search</button>
     </form>
     {error && <p role="alert">{error}</p>}
     {actionError && <p role="alert">{actionError}</p>}
     {loading ? <p role="status">Loading films…</p> : error ? null : films.length === 0 ? <p>No films found.</p> :
-      <ul className="divide-y divide-zinc-800 rounded-lg border border-zinc-800">{films.map(film => <li key={film.id}>
-        <Link className="block p-4 hover:bg-zinc-900" href={`/films/${film.id}/brief`}>
-          <span className="block font-semibold">{film.title}</span><span className="text-sm text-zinc-400">{film.status} · {film.durationTargetSeconds}s · {new Date(film.createdAt).toLocaleDateString()}</span>
+      <ul className="divide-y divide-studio-800 rounded-lg border border-studio-800">{films.map(film => <li key={film.id}>
+        <Link className="block p-4 hover:bg-studio-900" href={`/films/${film.id}/brief`}>
+          <span className="block font-semibold">{film.title}</span><span className="text-sm text-studio-400">{film.status} · {film.durationTargetSeconds}s · {new Date(film.createdAt).toLocaleDateString()}</span>
         </Link>
         <div className="flex gap-4 px-4 pb-4"><Link href={`/films/${film.id}/edit`}>Edit</Link><button type="button" disabled={busy !== ''} onClick={() => { void moveFilm(film); }}>{archived ? 'Restore' : 'Archive'}</button></div>
       </li>)}</ul>}

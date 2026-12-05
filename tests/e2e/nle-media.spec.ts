@@ -1,3 +1,4 @@
+import { loadFixtureProposal } from './helpers/dialogs';
 import { test, expect, type Cookie } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
@@ -25,7 +26,7 @@ test.beforeAll(async ({ browser }) => {
   filmId = (await response.json()).id as string;
   await page.goto(`/films/${filmId}/storyboard`);
   await expect(page.getByText('NLE media REPLAY fixture', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Load 45s fixture proposal', exact: true }).click();
+  await loadFixtureProposal(page);
   await page.getByRole('button', { name: 'Save new revision', exact: true }).click();
   await page.getByRole('button', { name: 'Mark planned', exact: true }).click();
   await page.getByRole('button', { name: 'Submit for review', exact: true }).click();
@@ -182,6 +183,7 @@ test('UI2-AT-07: planning controls wait for Film inputs before becoming actionab
   const proposal = page.getByRole('button', { name: 'Load 45s fixture proposal', exact: true });
   try {
     await expect(page.getByRole('heading', { name: 'Story Planning', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Planning tools', exact: true }).click();
     await expect(proposal).toBeDisabled();
   } finally { releaseFilm(); }
   await expect(proposal).toBeEnabled();

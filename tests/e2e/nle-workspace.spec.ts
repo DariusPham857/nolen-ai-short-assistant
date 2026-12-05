@@ -1,3 +1,4 @@
+import { loadFixtureProposal } from './helpers/dialogs';
 import { test, expect, type Cookie } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { approveStoryViaDialog } from './helpers/dialogs';
@@ -22,7 +23,7 @@ test.beforeAll(async ({ browser }) => {
   filmId = (await created.json()).id as string;
   await page.goto(`/films/${filmId}/storyboard`);
   await expect(page.getByText('NLE redesign fixture', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Load 45s fixture proposal', exact: true }).click();
+  await loadFixtureProposal(page);
   await page.getByRole('button', { name: 'Save new revision', exact: true }).click();
   await page.getByRole('button', { name: 'Mark planned', exact: true }).click();
   await page.getByRole('button', { name: 'Submit for review', exact: true }).click();

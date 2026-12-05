@@ -1,0 +1,52 @@
+[
+  {
+    "route": "films/00000000-0000-4000-8000-000000000001/storyboard/#production",
+    "violations": [],
+    "incomplete": [
+      {
+        "id": "color-contrast",
+        "count": 61
+      }
+    ]
+  },
+  {
+    "route": "films/new/",
+    "violations": [],
+    "incomplete": [
+      {
+        "id": "color-contrast",
+        "count": 25
+      }
+    ]
+  },
+  {
+    "route": "films/00000000-0000-4000-8000-000000000001/budget/",
+    "violations": [],
+    "incomplete": [
+      {
+        "id": "color-contrast",
+        "count": 45
+      }
+    ]
+  },
+  {
+    "route": "films/00000000-0000-4000-8000-000000000001/export/",
+    "violations": [],
+    "incomplete": [
+      {
+        "id": "color-contrast",
+        "count": 46
+      }
+    ]
+  },
+  {
+    "route": "films/00000000-0000-4000-8000-000000000001/costs/",
+    "violations": [],
+    "incomplete": [
+      {
+        "id": "color-contrast",
+        "count": 46
+      }
+    ]
+  }
+]

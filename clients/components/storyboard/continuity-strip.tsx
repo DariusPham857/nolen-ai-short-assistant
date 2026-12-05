@@ -25,7 +25,7 @@ export function ContinuityStrip({
     return (
       <div
         data-testid="continuity-strip"
-        className="rounded border border-zinc-800 bg-zinc-900/50 px-3 py-2 text-xs text-zinc-400"
+        className="rounded border border-studio-800 bg-studio-900/50 px-3 py-2 text-xs text-studio-400"
       >
         {copy("Opening Shot 1 · Establishes baseline location, lighting, and character state for Shot 2.")}</div>
     );
@@ -41,11 +41,11 @@ export function ContinuityStrip({
       className={`rounded-lg border p-3 text-xs space-y-2 ${
         mismatchCount > 0
           ? 'border-rose-900/70 bg-rose-950/15'
-          : 'border-zinc-800 bg-zinc-900/50'
+          : 'border-studio-800 bg-studio-900/50'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold text-zinc-200">
+        <span className="font-semibold text-studio-200">
           Shot {flatShotIndex} {copy(" End → Shot ")}{flatShotIndex + 1} {copy(" Start")}</span>
         <div className="flex items-center gap-2">
           <span
@@ -92,15 +92,15 @@ export function ContinuityStrip({
           return (
             <div
               key={row.key}
-              className="flex flex-wrap items-center justify-between gap-2 rounded border border-zinc-800/80 bg-zinc-950/70 px-2 py-1"
+              className="flex flex-wrap items-center justify-between gap-2 rounded border border-studio-800/80 bg-studio-950/70 px-2 py-1"
             >
               <div className="min-w-0">
-                <span className="font-medium text-zinc-300">{copy(row.label)}:</span>{' '}
-                <span className="font-mono text-[11px] text-zinc-400">
+                <span className="font-medium text-studio-300">{copy(row.label)}:</span>{' '}
+                <span className="font-mono text-[11px] text-studio-400">
                   {row.previousValue} → {row.nextValue}
                 </span>
                 {row.detail && (
-                  <p className="text-[10px] text-zinc-500">{row.detail}</p>
+                  <p className="text-[10px] text-studio-500">{row.detail}</p>
                 )}
               </div>
               <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] shrink-0 ${badgeClass}`}>

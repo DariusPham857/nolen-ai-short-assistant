@@ -31,11 +31,11 @@ interface ProductionMatrixProps {
 }
 
 const columns = 'md:grid md:grid-cols-[minmax(0,0.85fr)_minmax(0,0.8fr)_minmax(0,1.1fr)_minmax(0,1.25fr)] md:gap-2';
-const cell = 'min-w-0 rounded-md border p-2 text-left text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400';
+const cell = 'min-w-0 rounded-md border p-2 text-left text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400';
 
 /** Give keyboard focus and the selected cell separate, visible treatments. */
 function cellTone(selected: boolean) {
-  return selected ? 'border-amber-500/70 bg-amber-500/10' : 'border-zinc-800 bg-zinc-950/50 hover:border-zinc-600';
+  return selected ? 'border-cyan-400/50 bg-cyan-400/10' : 'border-studio-800 bg-studio-950/50 hover:border-studio-600';
 }
 
 /** Mount only inline images in the matrix. Video playback belongs to the Inspector. */
@@ -57,7 +57,7 @@ function MediaTile({ shot, kind, image, selected, status, onClick, children }: {
       aria-pressed={selected}
       onClick={onClick}
     >
-      <span className="relative flex h-12 w-8 shrink-0 items-center justify-center overflow-hidden rounded bg-zinc-900 text-zinc-400">
+      <span className="relative flex h-12 w-8 shrink-0 items-center justify-center overflow-hidden rounded bg-studio-900 text-studio-400">
         <Icon className="size-4" aria-hidden="true" />
         {image && (
           <img
@@ -101,16 +101,16 @@ function ShotMatrixRow({ row, activeRow, lens, onSelect, onGoToKeyframe, videoEs
   ].filter(Boolean).join(', ') || videoReadiness;
 
   return (
-    <li data-testid={`matrix-row-${row.shotId}`} className={`${columns} space-y-2 p-2 md:space-y-0 ${selected ? 'bg-zinc-800/50' : ''}`}>
+    <li data-testid={`matrix-row-${row.shotId}`} className={`${columns} space-y-2 p-2 md:space-y-0 ${selected ? 'bg-studio-800/50' : ''}`}>
       <button type="button" aria-label={`Shot ${shot}`} aria-pressed={selected}
         className={`${cell} ${cellTone(selected)} w-full md:self-start`} onClick={() => onSelect(row.shotId)}>
-        <span className="block font-semibold text-zinc-100">Shot {shot}</span>
-        <span className="block break-words text-zinc-400">{row.spec.durationSeconds}s · {row.spec.shotType}</span>
+        <span className="block font-semibold text-studio-100">Shot {shot}</span>
+        <span className="block break-words text-studio-400">{row.spec.durationSeconds}s · {row.spec.shotType}</span>
       </button>
       <button type="button" aria-label={copy(`Continuity for Shot ${shot}: ${continuity}`)}
         aria-pressed={selected && lens === 'continuity'} onClick={() => onSelect(row.shotId, 'continuity')}
         className={`${cell} ${cellTone(selected && lens === 'continuity')} w-full min-h-11 md:self-start`}>
-        <span className="mr-2 text-zinc-400 md:hidden">{copy("Continuity")}</span>
+        <span className="mr-2 text-studio-400 md:hidden">{copy("Continuity")}</span>
         <span className={tone}>{continuity}</span>
       </button>
       <div>
@@ -120,7 +120,7 @@ function ShotMatrixRow({ row, activeRow, lens, onSelect, onGoToKeyframe, videoEs
           <span className="block font-medium md:sr-only">Keyframe</span>
           {keyframeReview && <AssetReviewBadge attemptState="SUCCEEDED" decision={keyframeReview} />}
           {media.latestKeyframeAttemptState && <AttemptStateBadge state={media.latestKeyframeAttemptState} />}
-          {!keyframeReview && !media.latestKeyframeAttemptState && <span className="block text-zinc-400">{copy("No keyframe")}</span>}
+          {!keyframeReview && !media.latestKeyframeAttemptState && <span className="block text-studio-400">{copy("No keyframe")}</span>}
         </MediaTile>
       </div>
       <div className="min-w-0 space-y-1">
@@ -135,7 +135,7 @@ function ShotMatrixRow({ row, activeRow, lens, onSelect, onGoToKeyframe, videoEs
               <LockIcon className="mt-0.5 size-3" aria-hidden="true" />
               {copy("Requires approved keyframe")}</span>
           ) : (
-            <span className="block break-words text-zinc-400">
+            <span className="block break-words text-studio-400">
               {!videoReview && !media.latestVideoAttemptState && <span className="block">{videoReadiness}</span>}
               <span className="block">{estimate.provider}</span>
               <span className={estimate.provider === 'LOCAL_PAN_ZOOM' ? 'font-mono text-emerald-300' : 'font-mono'}>{estimate.amount}</span>
@@ -199,26 +199,26 @@ export function ProductionMatrix({ scenes, rows, activeRow, lens, onSelect, onGo
               aria-current={group.id === activeScene.id ? 'location' : undefined}
               className="h-auto min-h-11 justify-start gap-2 px-2 text-left text-xs whitespace-normal">
               <span className="min-w-0 break-words">{group.title}</span>
-              <span className="ml-auto text-zinc-400">{group.rows.length}</span>
+              <span className="ml-auto text-studio-400">{group.rows.length}</span>
             </Button>
           ))}
         </nav>
       )}
-      <div className="min-w-0 rounded-lg border border-zinc-800 bg-zinc-900/40" data-testid="production-matrix">
-        <div className={`${columns} hidden border-b border-zinc-800 bg-zinc-950/80 px-3 py-2 text-xs font-semibold text-zinc-300 md:grid`}>
+      <div className="min-w-0 rounded-lg border border-studio-800 bg-studio-900/40" data-testid="production-matrix">
+        <div className={`${columns} hidden border-b border-studio-800 bg-studio-950/80 px-3 py-2 text-xs font-semibold text-studio-300 md:grid`}>
           <span>Shot</span><span>{copy("Continuity")}</span><span>Keyframe</span><span>Video</span>
         </div>
         {!activeScene.rows.some(row => row.shotId === activeRow.shotId) && (
-          <p role="status" className="px-3 py-2 text-xs text-zinc-400">
+          <p role="status" className="px-3 py-2 text-xs text-studio-400">
             Shot {activeRow.flatIndex + 1} {copy(" in the Inspector is outside this filter.")}</p>
         )}
-        {visibleGroups.length === 0 && <p className="p-4 text-sm text-zinc-400">{copy("No shots match the selected filter.")}</p>}
+        {visibleGroups.length === 0 && <p className="p-4 text-sm text-studio-400">{copy("No shots match the selected filter.")}</p>}
         {visibleGroups.map(group => {
           const open = !collapsed.has(group.id);
           const listId = `${prefix}-${group.id}`;
           const Icon = open ? ChevronDownIcon : ChevronRightIcon;
           return (
-            <section key={group.id} className="border-b border-zinc-800 last:border-b-0">
+            <section key={group.id} className="border-b border-studio-800 last:border-b-0">
               <button type="button" aria-expanded={open} aria-controls={listId}
                 ref={element => { if (element) headers.current.set(group.id, element); else headers.current.delete(group.id); }}
                 onClick={() => setCollapsed(current => {
@@ -226,14 +226,14 @@ export function ProductionMatrix({ scenes, rows, activeRow, lens, onSelect, onGo
                   if (open) next.add(group.id); else next.delete(group.id);
                   return next;
                 })}
-                className="flex min-h-11 w-full items-center gap-2 bg-zinc-900 px-3 py-2 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-amber-400">
-                <Icon className="size-4 text-zinc-400" aria-hidden="true" />
+                className="flex min-h-11 w-full items-center gap-2 bg-studio-900 px-3 py-2 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cyan-400">
+                <Icon className="size-4 text-studio-400" aria-hidden="true" />
                 <span className="min-w-0 flex-1 break-words">{group.title}</span>
-                <span className="text-xs text-zinc-400">
+                <span className="text-xs text-studio-400">
                   {group.rows.length < group.count ? `${group.rows.length}/` : ''}{group.count} shots · {group.duration}s
                 </span>
               </button>
-              <ul id={listId} hidden={!open} className="divide-y divide-zinc-800/80">
+              <ul id={listId} hidden={!open} className="divide-y divide-studio-800/80">
                 {open && group.rows.map(row => (
                   <ShotMatrixRow key={row.shotId} row={row} activeRow={activeRow} lens={lens}
                     onSelect={onSelect} onGoToKeyframe={onGoToKeyframe} videoEstimate={videoEstimate} />

@@ -22,17 +22,17 @@ export function ImpactPreviewBanner({ impact, currentRevisionNo }: ImpactPreview
       className={`rounded-lg border px-3.5 py-2.5 text-xs space-y-1.5 ${
         impact.willForkApprovedRevision
           ? 'border-amber-700/80 bg-amber-950/25 text-amber-100'
-          : 'border-zinc-700 bg-zinc-900/70 text-zinc-200'
+          : 'border-studio-700 bg-studio-900/70 text-studio-200'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 font-semibold">
-          <GitBranchIcon className={`size-4 ${impact.willForkApprovedRevision ? 'text-amber-400' : 'text-zinc-400'}`} />
+          <GitBranchIcon className={`size-4 ${impact.willForkApprovedRevision ? 'text-amber-400' : 'text-studio-400'}`} />
           <span>
             {copy("Impact Preview · Saving creates Revision ")}{nextRevisionNo} (DRAFT)
           </span>
         </span>
-        <span className="font-mono text-[11px] text-zinc-300">
+        <span className="font-mono text-[11px] text-studio-300">
           {impact.affectedShots.length} {copy(" spec/Bible affected · ")}{impact.removedShots.length} {copy(" removed ·")}{' '}
           {impact.reorderedShots.length} {copy(" reordered · ")}{impact.unaffectedCount} {copy(" ShotRevision(s) reused")}</span>
       </div>
@@ -48,7 +48,7 @@ export function ImpactPreviewBanner({ impact, currentRevisionNo }: ImpactPreview
       )}
 
       {impact.reorderedShots.length > 0 && (
-        <p className="text-zinc-300">
+        <p className="text-studio-300">
           {copy("Order/scene changed for ")}{impact.reorderedShots.length} {copy(" shot(s) (")}{impact.reorderedShots.map(r => `${r.fromLabel} → ${r.toLabel}`).join(', ')}{copy(") — existing ShotRevisions can be reused, while saving creates a new DRAFT revision and re-checks adjacent continuity.")}</p>
       )}
 
@@ -57,7 +57,7 @@ export function ImpactPreviewBanner({ impact, currentRevisionNo }: ImpactPreview
           {impact.affectedShots.map((item, idx) => (
             <li
               key={`mod-${item.shotId ?? item.label}-${idx}`}
-              className="rounded border border-zinc-700/80 bg-zinc-950/80 px-2 py-0.5 font-mono text-[11px] text-zinc-300"
+              className="rounded border border-studio-700/80 bg-studio-950/80 px-2 py-0.5 font-mono text-[11px] text-studio-300"
             >
               {item.label}: {item.reasons.map(reason => copy(reason)).join(', ')}
               {item.hasApprovedMedia ? ' (has approved media)' : ''}

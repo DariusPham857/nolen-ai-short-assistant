@@ -22,3 +22,16 @@ export async function approveStoryViaDialog(page: Page) {
     confirmLabel: 'Confirm approval',
   });
 }
+
+/** Open the grouped planning tools before requesting the existing fixture proposal. */
+export async function loadFixtureProposal(page: Page) {
+  await openPlanningTools(page);
+  await page.getByRole('button', { name: 'Load 45s fixture proposal', exact: true }).click();
+}
+
+/** Inspect the native disclosure state so setup can safely request planning tools more than once. */
+export async function openPlanningTools(page: Page) {
+  const trigger = page.getByRole('button', { name: 'Planning tools', exact: true });
+  const open = await trigger.evaluate(element => element.closest('details')?.open);
+  if (!open) await trigger.click();
+}

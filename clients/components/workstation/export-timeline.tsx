@@ -35,15 +35,15 @@ export function ExportTimeline({ clips, durationSeconds, executionMode }: {
     return { clip, start, end: offset };
   });
   return (
-    <section className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-3">
-      <h2 className="font-medium text-zinc-100">{copy("Approved clips")}</h2>
-      <p className="text-sm text-zinc-400">{durationSeconds}s · 9:16 · {executionMode}</p>
-      <ol aria-label={copy("Clip timeline")} className="mt-2 divide-y divide-zinc-800">
+    <section className="rounded-lg border border-studio-800 bg-studio-900/50 p-3">
+      <h2 className="font-medium text-studio-100">{copy("Approved clips")}</h2>
+      <p className="text-sm text-studio-400">{durationSeconds}s · 9:16 · {executionMode}</p>
+      <ol aria-label={copy("Clip timeline")} className="mt-2 divide-y divide-studio-800">
         {rows.map(({ clip, start, end }, index) => (
           <li key={clip.shotId} className="grid gap-x-4 gap-y-1 py-2 text-sm sm:grid-cols-[1fr_auto_auto]">
             <span>Shot {index + 1} · {clip.durationSeconds}s</span>
-            <span className="font-mono text-zinc-100">{timecode(start)} – {timecode(end)}</span>
-            <span className="text-zinc-400">{copy("Approved · ")}{clip.executionMode}</span>
+            <span className="font-mono text-studio-100">{timecode(start)} – {timecode(end)}</span>
+            <span className="text-studio-400">{copy("Approved · ")}{clip.executionMode}</span>
           </li>
         ))}
       </ol>
@@ -56,9 +56,9 @@ export function ExportBlockedShots({ blockers, filmId }: { blockers: ExportShotB
   const { copy } = useWorkspaceLocale();
   if (blockers.length === 0) return null;
   return (
-    <section className="rounded-lg border border-rose-900/70 bg-zinc-900/50 p-3">
-      <h2 className="font-medium text-zinc-100">{copy("Blocked shots")}</h2>
-      <ul aria-label={copy("Blocked shots")} className="mt-2 divide-y divide-zinc-800">
+    <section className="rounded-lg border border-rose-900/70 bg-studio-900/50 p-3">
+      <h2 className="font-medium text-studio-100">{copy("Blocked shots")}</h2>
+      <ul aria-label={copy("Blocked shots")} className="mt-2 divide-y divide-studio-800">
         {blockers.map(({ shotId, position, reason }) => (
           <li key={shotId} className="flex flex-wrap gap-x-4 gap-y-1 py-2 text-sm">
             <Link href={`/films/${filmId}/storyboard?shotId=${encodeURIComponent(shotId)}#production`} className="break-all font-medium text-amber-300 underline">

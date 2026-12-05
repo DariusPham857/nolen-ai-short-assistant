@@ -1,87 +1,23 @@
-# Design System & Craft Specification
+# Neon Glass Cinema — Design System
 
-## 1. Design Philosophy & Stack Baseline
+[DECIDED] Approved 2026-12-05 for the application and prototype. Supersedes the previous zinc/amber branding and prohibition on atmospheric blue/violet gradients. Sources: [approved scope](../../specs/neon-glass-cinema/spec.md), [PRD §16](../PRD/PRD_AI_Short_Film_Assistant_v1.0.md), [UI-002](../../specs/ui-redesign-v2/spec.md). The user's supplied Neon Glass Cinema prompt is the visual direction; ui-ux-pro-max glassmorphism/contrast and reduced-motion guidance informed its application to an editor.
 
-`nolen-ai-short-assistant` is an authoring tool for filmmakers and producers. The interface prioritizes **clarity, spatial efficiency, auditability, and immediate feedback**.
+## Tokens and type
+Void #03040B, midnight #070B1F, navy #0B1330; primary #2457E6, electric blue #2F6BFF, cyan #22E4FF, violet #8B5CF6 and magenta #FF2BD6. Neon is light and accent rather than a large surface fill. Text #F4F7FF; readable secondary text #A8B6D6 and #97A8CC. Disabled text may be lower contrast; active labels may not.
 
-- **Tech Stack**: Next.js App Router, React 19, Tailwind CSS, shadcn/ui (Radix UI primitives), Lucide React icons.
-- **Theme**: Dark-mode native (cinematic studio aesthetic). High contrast ratios (WCAG AAA for text, AA for interactive controls).
+Sora headings, Inter body, existing Geist Mono for currency/timecode/hash. Fonts self-hosted with SIL OFL licenses. Screen headings 28–40px; tools 12–14px. No oversized landing-page hero in the workstation. All domain status identifiers and Film content remain unchanged under VI/EN.
 
----
+## Surface and motion
+Panels: 28px radius (20px mobile), thin luminous border rgba(157,184,255,.25), subtle top reflection and a dark readability scrim above translucent glass. Main panels use 24px backdrop blur, with an opaque navy fallback. Fields 16px radius, inset navy; buttons/pipeline pills fully rounded. Avoid nested blur on small cards.
 
-## 2. Color Palette & Semantic Tokens
+Two CSS light layers behind the app drift over 24 seconds; media remains on neutral black. Interactive transitions 240–320ms, no bounce, no animation dependency. Reduced-motion disables decorative animation and transitions. Never blur or glow financial numbers or error text.
 
-### Core Surfaces & Grayscale (Zinc / Obsidian Base)
-| Token | Hex Value | Usage |
-| :--- | :--- | :--- |
-| `background` | `#09090b` (zinc-950) | App workspace backdrop, film canvas surrounding |
-| `surface-1` | `#121215` (deep zinc) | Sidebars, navigation panels, toolbar headers |
-| `surface-2` | `#18181b` (zinc-900) | Shot cards, modal dialogs, drawer panels |
-| `surface-3` | `#27272a` (zinc-800) | Hovered list items, active tab highlights, nested blocks |
-| `border-subtle` | `#27272a` (zinc-800) | Separator lines, card outlines |
-| `border-prominent` | `#3f3f46` (zinc-700) | Active inputs, focused card states, selected cut |
+## Meaning and accessibility
+Emerald = approved/succeeded; amber = reserved/pending/warning; rose = rejected/error/over-budget; violet = explicitly labeled REPLAY. Cyan indicates focus/active selection, not approval. Maintain separate story/attempt/asset review states and explicit approval controls.
 
-### Text & Content Hierarchy
-| Token | Hex Value | Usage |
-| :--- | :--- | :--- |
-| `text-primary` | `#f4f4f5` (zinc-100) | Main headings, script text, shot prompts |
-| `text-secondary` | `#a1a1aa` (zinc-400) | Field labels, scene descriptions, timestamps |
-| `text-muted` | `#71717a` (zinc-500) | Captions, metadata keys, inactive placeholders |
+Normal text >=4.5:1 on the rendered background; keyboard focus and active controls visibly distinct. Controls retain accessible names and touch targets; tables retain all authoritative cost data. Five pinned budget values: Spent, Reserved, Pending, Available, Limit. No hidden financial/provenance warnings for visual simplicity.
 
-### Semantic State Colors
-| Domain Meaning | Palette Token | Hex Values (Bg / Text / Border) |
-| :--- | :--- | :--- |
-| **Approved / Succeeded** | `emerald` | Bg: `rgba(16, 185, 129, 0.1)`, Text: `#34d399`, Border: `#059669` |
-| **Reserved / In-Progress** | `amber` | Bg: `rgba(245, 158, 11, 0.1)`, Text: `#fbbf24`, Border: `#d97706` |
-| **Rejected / Over-Budget** | `rose` | Bg: `rgba(244, 63, 94, 0.1)`, Text: `#fb7185`, Border: `#e11d48` |
-| **Replay / Simulated Mode** | `violet` | Bg: `rgba(139, 92, 246, 0.1)`, Text: `#a78bfa`, Border: `#7c3aed` |
-| **Cinematic Accent (Hero)** | `amber-gold` | Primary button fill: `#f59e0b`, Hover: `#d97706`, Text: `#000000` |
+## Layout
+Maximum workspace width 1680px; focused compact screens 1100px. NLE preview + contextual inspector above timeline; scene list is an explicit drawer rather than a permanent third column. Inspector sections: Shot / Continuity / Actions. Actions is initially visible to retain review access. Mobile inspector opens by request; recovery notices remain visible. Story/Bible retains editable content and collapsed sections; Planning tools groups auxiliary actions, while save and approval remain separate.
 
----
-
-## 3. Typography & Typesetting Rules
-
-- **UI & System Font**: `Inter` or `Geist Sans` (`sans-serif`).
-  - Heading 1: `text-2xl font-bold tracking-tight text-zinc-100` (Screen titles)
-  - Heading 2: `text-lg font-semibold tracking-tight text-zinc-200` (Scene titles, modal headers)
-  - Heading 3: `text-sm font-semibold uppercase tracking-wider text-zinc-400` (Section categories)
-  - Body: `text-sm leading-relaxed text-zinc-300` (Shot descriptions, prompt inputs)
-  - Small / Badge: `text-xs font-medium` (Status pills, duration tags)
-- **Technical & Financial Font**: `Geist Mono` or `JetBrains Mono` (`font-mono`).
-  - Used strictly for: **Timecodes** (`00:00:15.00`), **Currency Micros** (`$2.400000`), **SHA-256 Hashes** (`sha256:7f8a...`), and **Version Tags** (`v0.4.1`).
-
----
-
-## 4. Component Patterns & UX Standards
-
-### 1. Pinned Budget Status Widget
-Always visible across all production screens (sticky top header or bottom status dock):
-- Visual bar segmented into:
-  - **Spent (Confirmed)**: Emerald filled bar with numeric USD micros.
-  - **Reserved (In-Flight)**: Striped amber bar.
-  - **Available**: Zinc-800 remaining track.
-- If over-budget: Flashes a prominent **Rose Alert** with numeric shortfall and a dedicated *"Increase Budget"* trigger button.
-
-### 2. State Indicators for 3 Orthogonal State Machines
-Never conflate story approval, job attempt execution, and asset review into a single status label:
-- **Story State Badge**: `[DRAFT]`, `[PLANNED]`, `[IN_REVIEW]`, `[APPROVED]`.
-- **Generation Attempt Badge**: `[QUEUED]`, `[RUNNING]`, `[SUCCEEDED]`, `[FAILED]`, `[UNCERTAIN]`.
-- **Asset Review Badge**: `[PENDING REVIEW]`, `[APPROVED]`, `[REJECTED]`.
-
-### 3. Execution Mode Badge (DEC-P05)
-- If `mode === 'LIVE'`: Discreet neutral badge `LIVE` with green ping dot.
-- If `mode === 'REPLAY'`: Persistent, unmissable violet badge `REPLAY · PRE-RECORDED FIXTURES` to guarantee honest demo presentation.
-
-### 4. Continuity & Risk Badges (DEC-P03)
-- `REQUIRED KEYFRAME`: High-contrast warning tag with tooltips explaining the deterministic trigger (e.g., *"Recurring character locked"*, *"Hero prop continuity"*).
-- `OPTIONAL KEYFRAME`: Muted tag for establishing / B-roll shots.
-
----
-
-## 5. Non-Negotiable "Anti-Slop" Craft Floor
-
-1. **No Gratuitous Gradients**: Do not use purple-to-blue or rainbow gradient text or card backgrounds. Use solid, matte dark surfaces with fine 1px borders.
-2. **No Empty Placeholder Fluff**: No generic stock quotes, fake user counts, or decorative star ratings. Every displayed metric must derive from the DB or ledger.
-3. **No Decorative Nesting**: Cards must not contain unnecessary inner cards unless grouping distinctly ordered sub-entities (e.g., Scene card containing ordered Shot cards).
-4. **No Blocking Spinners**: Use skeleton placeholders matching exact layout dimensions. Asynchronous generation runs in the background without locking the UI.
-5. **Icon Discipline**: Use Lucide React icons with consistent `size-4` (16px) or `size-5` (20px) and `stroke-width={1.75}`. Never use emojis as UI action buttons.
+All Films, Create/Quick Create, Brief/Edit, Budget, Export, Costs, Unlock and dialogs share the same tokens. No new landing page. Keep all six pipeline stages, gate reasons, live budget and VI/EN. Use existing line icons, no decorative emoji or fabricated production metrics.

@@ -16,7 +16,7 @@ export function PinnedBudgetBar({ filmId }: { filmId: string }) {
     return (
       <div
         data-testid="budget-bar"
-        className="h-9 animate-pulse rounded border border-zinc-800 bg-zinc-900/70"
+        className="h-9 animate-pulse rounded border border-studio-800 bg-studio-900/70"
         aria-label={copy("Loading budget projection")}
       />
     );
@@ -26,10 +26,10 @@ export function PinnedBudgetBar({ filmId }: { filmId: string }) {
     return (
       <div
         data-testid="budget-bar"
-        className="flex items-center justify-between rounded border border-zinc-800 bg-zinc-900/60 px-3 py-1.5 text-xs text-zinc-400"
+        className="flex items-center justify-between rounded border border-studio-800 bg-studio-900/60 px-3 py-1.5 text-xs text-studio-400"
       >
         <span className="inline-flex items-center gap-1.5">
-          <WalletIcon className="size-3.5 text-zinc-500" />
+          <WalletIcon className="size-3.5 text-studio-500" />
           <span><WorkspaceError value={error || copy("Budget snapshot unavailable")} /></span>
         </span>
         <Link href={`/films/${filmId}/budget`} className="text-amber-300 hover:underline">
@@ -43,18 +43,18 @@ export function PinnedBudgetBar({ filmId }: { filmId: string }) {
   return (
     <div
       data-testid="budget-bar"
-      className={`rounded border px-3 py-2 text-xs space-y-1.5 ${
+      className={`budget-projection border px-3 py-2 text-xs space-y-1.5 ${
         seg.overBudget
           ? 'border-rose-700/80 bg-rose-950/30'
           : snapshot.warning
             ? 'border-amber-700/70 bg-amber-950/20'
-            : 'border-zinc-800 bg-zinc-900/70'
+            : 'border-studio-800 bg-studio-900/70'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px]">
-          <span className="inline-flex items-center gap-1.5 font-sans text-zinc-400">
-            <WalletIcon className="size-3.5 text-zinc-400" />
+          <span className="inline-flex items-center gap-1.5 font-sans text-studio-400">
+            <WalletIcon className="size-3.5 text-studio-400" />
             <span>{copy("Budget")}</span>
           </span>
           <span className="text-emerald-300">
@@ -66,10 +66,10 @@ export function PinnedBudgetBar({ filmId }: { filmId: string }) {
           <span className="text-amber-200">
             {copy("Pending ")}{formatSignedUsd(snapshot.pendingLiabilityUsdMicros)}
           </span>
-          <span className={seg.overBudget ? 'text-rose-300 font-semibold' : 'text-zinc-300'}>
+          <span className={seg.overBudget ? 'text-rose-300 font-semibold' : 'text-studio-300'}>
             {copy("Available ")}{formatSignedUsd(snapshot.availableUsdMicros)}
           </span>
-          <span className="text-zinc-500">
+          <span className="text-studio-500">
             {copy("Limit ")}{formatSignedUsd(snapshot.budgetLimitUsdMicros)}
           </span>
         </div>
@@ -91,14 +91,14 @@ export function PinnedBudgetBar({ filmId }: { filmId: string }) {
               <span>{copy("80%+ committed · Adjust budget")}</span>
             </Link>
           ) : (
-            <Link href={`/films/${filmId}/budget`} className="text-zinc-400 hover:text-amber-300 hover:underline">
+            <Link href={`/films/${filmId}/budget`} className="text-studio-400 hover:text-cyan-200 hover:underline">
               {copy("Adjust budget")}</Link>
           )}
         </div>
       </div>
 
       <div
-        className="flex h-1.5 w-full overflow-hidden rounded-full bg-zinc-800"
+        className="flex h-1.5 w-full overflow-hidden rounded-full bg-studio-800"
         role="img"
         aria-label={`${copy('Budget')}: ${copy('Spent')} ${formatSignedUsd(snapshot.actualSpentUsdMicros)}, ${copy('Reserved')} ${formatSignedUsd(snapshot.reservedOpenUsdMicros)}, ${copy('Pending')} ${formatSignedUsd(snapshot.pendingLiabilityUsdMicros)}, ${copy('Available')} ${formatSignedUsd(snapshot.availableUsdMicros)}`}
       >
@@ -109,7 +109,7 @@ export function PinnedBudgetBar({ filmId }: { filmId: string }) {
           <div className="h-full bg-striped-amber transition-all" style={{ width: `${seg.reservedPct}%` }} />
         )}
         {seg.availablePct > 0 && (
-          <div className="h-full bg-zinc-800 transition-all" style={{ width: `${seg.availablePct}%` }} />
+          <div className="h-full bg-studio-800 transition-all" style={{ width: `${seg.availablePct}%` }} />
         )}
       </div>
     </div>

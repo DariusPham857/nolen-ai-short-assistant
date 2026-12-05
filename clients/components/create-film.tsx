@@ -155,29 +155,29 @@ export function CreateFilmForm() {
     void send(request);
   }
 
-  return <><div className="flex flex-wrap justify-between gap-4 mb-10"><div><p className="text-xs uppercase tracking-widest text-zinc-400 mb-2">Film / Brief</p><h1 className="text-2xl font-bold">Create Film</h1></div><Navigation/></div>
-    {pending?<section className="border border-amber-700 bg-zinc-900 rounded-lg p-6 space-y-4"><h2 className="font-semibold">Unconfirmed create request</h2><p className="text-sm text-zinc-300">{pending.payload.title} · ${formatMicros(pending.payload.budgetLimitUsdMicros)}</p><p className="text-sm text-zinc-400">A Film may already exist. Retry this request to retrieve the same Film.</p><div className="flex gap-3"><Button disabled={busy} onClick={()=>{void send(pending);}}>{busy?'Confirming…':'Retry saved request'}</Button><Button variant="outline" disabled={busy} onClick={()=>setConfirmAction('cancel-pending')}>Cancel saved request</Button></div></section>:
-    <div className="max-w-2xl space-y-6">
-      <div role="group" aria-label="Film setup mode" className="flex flex-wrap gap-2 border-b border-zinc-800 pb-4">
+  return <><div className="flex flex-wrap justify-between gap-4 mb-10"><div><p className="text-xs uppercase tracking-widest text-studio-400 mb-2">Film / Brief</p><h1 className="text-2xl font-bold">Create Film</h1></div><Navigation/></div>
+    {pending?<section className="border border-amber-700 bg-studio-900 rounded-lg p-6 space-y-4"><h2 className="font-semibold">Unconfirmed create request</h2><p className="text-sm text-studio-300">{pending.payload.title} · ${formatMicros(pending.payload.budgetLimitUsdMicros)}</p><p className="text-sm text-studio-400">A Film may already exist. Retry this request to retrieve the same Film.</p><div className="flex gap-3"><Button disabled={busy} onClick={()=>{void send(pending);}}>{busy?'Confirming…':'Retry saved request'}</Button><Button variant="outline" disabled={busy} onClick={()=>setConfirmAction('cancel-pending')}>Cancel saved request</Button></div></section>:
+    <div className="glass-panel max-w-2xl space-y-6 p-6 sm:p-8">
+      <div role="group" aria-label="Film setup mode" className="flex flex-wrap gap-2 border-b border-studio-800 pb-4">
         <Button type="button" variant="outline" disabled={planning} aria-pressed={mode === 'quick'}
-          className="min-h-11 aria-pressed:border-amber-500 aria-pressed:bg-zinc-900"
+          className="min-h-11 aria-pressed:border-amber-500 aria-pressed:bg-studio-900"
           onClick={() => setMode('quick')}>Quick Create</Button>
         <Button type="button" variant="outline" disabled={planning} aria-pressed={mode === 'detailed'}
-          className="min-h-11 aria-pressed:border-amber-500 aria-pressed:bg-zinc-900"
+          className="min-h-11 aria-pressed:border-amber-500 aria-pressed:bg-studio-900"
           onClick={() => setMode('detailed')}>Detailed setup</Button>
       </div>
       {mode === 'quick' ? (
         prepared ? (
-            <section aria-label="Draft preview" className="space-y-4 rounded-lg border border-zinc-800 bg-zinc-900 p-4">
+            <section aria-label="Draft preview" className="space-y-4 rounded-lg border border-studio-800 bg-studio-900 p-4">
               <div>
-                <p className="text-sm text-zinc-400">Draft preview</p>
+                <p className="text-sm text-studio-400">Draft preview</p>
                 <h2 className="break-words text-lg font-semibold">{fields.title || 'Untitled'}</h2>
               </div>
-              <p className="whitespace-pre-wrap break-words text-sm text-zinc-300">{fields.brief}</p>
-              <dl className="grid grid-cols-2 gap-3 border-t border-zinc-800 pt-3 text-sm sm:grid-cols-3">
-                <div><dt className="text-zinc-400">Duration</dt><dd>{fields.duration || '–'} seconds</dd></div>
-                <div className="min-w-0"><dt className="text-zinc-400">Budget limit</dt><dd className="break-all">${fields.budget || '–'}</dd></div>
-                <div><dt className="text-zinc-400">Aspect ratio</dt><dd>9:16</dd></div>
+              <p className="whitespace-pre-wrap break-words text-sm text-studio-300">{fields.brief}</p>
+              <dl className="grid grid-cols-2 gap-3 border-t border-studio-800 pt-3 text-sm sm:grid-cols-3">
+                <div><dt className="text-studio-400">Duration</dt><dd>{fields.duration || '–'} seconds</dd></div>
+                <div className="min-w-0"><dt className="text-studio-400">Budget limit</dt><dd className="break-all">${fields.budget || '–'}</dd></div>
+                <div><dt className="text-studio-400">Aspect ratio</dt><dd>9:16</dd></div>
               </dl>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" className="min-h-11" disabled={!ready || busy || storageBlocked} onClick={submitDraft}>Create draft Film</Button>
@@ -204,7 +204,7 @@ export function CreateFilmForm() {
           </div>
           <div><label htmlFor="style">Audience / visual style (optional)</label><textarea id="style" name="style" maxLength={2000} rows={3}
             value={fields.style} onChange={event => editField('style', event.target.value)}/></div>
-          {applied && <p role="status" className={durationChanged ? 'text-amber-300' : 'text-zinc-400'}>
+          {applied && <p role="status" className={durationChanged ? 'text-amber-300' : 'text-studio-400'}>
             {durationChanged ? 'Update the proposal in Quick Create to match the new film duration.'
               : 'The Gemini storyboard will open as an unsaved draft after Film creation.'}
           </p>}

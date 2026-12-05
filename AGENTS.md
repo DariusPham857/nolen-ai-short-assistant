@@ -104,7 +104,7 @@ Per PRD v1.0 (§8, §16.6, §29.9, §30.8), engineering tasks are divided into t
 
 ### IT 2: Frontend, UX, Media Pipeline & Reporting
 - Storyboard workspace, nested Scene $\rightarrow$ Shot hierarchy UI, and revision diff views.
-- Adhere to the project UI/UX Design System in `docs/design/`: [PRODUCT.md](docs/design/PRODUCT.md), [DESIGN.md](docs/design/DESIGN.md), and [UI Design Workflow](docs/design/UI_DESIGN_WORKFLOW.md) (Three-Pane Workstation layout, dark-mode zinc palette, anti-slop rules, no gratuitous gradients).
+- Adhere to the project UI/UX Design System in `docs/design/`: [PRODUCT.md](docs/design/PRODUCT.md), [DESIGN.md](docs/design/DESIGN.md), and [UI Design Workflow](docs/design/UI_DESIGN_WORKFLOW.md) (NLE Workstation with contextual drawers, Neon Glass Cinema navy/glass palette and restrained atmospheric neon per DESIGN.md).
 - Co-pilot approval gates (Story approval, Risk-based keyframe review, Shot video review, Final export selection).
 - Pinned budget status widget (Spent, Reserved, Pending, Available, Limit) and budget increase audit modal.
 - Media handling via `StorageAdapter`, SHA-256 asset verification, and secure downloads (SSRF protection).

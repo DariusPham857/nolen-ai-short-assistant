@@ -1,3 +1,4 @@
+import { loadFixtureProposal } from './helpers/dialogs';
 import { expect, test, type Cookie, type Locator } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { openProduction, production } from './helpers';
@@ -56,7 +57,7 @@ test('LP-AT-07 / UI-06: approve a REPLAY keyframe and local video at 390px with 
   await expect(page.getByRole('heading', { name: 'Story Planning', exact: true })).toBeVisible();
 
   // 1. Load v2 fixture and approve StoryRevision
-  await page.getByRole('button', { name: 'Load 45s fixture proposal', exact: true }).click();
+  await loadFixtureProposal(page);
   await expect(page.getByText(/FIXTURE proposal —/)).toBeVisible();
   await page.getByRole('button', { name: 'Save new revision', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Mark planned', exact: true })).toBeEnabled();

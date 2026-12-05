@@ -8,7 +8,7 @@ import type { buildStoryShotUsage, StoryEntityLink, StoryShotLink } from '../../
 import { Button } from '../ui/button';
 import { StorySection, type StorySectionKey, type StorySections } from './story-section';
 
-const inputClass = 'w-full rounded border border-zinc-700 bg-zinc-950 p-2 text-sm text-zinc-100';
+const inputClass = 'w-full rounded border border-studio-700 bg-studio-950 p-2 text-sm text-studio-100';
 
 const BIBLE_GROUPS: ReadonlyArray<{ key: BibleGroup; label: string }> = [
   { key: 'characters', label: 'Characters' },
@@ -32,7 +32,7 @@ function SmallField({
   const { copy } = useWorkspaceLocale();
   const id = useId();
   return (
-    <div className="text-xs text-zinc-400 space-y-1">
+    <div className="text-xs text-studio-400 space-y-1">
       <label htmlFor={id}>{copy(label)}</label>
       {multiline ? (
         <textarea
@@ -92,7 +92,7 @@ function UsedByShots({ shots = [], inspectorId, onOpenShot }: {
   const { copy } = useWorkspaceLocale();
   return (
     <div className="mt-2 space-y-1 text-xs">
-      <p className="text-zinc-300">
+      <p className="text-studio-300">
         {shots.length ? copy(`Used by ${shots.length} ${shots.length === 1 ? 'shot' : 'shots'}`) : copy("No shots use this reference")}
       </p>
       {shots.length > 0 && (
@@ -154,7 +154,7 @@ export function StoryBiblePanel({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-zinc-100">
+        <h2 className="text-base font-semibold text-studio-100">
           {copy("Story Bible (")}{storyBible.schemaVersion === '2' ? 'v2' : 'v1'})
         </h2>
       </div>
@@ -177,12 +177,12 @@ export function StoryBiblePanel({
       {/* Reference Library Upload & Gallery */}
       <StorySection sectionKey="references" title={copy("Reference Library")} open={openSections.references} onOpenChange={open => setSectionOpen('references', open)} count={referenceAssets.length} thumbnails={referenceAssets} status={refUploading ? 'Uploading…' : refError ? 'Upload needs attention' : undefined} disabled={disabled}>
         <div className="grid gap-2.5 sm:grid-cols-2 text-xs">
-          <label className="block text-zinc-400 sm:col-span-2">
+          <label className="block text-studio-400 sm:col-span-2">
             {copy("Reference image (PNG/JPEG/WebP, 300–4096px)")}<input
               type="file"
               accept="image/png,image/jpeg,image/webp"
               onChange={e => setRefFile(e.target.files?.[0] ?? null)}
-              className="mt-1 block w-full text-xs text-zinc-300"
+              className="mt-1 block w-full text-xs text-studio-300"
             />
           </label>
           <SmallField label={copy("Reference label")} value={refLabel} onChange={setRefLabel} />
@@ -190,7 +190,7 @@ export function StoryBiblePanel({
           <div className="sm:col-span-2">
             <SmallField label={copy("License URL (optional)")} value={refLicenseUrl} onChange={setRefLicenseUrl} />
           </div>
-          <label className="flex items-center gap-2 text-zinc-300 sm:col-span-2">
+          <label className="flex items-center gap-2 text-studio-300 sm:col-span-2">
             <input
               type="checkbox"
               checked={refRightsConfirmed}
@@ -210,20 +210,20 @@ export function StoryBiblePanel({
           </div>
         </div>
         {referenceAssets.length > 0 && (
-          <div className="grid gap-2 sm:grid-cols-2 pt-2 border-t border-zinc-800">
+          <div className="grid gap-2 sm:grid-cols-2 pt-2 border-t border-studio-800">
             {referenceAssets.map(ra => (
-              <div key={ra.id} data-testid="story-reference-card" className="flex gap-2 rounded border border-zinc-800 bg-zinc-950/70 p-2 text-xs">
+              <div key={ra.id} data-testid="story-reference-card" className="flex gap-2 rounded border border-studio-800 bg-studio-950/70 p-2 text-xs">
                 <img
                   src={ra.mediaUrl}
                   alt={ra.label}
-                  className="h-14 w-14 rounded object-cover border border-zinc-800 shrink-0"
+                  className="h-14 w-14 rounded object-cover border border-studio-800 shrink-0"
                 />
                 <div className="min-w-0 space-y-0.5">
-                  <p className="font-medium text-zinc-200 truncate">{ra.label}</p>
-                  <p className="text-[10px] font-mono text-zinc-400">
+                  <p className="font-medium text-studio-200 truncate">{ra.label}</p>
+                  <p className="text-[10px] font-mono text-studio-400">
                     {ra.width}×{ra.height} · {ra.mimeType}
                   </p>
-                  <p className="text-[10px] text-zinc-400 truncate">{copy("Source: ")}{ra.sourceNote}</p>
+                  <p className="text-[10px] text-studio-400 truncate">{copy("Source: ")}{ra.sourceNote}</p>
                   <p className="text-[10px] text-emerald-400">{copy("Rights: ")}{ra.rightsConfirmedBy}</p>
                   <UsedByShots shots={usage?.references.get(ra.id)} inspectorId={shotInspectorId} onOpenShot={onOpenShot} />
                 </div>
@@ -238,7 +238,7 @@ export function StoryBiblePanel({
         {BIBLE_GROUPS.map(({ key: group, label }) => (
           <StorySection key={group} sectionKey={group} title={label} open={openSections[group]} onOpenChange={open => setSectionOpen(group, open)} count={storyBible[group].length} disabled={disabled}
             thumbnails={referenceAssets.filter(asset => storyBible.schemaVersion === '2' && storyBible[group].some(def => def.referenceAssetIds.includes(asset.id)))}>
-            {storyBible[group].length === 0 && <p className="text-sm text-zinc-400">{copy("No ")}{label.toLowerCase()} {copy(" yet. Add one to define this story.")}</p>}
+            {storyBible[group].length === 0 && <p className="text-sm text-studio-400">{copy("No ")}{label.toLowerCase()} {copy(" yet. Add one to define this story.")}</p>}
             <div className="flex justify-end">
               <Button
                 type="button"
@@ -289,14 +289,14 @@ export function StoryBiblePanel({
                     tabIndex={-1}
                     aria-label={d.name}
                     data-testid={`bible-card-${group}-${d.id}`}
-                    className="scroll-mt-56 rounded-lg border border-zinc-800 bg-zinc-900/50 p-3 space-y-2.5 focus-visible:outline-2 focus-visible:outline-amber-400"
+                    className="scroll-mt-56 rounded-lg border border-studio-800 bg-studio-900/50 p-3 space-y-2.5 focus-visible:outline-2 focus-visible:outline-cyan-400"
                   >
                     <div className="flex items-start gap-3">
                       {primaryThumb && (
                         <img
                           src={primaryThumb.mediaUrl}
                           alt={`${d.name} bound thumbnail`}
-                          className="h-11 w-11 rounded object-cover border border-zinc-700 shrink-0 mt-1"
+                          className="h-11 w-11 rounded object-cover border border-studio-700 shrink-0 mt-1"
                         />
                       )}
                       <div className="flex-1 min-w-0 space-y-2">
@@ -320,7 +320,7 @@ export function StoryBiblePanel({
                           multiline
                         />
                         {group === 'props' && (
-                          <label className="inline-flex items-center text-xs text-zinc-300">
+                          <label className="inline-flex items-center text-xs text-studio-300">
                             <input
                               type="checkbox"
                               checked={storyBible.props[i].hero}
@@ -338,8 +338,8 @@ export function StoryBiblePanel({
                     {usage?.entities.has(bindKey) && (
                       <UsedByShots shots={usage.entities.get(bindKey)} inspectorId={shotInspectorId} onOpenShot={onOpenShot} />
                     )}
-                    <div className="space-y-1.5 rounded border border-zinc-800/80 bg-zinc-950/60 p-2 text-xs">
-                      <p className="text-zinc-400">{copy("Bound references (")}{boundIds.length})</p>
+                    <div className="space-y-1.5 rounded border border-studio-800/80 bg-studio-950/60 p-2 text-xs">
+                      <p className="text-studio-400">{copy("Bound references (")}{boundIds.length})</p>
                       {boundIds.map(refId => {
                         const meta = referenceAssets.find(r => r.id === refId);
                         return (
@@ -349,10 +349,10 @@ export function StoryBiblePanel({
                                 <img
                                   src={meta.mediaUrl}
                                   alt={`${meta.label} reference`}
-                                  className="h-7 w-7 rounded object-cover border border-zinc-800 shrink-0"
+                                  className="h-7 w-7 rounded object-cover border border-studio-800 shrink-0"
                                 />
                               )}
-                              <span className="truncate text-zinc-300">
+                              <span className="truncate text-studio-300">
                                 {meta ? `${meta.label} (${meta.width}×${meta.height})` : refId}
                               </span>
                             </div>

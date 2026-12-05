@@ -54,10 +54,10 @@ export function TopFindingsDrawer({
 
   const borderTone =
     blockingCount > 0 || gate1.status === 'BLOCKED'
-      ? 'border-rose-900/70 bg-zinc-900/80'
+      ? 'border-rose-900/70 bg-studio-900/80'
       : warningCount > 0 || historicalValidation
-        ? 'border-amber-800/60 bg-zinc-900/70'
-        : 'border-zinc-800 bg-zinc-900/60';
+        ? 'border-amber-800/60 bg-studio-900/70'
+        : 'border-studio-800 bg-studio-900/60';
 
   return (
     <section
@@ -74,7 +74,7 @@ export function TopFindingsDrawer({
           ) : (
             <CheckCircleIcon className="size-4 text-emerald-400" />
           )}
-          <h2 className="text-sm font-semibold text-zinc-100">{copy("Validation & Gate 1 Readiness")}</h2>
+          <h2 className="text-sm font-semibold text-studio-100">{copy("Validation & Gate 1 Readiness")}</h2>
           <span
             data-testid="gate1-status"
             className={`rounded border px-2 py-0.5 font-mono text-[11px] font-medium ${
@@ -84,7 +84,7 @@ export function TopFindingsDrawer({
                   ? 'border-amber-600/70 bg-amber-950/60 text-amber-200'
                   : gate1.status === 'BLOCKED'
                     ? 'border-rose-700/70 bg-rose-950/60 text-rose-300'
-                    : 'border-zinc-700 bg-zinc-950 text-zinc-300'
+                    : 'border-studio-700 bg-studio-950 text-studio-300'
             }`}
           >
             {gate1.status}
@@ -101,7 +101,7 @@ export function TopFindingsDrawer({
           type="button"
           onClick={() => setOpen(v => !v)}
           aria-expanded={open}
-          className="inline-flex items-center gap-1 rounded border border-zinc-700 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-300 hover:bg-zinc-800"
+          className="inline-flex items-center gap-1 rounded border border-studio-700 bg-studio-950 px-2.5 py-1 text-xs text-studio-300 hover:bg-studio-800"
         >
           <span>{open ? copy("Hide details") : copy("Show details")}</span>
           {open ? <ChevronUpIcon className="size-3.5" /> : <ChevronDownIcon className="size-3.5" />}
@@ -125,13 +125,13 @@ export function TopFindingsDrawer({
               <span>{copy(item.label)}</span>
               <span className="font-mono text-[10px] uppercase">{item.status}</span>
             </div>
-            <p className="mt-0.5 truncate font-mono text-[11px] text-zinc-300">{copy(item.detail)}</p>
+            <p className="mt-0.5 truncate font-mono text-[11px] text-studio-300">{copy(item.detail)}</p>
           </div>
         ))}
       </div>
 
       {open && (
-        <div className="space-y-2.5 border-t border-zinc-800/80 pt-3 text-sm">
+        <div className="space-y-2.5 border-t border-studio-800/80 pt-3 text-sm">
           {historicalValidation && (
             <p role="status" className="text-xs text-amber-300">
               {copy("Historical evidence uses ")}{board.validation?.ruleSetVersion}{copy("; current G1 requires")}{' '}
@@ -157,13 +157,13 @@ export function TopFindingsDrawer({
               <div
                 key={f.fingerprint}
                 data-testid="gate-finding"
-                className="flex flex-wrap items-start justify-between gap-3 rounded border border-zinc-800 bg-zinc-950/80 px-3 py-2 text-xs"
+                className="flex flex-wrap items-start justify-between gap-3 rounded border border-studio-800 bg-studio-950/80 px-3 py-2 text-xs"
               >
                 <div className="space-y-0.5 min-w-0">
                   <p className={f.severity === 'ERROR' ? 'font-medium text-rose-300' : 'font-medium text-amber-300'}>
                     [{f.code}] {f.severity}: {f.message}
                   </p>
-                  <p className="font-mono text-[11px] text-zinc-500">{f.path}</p>
+                  <p className="font-mono text-[11px] text-studio-500">{f.path}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {shot && (

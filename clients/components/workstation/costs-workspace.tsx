@@ -30,12 +30,12 @@ function CostOverview({ snapshot }: { snapshot: MoneyProjection }) {
   ];
   return (
     <section aria-label={copy("Cost overview")} className="space-y-2">
-      <h2 className="font-semibold text-zinc-100">{copy("Cost overview")}</h2>
+      <h2 className="font-semibold text-studio-100">{copy("Cost overview")}</h2>
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
         {metrics.map(([label, value]) => (
-          <div key={label} className="min-w-0 rounded-lg border border-zinc-800 bg-zinc-900 p-3">
-            <dt className="text-xs text-zinc-400">{copy(label)}</dt>
-            <dd className="mt-1 break-words font-mono text-sm [overflow-wrap:anywhere] text-zinc-100">{formatSignedUsd(value)}</dd>
+          <div key={label} className="min-w-0 rounded-lg border border-studio-800 bg-studio-900 p-3">
+            <dt className="text-xs text-studio-400">{copy(label)}</dt>
+            <dd className="mt-1 break-words font-mono text-sm [overflow-wrap:anywhere] text-studio-100">{formatSignedUsd(value)}</dd>
           </div>
         ))}
       </dl>
@@ -131,16 +131,16 @@ export function CostsWorkspace({ filmId }: { filmId: string }) {
         <CostOverview snapshot={snapshot} />
         <Link href={`/films/${filmId}/export`} className="inline-flex min-h-11 items-center text-sm text-amber-300 underline">{copy('Export & AI Usage Manifest')}</Link>
         <section aria-label={copy("Cost ledger")} className="min-w-0 space-y-2">
-          <h2 className="font-semibold text-zinc-100">{copy("Cost ledger by attempt")}</h2>
+          <h2 className="font-semibold text-studio-100">{copy("Cost ledger by attempt")}</h2>
           {selected ? (
-            <div className="grid min-w-0 gap-2 rounded-lg border border-zinc-800 bg-zinc-900/40 md:grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)]">
-              <ul aria-label={copy("Attempts with ledger events")} className="max-h-[32rem] space-y-1 overflow-y-auto border-b border-zinc-800 p-3 md:border-b-0 md:border-r">
+            <div className="grid min-w-0 gap-2 rounded-lg border border-studio-800 bg-studio-900/40 md:grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)]">
+              <ul aria-label={copy("Attempts with ledger events")} className="max-h-[32rem] space-y-1 overflow-y-auto border-b border-studio-800 p-3 md:border-b-0 md:border-r">
                 {attempts.map(attemptId => (
                   <li key={attemptId}>
                     <Button type="button" variant="outline" aria-pressed={attemptId === selected} aria-label={copy(`Attempt ${attemptId}`)}
                       onClick={() => setSelectedId(attemptId)}
                       className={`h-auto min-h-11 w-full justify-between gap-2 px-2 text-left text-xs ${
-                        attemptId === selected ? 'border-amber-700 bg-amber-500/10 text-amber-200' : ''
+                        attemptId === selected ? 'border-cyan-400/50 bg-cyan-400/10 text-cyan-200' : ''
                       }`}>
                       <span className="font-mono">{attemptId.slice(0, 8)}</span>
                       <span>{groups.get(attemptId)?.length} {copy(" events")}</span>
@@ -152,7 +152,7 @@ export function CostsWorkspace({ filmId }: { filmId: string }) {
                 events={groups.get(selected) ?? []} onUnauthorized={handleUnauthorized} />
             </div>
           ) : (
-            <p className="rounded-lg border border-zinc-800 bg-zinc-900/40 p-3 text-sm text-zinc-300">
+            <p className="rounded-lg border border-studio-800 bg-studio-900/40 p-3 text-sm text-studio-300">
               {copy("No cost ledger events for this film. REPLAY attempts do not create billable ledger events.")}</p>
           )}
         </section>

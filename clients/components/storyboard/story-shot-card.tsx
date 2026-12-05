@@ -16,21 +16,21 @@ export function StoryShotCard({ number, spec, media, blockers, selected, onSelec
     <li>
       <button type="button" aria-pressed={selected} aria-label={`Shot ${number}`}
         onClick={onSelect}
-        className={`block min-h-11 w-full space-y-1 rounded-md border p-2 text-left focus-visible:outline-2 focus-visible:outline-amber-400 ${
-          selected ? 'border-amber-600 bg-amber-500/10' : 'border-zinc-800 bg-zinc-950/70 hover:border-zinc-600'
+        className={`block min-h-11 w-full space-y-1 rounded-md border p-2 text-left focus-visible:outline-2 focus-visible:outline-cyan-400 ${
+          selected ? 'border-cyan-400/50 bg-cyan-400/10' : 'border-studio-800 bg-studio-950/70 hover:border-studio-600'
         }`}>
-        <span className="flex flex-wrap justify-between gap-x-2 text-xs text-zinc-300">
-          <span className="font-semibold text-zinc-100">Shot {number}</span>
+        <span className="flex flex-wrap justify-between gap-x-2 text-xs text-studio-300">
+          <span className="font-semibold text-studio-100">Shot {number}</span>
           <span>{spec.durationSeconds}s</span>
         </span>
-        <span className="block break-words text-xs text-zinc-400">{spec.camera.framing} · {spec.camera.movement}</span>
-        <span className="line-clamp-2 break-words text-sm text-zinc-200">{spec.prompt}</span>
+        <span className="block break-words text-xs text-studio-400">{spec.camera.framing} · {spec.camera.movement}</span>
+        <span className="line-clamp-2 break-words text-sm text-studio-200">{spec.prompt}</span>
         {blockers > 0 && <span className="block text-xs text-rose-300">{blockers} {copy(" blocking")}</span>}
         {(media?.keyframeApproved || media?.keyframePending) && (
-          <span className="block text-xs text-zinc-300">{media.keyframeApproved ? copy("Keyframe approved") : copy("Keyframe needs review")}</span>
+          <span className="block text-xs text-studio-300">{media.keyframeApproved ? copy("Keyframe approved") : copy("Keyframe needs review")}</span>
         )}
         {(media?.videoApproved || media?.videoPending) && (
-          <span className="block text-xs text-zinc-300">{media.videoApproved ? copy("Video approved") : copy("Video needs review")}</span>
+          <span className="block text-xs text-studio-300">{media.videoApproved ? copy("Video approved") : copy("Video needs review")}</span>
         )}
       </button>
     </li>

@@ -17,15 +17,15 @@ When tasked with creating, editing, or auditing user interface components and pa
 
 ## 2. Execute the 6-Step Implementation Flow
 - **Step 1 (Scope)**: Identify which of the 7 screens is being built/modified and which domain entities (`Film`, `Scene`, `Shot`, `Attempt`, `AssetReview`) it interacts with.
-- **Step 2 (Layout)**: Adopt the Three-Pane Workstation layout (Left: Scene/Shot tree; Center: Preview/Player; Right: Inspector/ShotSpec) with the pinned Budget Status bar at the top/dock.
-- **Step 3 (Tokens & Primitives)**: Use shadcn/ui components with Tailwind CSS dark-mode classes (`bg-zinc-950`, `bg-zinc-900`, `border-zinc-800`, `text-zinc-100`). Accentuate primary actions with cinematic gold (`bg-amber-500`).
+- **Step 2 (Layout)**: Use the approved NLE layout: Preview/Player and contextual Inspector above the timeline, with Scene/Shot drawer and pinned Budget Status. See DESIGN.md for responsive behavior.
+- **Step 3 (Tokens & Primitives)**: Use the shared studio-neutral tokens and glass primitives from DESIGN.md. Primary actions are electric blue; cyan marks focus/active selection; semantic amber remains financial/warning-only.
 - **Step 4 (State Separation)**: Always render distinct visual badges for Story state (`DRAFT` $\rightarrow$ `APPROVED`), Generation Attempt state (`QUEUED` $\rightarrow$ `RUNNING` $\rightarrow$ `SUCCEEDED` / `FAILED`), and Asset Review state (`PENDING_REVIEW` $\rightarrow$ `APPROVED` / `REJECTED`).
 - **Step 5 (Anti-Slop Audit)**: Apply "The Floor":
-  - Zero purple/blue AI gradients.
+  - Atmospheric blue/violet light is allowed by the user-approved Neon Glass Cinema direction. Avoid gratuitous gradients on data and media.
   - Zero arbitrary emojis as icons (use Lucide React icons only).
   - Zero hardcoded fake metrics or fluff.
   - Skeletons instead of full-screen blocking spinners for async generation.
 - **Step 6 (Craft Dial Check)**:
   - If too noisy $\rightarrow$ apply `quieter` (reduce borders, increase padding, mute secondary text).
-  - If too flat $\rightarrow$ apply `bolder` (increase heading contrast, punch up primary amber buttons).
+  - If too flat $\rightarrow$ apply `bolder` (increase heading contrast, punch up the single primary action).
   - If too cluttered $\rightarrow$ apply `distill` (remove non-essential metadata chips).

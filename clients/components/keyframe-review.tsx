@@ -149,20 +149,20 @@ export function KeyframeReviewModal({
       aria-labelledby="keyframe-review-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2 backdrop-blur-sm sm:p-4"
     >
-      <div className={`flex max-h-[calc(100dvh-1rem)] w-full ${canCompare ? 'max-w-5xl' : 'max-w-2xl'} flex-col overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-100 shadow-2xl sm:max-h-[90dvh]`}>
-        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800 px-4 py-2 sm:px-6">
+      <div className={`flex max-h-[calc(100dvh-1rem)] w-full ${canCompare ? 'max-w-5xl' : 'max-w-2xl'} flex-col overflow-hidden rounded-lg border border-studio-800 bg-studio-950 text-studio-100 shadow-2xl sm:max-h-[90dvh]`}>
+        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-studio-800 px-4 py-2 sm:px-6">
           <div className="min-w-0">
             <h2 id="keyframe-review-title" className="text-lg font-bold">
               {copy("Keyframe Review & Approval")}</h2>
-            <p className="text-xs text-zinc-400">
-              {copy("Policy: ")}<span className="font-semibold text-zinc-200">{keyframeRequirement}</span> · Revision:{' '}
-              <span className="font-mono text-zinc-300">{shotRevisionId.slice(0, 8)}</span>
+            <p className="text-xs text-studio-400">
+              {copy("Policy: ")}<span className="font-semibold text-studio-200">{keyframeRequirement}</span> · Revision:{' '}
+              <span className="font-mono text-studio-300">{shotRevisionId.slice(0, 8)}</span>
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex size-11 shrink-0 items-center justify-center rounded text-zinc-300 hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-amber-400"
+            className="flex size-11 shrink-0 items-center justify-center rounded text-studio-300 hover:bg-studio-800 focus-visible:outline-2 focus-visible:outline-cyan-400"
             aria-label={copy("Close dialog")}
           >
             <XIcon />
@@ -177,11 +177,11 @@ export function KeyframeReviewModal({
           )}
 
           {loading ? (
-            <div role="status" className="mx-auto aspect-[9/16] w-full max-w-[min(180px,31dvh)] sm:max-w-[180px] animate-pulse rounded-md bg-zinc-900"><span className="sr-only">{copy("Loading assets…")}</span></div>
+            <div role="status" className="mx-auto aspect-[9/16] w-full max-w-[min(180px,31dvh)] sm:max-w-[180px] animate-pulse rounded-md bg-studio-900"><span className="sr-only">{copy("Loading assets…")}</span></div>
           ) : assets.length === 0 ? (
             <div className="py-8 text-center space-y-2">
-              <p className="text-zinc-300">{copy("No keyframe assets found for this shot revision.")}</p>
-              <p className="text-xs text-zinc-500">
+              <p className="text-studio-300">{copy("No keyframe assets found for this shot revision.")}</p>
+              <p className="text-xs text-studio-500">
                 {copy("Generate a keyframe attempt from the Shot Inspector to review and approve reference frames.")}</p>
             </div>
           ) : (
@@ -199,7 +199,7 @@ export function KeyframeReviewModal({
                         setRejectError(null);
                       }}
                       className={`relative h-20 w-12 flex-shrink-0 overflow-hidden rounded border text-xs ${
-                        selectedIndex === idx ? 'border-amber-400 ring-2 ring-amber-400/20' : 'border-zinc-800'
+                        selectedIndex === idx ? 'border-amber-400 ring-2 ring-amber-400/20' : 'border-studio-800'
                       }`}
                     >
                       <img src={asset.mediaUrl} alt={copy(`Thumbnail ${idx + 1}`)} className="h-full w-full object-contain" />
@@ -220,15 +220,15 @@ export function KeyframeReviewModal({
                   {canCompare && <ReferenceAnchor references={references} compact />}
                   {/* 9:16 Keyframe Preview */}
                   <div className="flex min-w-0 flex-col items-center">
-                    {canCompare && <div className="nle-media-heading w-full text-xs text-zinc-300">{copy('Output preview')}</div>}
-                    <div className="relative aspect-[9/16] w-full max-w-[min(180px,31dvh)] sm:max-w-[180px] overflow-hidden rounded-md border border-zinc-800 bg-zinc-900 shadow-inner">
+                    {canCompare && <div className="nle-media-heading w-full text-xs text-studio-300">{copy('Output preview')}</div>}
+                    <div className="relative aspect-[9/16] w-full max-w-[min(180px,31dvh)] sm:max-w-[180px] overflow-hidden rounded-md border border-studio-800 bg-studio-900 shadow-inner">
                       <img
                         src={currentAsset.mediaUrl}
                         alt="Keyframe preview 9:16"
                         className="h-full w-full object-contain"
                       />
                     </div>
-                    <span className="mt-2 text-[10px] font-mono text-zinc-400">{copy('9:16 Vertical Keyframe')}</span>
+                    <span className="mt-2 text-[10px] font-mono text-studio-400">{copy('9:16 Vertical Keyframe')}</span>
                     {currentAsset.metadata.provenance === 'REPLAY_FIXTURE' && (
                       <div className="mt-2"><ExecutionModeBadge mode="REPLAY" /></div>
                     )}
@@ -237,7 +237,7 @@ export function KeyframeReviewModal({
                   {/* Metadata & Decision details */}
                   <div className={`${canCompare ? 'col-span-2 sm:col-span-1' : ''} min-w-0 space-y-3 text-sm`}>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-zinc-400">{copy("Review status:")}</span>
+                      <span className="text-xs text-studio-400">{copy("Review status:")}</span>
                       {currentAsset.latestReviewDecision === 'APPROVED' ? (
                         <span className="rounded bg-emerald-950 px-2 py-0.5 text-xs font-semibold text-emerald-300 border border-emerald-800">
                           APPROVED
@@ -252,38 +252,38 @@ export function KeyframeReviewModal({
                         </span>
                       )}
                       {currentAsset.isSelected && (
-                        <span className="rounded bg-zinc-800 px-2 py-0.5 text-xs text-zinc-300">
+                        <span className="rounded bg-studio-800 px-2 py-0.5 text-xs text-studio-300">
                           {copy("Selected for Video")}</span>
                       )}
                     </div>
 
                     {currentAsset.latestReviewReason && (
-                      <div className="rounded bg-zinc-900 p-2 text-xs text-zinc-300">
-                        <span className="font-semibold text-zinc-400">{copy("Review note: ")}</span>
+                      <div className="rounded bg-studio-900 p-2 text-xs text-studio-300">
+                        <span className="font-semibold text-studio-400">{copy("Review note: ")}</span>
                         {currentAsset.latestReviewReason}
                       </div>
                     )}
 
-                    <div className="space-y-1 text-xs text-zinc-400 font-mono">
+                    <div className="space-y-1 text-xs text-studio-400 font-mono">
                       <p>
                         SHA-256:{' '}
-                        <span className="text-zinc-200">
+                        <span className="text-studio-200">
                           {currentAsset.sha256Hash.slice(0, 16)}…{currentAsset.sha256Hash.slice(-8)}
                         </span>
                       </p>
                       <p>
                         {copy("File size:")}{' '}
-                        <span className="text-zinc-200">
+                        <span className="text-studio-200">
                           {(Number(currentAsset.byteSize) / 1024).toFixed(1)} KB ({currentAsset.mimeType})
                         </span>
                       </p>
                       <p>
                         {copy("Reviews logged:")}{' '}
-                        <span className="text-zinc-200">{currentAsset.reviewCount}</span>
+                        <span className="text-studio-200">{currentAsset.reviewCount}</span>
                       </p>
                       <p>
                         {copy("Attempt ID:")}{' '}
-                        <span className="text-zinc-200">{currentAsset.attemptId.slice(0, 8)}…</span>
+                        <span className="text-studio-200">{currentAsset.attemptId.slice(0, 8)}…</span>
                       </p>
                     </div>
 
@@ -294,14 +294,14 @@ export function KeyframeReviewModal({
           )}
         </div>
 
-        <footer className="shrink-0 space-y-2 border-t border-zinc-800 bg-zinc-950 px-4 py-3 text-xs text-zinc-400 sm:px-6">
+        <footer className="shrink-0 space-y-2 border-t border-studio-800 bg-studio-950 px-4 py-3 text-xs text-studio-400 sm:px-6">
           <div>
             {hasApprovedKeyframe ? (
               <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-400"><CheckIcon />{copy("Keyframe approved — video generation enabled")}</span>
             ) : keyframeRequirement === 'REQUIRED' ? (
               <span className="inline-flex items-center gap-1.5 font-semibold text-amber-300"><AlertTriangleIcon />{copy("Approval required before video generation")}</span>
             ) : (
-              <span className="text-zinc-400">{copy("Keyframe optional for this shot")}</span>
+              <span className="text-studio-400">{copy("Keyframe optional for this shot")}</span>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
