@@ -46,3 +46,7 @@ Source: [specification](spec.md).
 - Final independent read-only review found no further blocker in the Story-basis diff. Its review of tests notes that the browser 401 case uses a simulated response and an otherwise valid session, so it verifies draft recovery and navigation but not a real expired-session unlock cycle.
 - Final combined Playwright Film Workspace, Film and Story run passed 22/22 on an isolated REPLAY app using the temporary localhost proxy. The earlier combined run was 21/22 because an existing mocked Gemini response omitted the new negotiated basis; that fixture was updated and the complete suite rerun.
 - Final proposal compatibility check passed for both legacy response shape and the opt-in response carrying Film basis. Lint, typecheck, build, evidence structure and `git diff --check` passed locally.
+
+### Compose CI follow-up
+
+- Both push and pull-request Compose runs on ab5586d failed with `Story revisions: 409` in the smoke script. Its first Story save omitted the newly required Film basis. Updated the script to bind the fixture draft to the Film creation response. Fresh CI verification is pending.

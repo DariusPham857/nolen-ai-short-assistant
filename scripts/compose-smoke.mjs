@@ -46,7 +46,8 @@ const budgetChange=await fetch(`${origin}/api/films/${film.id}/budget`,{method:'
 async function story(route,body){const result=await fetch(`${origin}/api/films/${film.id}/storyboard/${route}`,{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json','Idempotency-Key':randomUUID()},body:JSON.stringify(body)});assert.ok(result.ok,`Story ${route}: ${result.status}`);return result.json();}
 const initial={expectedStoryRevisionId:null,expectedStateVersion:0};
 const proposal=await story('plan-proposals',initial);assert.equal(proposal.provenance.source,'FIXTURE');
-let revision=await story('revisions',{...initial,content:proposal.content});
+const expectedFilmBasis={brief:film.brief,durationTargetSeconds:film.durationTargetSeconds,aspectRatio:film.aspectRatio,styleNotes:film.styleNotes};
+let revision=await story('revisions',{...initial,content:proposal.content,expectedFilmBasis});
 for(const route of ['mark-planned','submit-review','approve'])revision=await story(route,{expectedStoryRevisionId:revision.storyRevisionId,expectedStateVersion:revision.stateVersion});
 assert.equal(revision.state,'APPROVED');
 compose('restart','web');await ready();
