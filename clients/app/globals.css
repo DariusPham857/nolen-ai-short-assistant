@@ -44,6 +44,7 @@ main main { padding:0; }
 .app-masthead { max-width:1680px; margin:20px auto 0; padding:16px 24px; display:flex; justify-content:space-between; gap:16px; align-items:center; }
 .brand-dot { color:#22e4ff; }
 .cinema-button { min-height:40px; letter-spacing:.015em; transition:background 260ms,border-color 260ms,box-shadow 260ms; }
+a.cinema-button { display:inline-flex; align-items:center; justify-content:center; }
 .button-primary { background:#2457e6; border:1px solid rgba(157,184,255,.25); box-shadow:0 4px 24px rgba(47,107,255,.14); }
 .button-primary:hover:not(:disabled) { background:#2f6bff; box-shadow:0 0 28px rgba(47,107,255,.30); }
 .button-accent { background:#22e4ff; color:#03101a; border:1px solid #22e4ff; }
