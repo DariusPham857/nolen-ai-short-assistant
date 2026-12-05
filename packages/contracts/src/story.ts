@@ -90,6 +90,10 @@ export const storyContentSchema = z.object({
 });
 
 export const expectedSchema = z.object({expectedStoryRevisionId:z.string().uuid().nullable(),expectedStateVersion:z.number().int().min(0)}).strict();
+export const storyFilmBasisSchema = z.object({
+  brief: z.string(), durationTargetSeconds: z.number().int(), aspectRatio: z.string(), styleNotes: z.string().nullable(),
+}).strict();
+export type StoryFilmBasis = z.infer<typeof storyFilmBasisSchema>;
 export const planProposalModeSchema = z.enum(['FIXTURE', 'GEMINI_FREE_PLANNER']);
 export const planProposalRequestSchema = expectedSchema.extend({ mode: planProposalModeSchema.default('FIXTURE') }).strict();
 export const proposalProvenanceSchema = z.union([
@@ -109,9 +113,11 @@ export const planProposalResponseSchema = z.object({
   provenance: proposalProvenanceSchema,
   content: storyContentSchema,
   findings: z.array(findingSchema).optional(),
+  filmBasis: storyFilmBasisSchema.optional(),
 }).strict();
 export const storyDraftEnvelopeSchema = expectedSchema.extend({
   draftVersion: z.literal(1),
+  expectedFilmBasis: storyFilmBasisSchema.optional(),
   content: storyContentSchema,
   proposalMeta: z.object({
     provenance: proposalProvenanceSchema,
@@ -124,6 +130,7 @@ export function parseStoryDraftEnvelope(raw: string): {
   expected: Expected;
   content: StoryContent;
   proposalMeta: StoryProposalMeta | null;
+  expectedFilmBasis?: StoryFilmBasis;
 } {
   const json = JSON.parse(raw) as unknown;
   if (json && typeof json === 'object' && 'draftVersion' in json) {
@@ -132,6 +139,7 @@ export function parseStoryDraftEnvelope(raw: string): {
       expected: { expectedStoryRevisionId: parsed.expectedStoryRevisionId, expectedStateVersion: parsed.expectedStateVersion },
       content: parsed.content,
       proposalMeta: parsed.proposalMeta,
+      expectedFilmBasis: parsed.expectedFilmBasis,
     };
   }
   const legacy = saveStorySchema.parse(json);
@@ -139,6 +147,7 @@ export function parseStoryDraftEnvelope(raw: string): {
     expected: { expectedStoryRevisionId: legacy.expectedStoryRevisionId, expectedStateVersion: legacy.expectedStateVersion },
     content: legacy.content,
     proposalMeta: null,
+    expectedFilmBasis: legacy.expectedFilmBasis,
   };
 }
 export const storyProposalV2Schema = z.object({
@@ -219,7 +228,7 @@ export function proposalToStoryContentV2(proposal: StoryProposalV2): StoryConten
     })),
   }) as StoryContentV2;
 }
-export const saveStorySchema = expectedSchema.extend({content:storyContentSchema}).strict();
+export const saveStorySchema = expectedSchema.extend({content:storyContentSchema, expectedFilmBasis: storyFilmBasisSchema.optional()}).strict();
 export const validateStorySchema = expectedSchema.extend({context:z.enum(['STORY_APPROVAL','VIDEO_DISPATCH']).default('STORY_APPROVAL')}).strict();
 export const waiverSchema = expectedSchema.extend({findingFingerprint:z.string().regex(/^[a-f0-9]{64}$/),reason:text}).strict();
 export const storyStateSchema = z.enum(['DRAFT','PLANNED','IN_REVIEW','APPROVED']);

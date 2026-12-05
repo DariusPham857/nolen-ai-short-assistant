@@ -9,7 +9,7 @@ import { errorMessage } from '../lib/api';
 export function Navigation() {
   const router=useRouter();
   const [error,setError]=useState('');
-  return <><nav className="flex gap-4 items-center"><Link href="/films/new">Create Film</Link>
+  return <><nav className="flex gap-4 items-center"><Link href="/films">All Films</Link><Link href="/films/new">Create Film</Link>
     <Button variant="outline" onClick={() => { void (async()=>{
       try {
         const response=await fetch('/api/operator/session',{method:'DELETE'});

@@ -5,6 +5,7 @@ Source: [ENG-DEC-001](../docs/development/ENG-DEC-001.md).
 - [Template specification](_template/spec.md) and [tasks](_template/tasks.md)
 - [Engineering increment](eng-dec-001/spec.md) and [evidence](eng-dec-001/tasks.md)
 - [Film Creation draft](film-creation/spec.md) and [blocked implementation tasks](film-creation/tasks.md)
+- [Film Workspace](film-workspace/spec.md) and [implementation evidence](film-workspace/tasks.md)
 - [Story Planning & Approval](story-planning/spec.md) and [implementation evidence](story-planning/tasks.md)
 - [Gemini Free Planner Story Proposals](free-planner/spec.md) and [implementation tasks](free-planner/tasks.md)
 - [Financial Integrity & Atomic Budget Admission](financial-integrity/spec.md) and [implementation evidence](financial-integrity/tasks.md)

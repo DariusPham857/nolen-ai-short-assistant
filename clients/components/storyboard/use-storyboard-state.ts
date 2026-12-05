@@ -10,6 +10,7 @@ import {
   planProposalResponseSchema,
   parseStoryDraftEnvelope,
   storyContentSchema,
+  saveStorySchema,
   upgradeBibleToV2,
   type BibleGroup,
   type CameraAngle,
@@ -21,6 +22,7 @@ import {
   type Storyboard,
   type StoryContent,
   type StoryProposalMeta,
+  type StoryFilmBasis,
 } from '@nolen/contracts';
 import { errorMessage } from '../../lib/api';
 import {
@@ -136,6 +138,7 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
   const attemptSlot = `nolen-attempt-${filmId}`;
 
   const [film, setFilm] = useState<FilmDto | null>(null);
+  const [storyBasis, setStoryBasis] = useState<StoryFilmBasis | undefined>();
   const [board, setBoard] = useState<Storyboard | null>(null);
   const [content, setContent] = useState<StoryContent | null>(null);
   const [token, setToken] = useState<Expected>({ expectedStoryRevisionId: null, expectedStateVersion: 0 });
@@ -302,6 +305,7 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
           next = parsed.content;
           expected = parsed.expected;
           nextMeta = parsed.proposalMeta;
+          setStoryBasis(parsed.expectedFilmBasis);
           restored = true;
         }
       }
@@ -367,7 +371,38 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
 
   /** Draft persistence happens before the next network operation, preserving unsaved work on reload. */
   function persistDraft(nextToken: Expected, nextContent: StoryContent, nextMeta: StoryProposalMeta | null) {
-    sessionStorage.setItem(`${slot}-draft`, JSON.stringify({ draftVersion: 1, ...nextToken, content: nextContent, proposalMeta: nextMeta }));
+    sessionStorage.setItem(`${slot}-draft`, JSON.stringify({ draftVersion: 1, ...nextToken, content: nextContent, proposalMeta: nextMeta, expectedFilmBasis: storyBasis }));
+  }
+
+  /** Bind new drafts to the Film inputs visible when the producer starts planning. */
+  function startManualPlan() {
+    if (!film) { setError('Wait for Film details before starting a story.'); return; }
+    const basis = { brief: film.brief, durationTargetSeconds: film.durationTargetSeconds, aspectRatio: film.aspectRatio, styleNotes: film.styleNotes };
+    const draft = manualStory('Describe the story');
+    try {
+      sessionStorage.setItem(`${slot}-draft`, JSON.stringify({ draftVersion: 1, ...token, content: draft, proposalMeta: null, expectedFilmBasis: basis }));
+      setStoryBasis(basis);
+      setContent(draft);
+      setDirty(true);
+    } catch { setStorageBlocked(true); setError('Tab storage is unavailable. Restore storage before sending changes.'); }
+  }
+
+  /** Rebind a preserved draft only after the producer reviews the latest Film inputs. */
+  async function reviewFilmBasis() {
+    if (!content || busy || pending || storageBlocked || historical) return;
+    setBusy(true);
+    try {
+      const response = await fetch(base, { cache: 'no-store' });
+      if (!response.ok) { setError(await errorMessage(response)); return; }
+      const current = filmDtoSchema.parse(await response.json());
+      const basis = { brief: current.brief, durationTargetSeconds: current.durationTargetSeconds, aspectRatio: current.aspectRatio, styleNotes: current.styleNotes };
+      if (!window.confirm(`Review Film inputs before saving your existing story.\n\nBrief: ${basis.brief}\nDuration: ${basis.durationTargetSeconds}s\nAspect ratio: ${basis.aspectRatio}\nStyle: ${basis.styleNotes ?? 'None'}\n\nUse these inputs for this draft?`)) return;
+      sessionStorage.setItem(`${slot}-draft`, JSON.stringify({ draftVersion: 1, ...token, content, proposalMeta, expectedFilmBasis: basis }));
+      setFilm(current);
+      setStoryBasis(basis);
+      setError('');
+    } catch { setError('Unable to review Film inputs. Your draft is still available.'); }
+    finally { setBusy(false); }
   }
 
   function edit(change: (draft: StoryContent) => void) {
@@ -399,8 +434,24 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
         setError(`${await errorMessage(response)} Outcome is uncertain; retry the same request.`);
         return;
       }
+      if (response.status >= 400 && response.status < 500 && p.route === 'revisions') {
+        const saved = saveStorySchema.parse(p.body);
+        const stored = sessionStorage.getItem(`${slot}-draft`);
+        if (!stored) {
+          sessionStorage.setItem(`${slot}-draft`, JSON.stringify({ draftVersion: 1, ...saved, proposalMeta: null }));
+          setContent(saved.content);
+          setToken({ expectedStoryRevisionId: saved.expectedStoryRevisionId, expectedStateVersion: saved.expectedStateVersion });
+          setStoryBasis(saved.expectedFilmBasis);
+          setProposalMeta(null);
+          setDirty(true);
+        }
+      }
       sessionStorage.removeItem(`${slot}-pending`);
       setPending(null);
+      if (response.status === 401) {
+        router.push(`/unlock?next=/films/${filmId}/storyboard`);
+        return;
+      }
       if (!response.ok) {
         setError(await errorMessage(response));
         return;
@@ -427,25 +478,29 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
   }
 
   async function requestProposal(mode: 'FIXTURE' | 'GEMINI_FREE_PLANNER') {
+    if (!film) { setError('Wait for Film details before starting a story.'); return; }
     setBusy(true);
     setError('');
     try {
       const response = await fetch(`${base}/storyboard/plan-proposals`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Nolen-Story-Basis': '1' },
         body: JSON.stringify({ ...token, mode }),
       });
       if (!response.ok) throw new Error(await errorMessage(response));
       const result = planProposalResponseSchema.parse(await response.json());
+      const basis = result.filmBasis;
+      if (!basis) throw new Error('Film inputs could not be verified. Review the Film before saving this proposal.');
       const nextMeta: StoryProposalMeta = { provenance: result.provenance, findings: result.findings ?? [], findingsStale: false };
       try {
-        persistDraft(token, result.content, nextMeta);
+        sessionStorage.setItem(`${slot}-draft`, JSON.stringify({ draftVersion: 1, ...token, content: result.content, proposalMeta: nextMeta, expectedFilmBasis: basis }));
       } catch {
         setStorageBlocked(true);
         setError('Tab storage is unavailable. Restore storage before sending changes.');
         return;
       }
       setContent(result.content);
+      setStoryBasis(basis);
       setDirty(true);
       setProposalMeta(nextMeta);
       setSelected({ scene: 0, shot: 0 });
@@ -870,6 +925,9 @@ export function useStoryboardState(filmId: string, stage: 'story' | 'production'
     content,
     setContent,
     token,
+    storyBasis,
+    startManualPlan,
+    reviewFilmBasis,
     budget,
     error,
     setError,

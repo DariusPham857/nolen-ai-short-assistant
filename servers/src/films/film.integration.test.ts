@@ -68,7 +68,7 @@ it('Host/Origin/media/method/bounds failures cannot mutate state', async () => {
   expect(oversized.status).toBe(413);
   const method = await request('/api/films', 'PUT');
   expect(method.status).toBe(405);
-  expect(method.headers.get('allow')).toBe('POST');
+  expect(method.headers.get('allow')).toBe('GET, POST');
 });
 
 it('unlock/logout revokes a copied cookie across new app instances', async () => {

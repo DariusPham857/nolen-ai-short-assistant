@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 const token='test-only-operator-token-32-bytes-minimum';
+// The unlock limiter may require a full retry window after earlier browser tests.
+test.describe.configure({ timeout: 100000 });
 
 /** Use the actual unlock form, never inject authenticated state into the app. */
 async function unlock(page:import('@playwright/test').Page) {

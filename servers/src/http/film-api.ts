@@ -1,11 +1,11 @@
 import { Hono } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { z } from 'zod';
-import { normalizeFilm } from '@nolen/contracts';
+import { normalizeFilm, updateFilmSchema } from '@nolen/contracts';
 import { boundedJson, installBoundary, keySchema, requireOperator } from './boundary.js';
 import { APP_ORIGIN } from '../config/runtime.js';
 import { COOKIE, SESSION_SECONDS, revoke, unlock } from '../auth/sessions.js';
-import { createFilm, getFilm } from '../films/repository.js';
+import { createFilm, getFilm, listFilms, updateWorkspaceFilm } from '../films/repository.js';
 import { failure } from './errors.js';
 
 /** Single-process localhost limiter; one bounded bucket, reset on web restart. */
@@ -41,6 +41,25 @@ export function createFilmApi() {
     c.header('Location', `/api/films/${film.id}`);
     return c.json(film, 201);
   });
+  api.get('/api/films', async c => {
+    const operator = await requireOperator(c);
+    const params = z.object({ q: z.string().max(255).default(''), offset: z.coerce.number().int().min(0).max(100000).default(0), archived: z.enum(['true', 'false']).default('false') }).parse(c.req.query());
+    return c.json(await listFilms(operator, params.q.trim(), params.offset, 25, params.archived === 'true'));
+  });
+  api.patch('/api/films/:id', async c => {
+    const operator = await requireOperator(c);
+    const id = z.string().uuid().parse(c.req.param('id'));
+    const input = updateFilmSchema.parse(await boundedJson(c.req.raw, 65536));
+    return c.json(await updateWorkspaceFilm(id, operator, input.expectedVersion, input));
+  });
+  for (const action of ['archive', 'restore'] as const) {
+    api.post(`/api/films/:id/${action}`, async c => {
+      const operator = await requireOperator(c);
+      const id = z.string().uuid().parse(c.req.param('id'));
+      const input = z.object({ expectedVersion: z.string().regex(/^[0-9a-f]{64}$/) }).strict().parse(await boundedJson(c.req.raw, 4096));
+      return c.json(await updateWorkspaceFilm(id, operator, input.expectedVersion, action === 'archive'));
+    });
+  }
   api.get('/api/films/:id', async c => {
     const operator = await requireOperator(c);
     const id = z.string().uuid().safeParse(c.req.param('id'));
@@ -48,7 +67,7 @@ export function createFilmApi() {
     const film = await getFilm(id.data, operator);
     return film ? c.json(film) : failure(c, 404, 'FILM_NOT_FOUND', 'Film not found');
   });
-  for (const [route, allow] of [['/api/operator/session', 'POST, DELETE'], ['/api/films', 'POST'], ['/api/films/:id', 'GET']]) {
+  for (const [route, allow] of [['/api/operator/session', 'POST, DELETE'], ['/api/films', 'GET, POST'], ['/api/films/:id', 'GET, PATCH']]) {
     api.all(route, c => { c.header('Allow', allow); return failure(c, 405, 'METHOD_NOT_ALLOWED', 'Method not supported'); });
   }
   return api;

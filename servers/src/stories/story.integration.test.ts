@@ -25,7 +25,7 @@ const expected=(r:StorySnapshot):Expected=>({expectedStoryRevisionId:r.id,expect
 async function read(id:string,revision?:string):Promise<Storyboard>{return await (await request(id,revision?`storyboard/revisions/${revision}`:'storyboard')).json() as Storyboard;}
 async function setup(content:StoryContent=canonicalStoryV1()){
   const key=randomUUID();const film=await createFilm(input,key,'local-operator');
-  expect((await request(film.id,'storyboard/revisions',{expectedStoryRevisionId:null,expectedStateVersion:0,content})).status).toBe(201);
+  expect((await request(film.id,'storyboard/revisions',{expectedStoryRevisionId:null,expectedStateVersion:0,content,expectedFilmBasis:{brief:film.brief,durationTargetSeconds:film.durationTargetSeconds,aspectRatio:film.aspectRatio,styleNotes:film.styleNotes}})).status).toBe(201);
   return {film,key,r:(await read(film.id)).active!};
 }
 async function transition(id:string,r:StorySnapshot,route:string){
@@ -56,7 +56,7 @@ it('canonical create/reload/approve, durable Film create receipt, approval evide
 });
 
 it('20 same-key requests replay one revision; 20 distinct keys on same expected version have one winner',async()=>{
-  const film=await createFilm(input,randomUUID(),'local-operator');const key=randomUUID();const body={expectedStoryRevisionId:null,expectedStateVersion:0,content:canonicalStoryV1()};
+  const film=await createFilm(input,randomUUID(),'local-operator');const key=randomUUID();const body={expectedStoryRevisionId:null,expectedStateVersion:0,content:canonicalStoryV1(),expectedFilmBasis:{brief:film.brief,durationTargetSeconds:film.durationTargetSeconds,aspectRatio:film.aspectRatio,styleNotes:film.styleNotes}};
   const results=await Promise.all(Array.from({length:20},()=>request(film.id,'storyboard/revisions',body,key)));
   expect(results.map(r=>r.status)).toEqual(Array(20).fill(201));
   const receipts=await Promise.all(results.map(async r=>hash(await r.json())));expect(new Set(receipts).size).toBe(1);
@@ -124,7 +124,10 @@ it('Story API enforces Host/Origin/auth/ownership/media/size and safe errors; fi
   await pgClient`ALTER TABLE operator_sessions RENAME TO operator_sessions_unavailable`;
   try {expect((await request(film.id,'storyboard')).status).toBe(503);}finally{await pgClient`ALTER TABLE operator_sessions_unavailable RENAME TO operator_sessions`;}
   const proposal=await request(film.id,'storyboard/plan-proposals',expected(r),null);expect(proposal.status).toBe(200);
-  expect((await proposal.json() as {provenance:{source:string;liveInference:boolean}}).provenance).toMatchObject({source:'FIXTURE',liveInference:false});
+  const oldProposal=await proposal.json() as {provenance:{source:string;liveInference:boolean};filmBasis?:unknown};
+  expect(oldProposal.provenance).toMatchObject({source:'FIXTURE',liveInference:false});expect(oldProposal.filmBasis).toBeUndefined();
+  const withBasis=await request(film.id,'storyboard/plan-proposals',expected(r),null,{'X-Nolen-Story-Basis':'1'});
+  expect((await withBasis.json() as {filmBasis:unknown}).filmBasis).toEqual({brief:film.brief,durationTargetSeconds:film.durationTargetSeconds,aspectRatio:film.aspectRatio,styleNotes:film.styleNotes});
 });
 
 it('foreign ShotRevision membership is rejected by FK; invalid references and blocking duration never approve',async()=>{

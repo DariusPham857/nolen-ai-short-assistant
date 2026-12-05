@@ -29,6 +29,27 @@ async function open(page:Page){
 async function fixture(page:Page){await page.getByRole('button',{name:'Load 45s fixture proposal',exact:true}).click();await expect(page.getByText(/FIXTURE proposal —/)).toBeVisible();}
 async function save(page:Page){await page.getByRole('button',{name:'Save new revision',exact:true}).click();await expect(page.getByRole('button',{name:'Validate story',exact:true})).toBeEnabled();}
 
+for (const status of [401, 409]) test(`preserves a pending-only legacy Story after HTTP ${status}`, async ({page}) => {
+  const id = await open(page);
+  const content = canonicalStory();
+  const prompt = content.scenes[0].shots[0].spec.prompt;
+  await page.evaluate(({id, content, key}) => {
+    sessionStorage.removeItem(`nolen-story-${id}-draft`);
+    sessionStorage.setItem(`nolen-story-${id}-pending`, JSON.stringify({key, route:'revisions', body:{expectedStoryRevisionId:null, expectedStateVersion:0, content}}));
+  }, {id, content, key: randomUUID()});
+  await page.reload();
+  await page.route('**/storyboard/revisions', route => route.fulfill({status,contentType:'application/json',body:JSON.stringify({error:{code:status===401?'UNAUTHORIZED':'VERSION_CONFLICT',message:'Reload the current storyboard',requestId:'test'}})}));
+  await page.getByRole('button',{name:'Retry same request',exact:true}).click();
+  if (status === 401) {
+    await expect(page).toHaveURL(/\/unlock\?/);
+    await page.goto(`/films/${id}/storyboard`);
+  }
+  await expect(page.getByLabel('Shot prompt',{exact:true})).toHaveValue(prompt);
+  await expect(page.getByRole('button',{name:'Review Film inputs for this draft'})).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Shot prompt',{exact:true})).toHaveValue(prompt);
+});
+
 test('canonical 45s/eight-shot approval persists; edits fork history, mobile remains usable',async({page})=>{
   const id=await open(page);await fixture(page);
   await expect(page.getByText('45s · 8 shots · 9:16',{exact:true})).toBeVisible();await save(page);
@@ -108,6 +129,7 @@ test('Gemini proposal loads LIVE_LLM provenance, preserves draft on error, survi
       body:JSON.stringify({
         provenance:{source:'LIVE_LLM',model:'gemini-3.5-flash-lite',liveInference:true},
         content:canonicalStory(),
+        filmBasis:{brief:'The Last Light',durationTargetSeconds:45,aspectRatio:'9:16',styleNotes:null},
         findings:[{fingerprint:'a'.repeat(64),code:'TARGET_DURATION',severity:'WARNING',path:'duration',message:'Total 45s sample finding',waivable:false}],
       }),
     });
@@ -149,6 +171,7 @@ test('Gemini proposal locks workspace with storageBlocked when sessionStorage.se
         provenance:{source:'LIVE_LLM',model:'gemini-3.5-flash-lite',liveInference:true},
         content:canonicalStory(),
         findings:[],
+        filmBasis:{brief:'The Last Light',durationTargetSeconds:45,aspectRatio:'9:16',styleNotes:null},
       }),
     });
   });

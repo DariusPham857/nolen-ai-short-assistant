@@ -110,7 +110,7 @@ describe('Film Reference Assets (GI-02)', () => {
         'Content-Type': 'application/json',
         'Idempotency-Key': randomUUID(),
       },
-      body: JSON.stringify({ expectedStoryRevisionId: null, expectedStateVersion: 0, content: badStory }),
+      body: JSON.stringify({ expectedStoryRevisionId: null, expectedStateVersion: 0, content: badStory, expectedFilmBasis: {brief: otherFilm.brief, durationTargetSeconds: otherFilm.durationTargetSeconds, aspectRatio: otherFilm.aspectRatio, styleNotes: otherFilm.styleNotes} }),
     });
     expect(badSave.status).toBe(422);
 
@@ -123,7 +123,7 @@ describe('Film Reference Assets (GI-02)', () => {
         'Content-Type': 'application/json',
         'Idempotency-Key': randomUUID(),
       },
-      body: JSON.stringify({ expectedStoryRevisionId: null, expectedStateVersion: 0, content: badStory }),
+      body: JSON.stringify({ expectedStoryRevisionId: null, expectedStateVersion: 0, content: badStory, expectedFilmBasis: {brief: film.brief, durationTargetSeconds: film.durationTargetSeconds, aspectRatio: film.aspectRatio, styleNotes: film.styleNotes} }),
     });
     expect(goodSave.status).toBe(201);
   });

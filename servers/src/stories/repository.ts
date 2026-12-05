@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import { z } from 'zod';
-import { storyContentSchema, storyStateSchema, policySchema, type StoryContent, type Expected, type StorySnapshot, type Storyboard, type Validation } from '@nolen/contracts';
+import { storyContentSchema, storyStateSchema, policySchema, type StoryContent, type Expected, type StorySnapshot, type Storyboard, type Validation, type StoryFilmBasis } from '@nolen/contracts';
 import { pgClient } from '../db/index.js';
 import { ApiFailure } from '../http/errors.js';
 import { verifyStoryBibleReferences } from '../assets/reference-repository.js';
@@ -43,10 +43,10 @@ async function validation(tx:Tx,r:StorySnapshot,target:number):Promise<Validatio
   return {id:row.id,context:'STORY_APPROVAL',dependencyHash,ruleSetVersion:RULESET,findings};
 }
 /** Shared transaction boundary for Story writes; replay precedes optimistic preconditions. */
-export async function command(filmId:string,operator:string,key:string|null,kind:string,input:Expected & {content?:StoryContent;findingFingerprint?:string;reason?:string}):Promise<Receipt|Validation> {
+export async function command(filmId:string,operator:string,key:string|null,kind:string,input:Expected & {content?:StoryContent;findingFingerprint?:string;reason?:string;expectedFilmBasis?:StoryFilmBasis}):Promise<Receipt|Validation> {
   const fingerprint=hash({kind,input});
   return pgClient.begin('isolation level read committed',async tx=>{
-    const [film]=await tx<{id:string;active_story_revision_id:string|null;duration_target_seconds:number}[]>`SELECT id,active_story_revision_id,duration_target_seconds FROM films WHERE id=${filmId} AND operator_id=${operator} FOR UPDATE`;
+    const [film]=await tx<{id:string;active_story_revision_id:string|null;duration_target_seconds:number;brief:string;aspect_ratio:string;style_notes:string|null}[]>`SELECT id,active_story_revision_id,duration_target_seconds,brief,aspect_ratio,style_notes FROM films WHERE id=${filmId} AND operator_id=${operator} FOR UPDATE`;
     if(!film)throw new ApiFailure(404,'FILM_NOT_FOUND','Film not found');
     if(key){
       const [old]=await tx<{request_hash:string;response:Receipt}[]>`SELECT request_hash,response FROM story_mutation_receipts WHERE film_id=${filmId} AND operator_id=${operator} AND key=${key}`;
@@ -55,6 +55,10 @@ export async function command(filmId:string,operator:string,key:string|null,kind
     const [row]=film.active_story_revision_id?await tx<RevisionRow[]>`SELECT * FROM story_revisions WHERE id=${film.active_story_revision_id}`:[];
     const active=row?snapshot(row):null;
     checkExpected(active,input);
+    if(kind==='save' && !active){
+      const current={brief:film.brief,durationTargetSeconds:film.duration_target_seconds,aspectRatio:film.aspect_ratio,styleNotes:film.style_notes};
+      if(!input.expectedFilmBasis || hash(current)!==hash(input.expectedFilmBasis))throw new ApiFailure(409,'FILM_BASIS_CHANGED','Film brief or settings changed. Review your story before saving');
+    }
     let current=active;
     if(kind==='save'){
       if(!input.content)throw new ApiFailure(422,'VALIDATION_ERROR','Story content required');
