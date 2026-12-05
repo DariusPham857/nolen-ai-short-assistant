@@ -113,6 +113,7 @@ export function CreateFilmForm() {
         draftVersion: 1,
         expectedStoryRevisionId: null,
         expectedStateVersion: 0,
+        expectedFilmBasis: { brief: proposal.brief.trim(), durationTargetSeconds: proposal.durationTargetSeconds, aspectRatio: '9:16', styleNotes: `Audience: ${proposal.audience}\nVisual style: ${proposal.visualStyle}`.trim() },
         content: proposalToStoryContentV2(proposal.story),
         proposalMeta: { findings, provenance, findingsStale: false },
       },

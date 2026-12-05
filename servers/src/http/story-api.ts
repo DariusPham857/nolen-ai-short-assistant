@@ -13,11 +13,12 @@ type StorySnapshotRow = {
   aspect_ratio: string;
   active_story_revision_id: string | null;
   state_version: number | null;
+  style_notes: string | null;
 };
 
 async function readFilmPlannerSnapshot(filmId: string, operator: string): Promise<StorySnapshotRow | undefined> {
   const [row] = await pgClient<StorySnapshotRow[]>`
-    SELECT f.id, f.brief, f.duration_target_seconds, f.aspect_ratio, f.active_story_revision_id, r.state_version
+    SELECT f.id, f.brief, f.duration_target_seconds, f.aspect_ratio, f.style_notes, f.active_story_revision_id, r.state_version
     FROM films f
     LEFT JOIN story_revisions r ON r.id = f.active_story_revision_id
     WHERE f.id = ${filmId} AND f.operator_id = ${operator}
@@ -47,9 +48,9 @@ export function createStoryApi(deps: StoryApiDeps = {}){
       if(kind==='plan-proposals'){
         const input=planProposalRequestSchema.parse(body);
         if(input.mode==='FIXTURE'){
-          const [film]=await pgClient`SELECT id FROM films WHERE id=${filmId} AND operator_id=${operator}`;
+          const film=await readFilmPlannerSnapshot(filmId,operator);
           if(!film)throw new ApiFailure(404,'FILM_NOT_FOUND','Film not found');
-          return c.json({provenance:{source:'FIXTURE',fixtureId:'the-last-light-45s-v2',liveInference:false},content:canonicalStoryV2()});
+          return c.json({provenance:{source:'FIXTURE',fixtureId:'the-last-light-45s-v2',liveInference:false},content:canonicalStoryV2(),...(c.req.header('X-Nolen-Story-Basis') === '1' ? {filmBasis:{brief:film.brief,durationTargetSeconds:film.duration_target_seconds,aspectRatio:film.aspect_ratio,styleNotes:film.style_notes}} : {})});
         }
         const before=await readFilmPlannerSnapshot(filmId,operator);
         if(!before)throw new ApiFailure(404,'FILM_NOT_FOUND','Film not found');
@@ -67,12 +68,13 @@ export function createStoryApi(deps: StoryApiDeps = {}){
           after.brief!==before.brief ||
           after.duration_target_seconds!==before.duration_target_seconds ||
           after.aspect_ratio!==before.aspect_ratio ||
+          after.style_notes!==before.style_notes ||
           (after.active_story_revision_id??null)!==(before.active_story_revision_id??null) ||
           (after.state_version??0)!==(before.state_version??0)
         ){
           throw new ApiFailure(409,'VERSION_CONFLICT','Film or story changed while generating proposal');
         }
-        return c.json(proposal);
+        return c.json({...proposal,...(c.req.header('X-Nolen-Story-Basis') === '1' ? {filmBasis:{brief:before.brief,durationTargetSeconds:before.duration_target_seconds,aspectRatio:before.aspect_ratio,styleNotes:before.style_notes}} : {})});
       }
       if(kind==='validate'){
         const input=validateStorySchema.parse(body);

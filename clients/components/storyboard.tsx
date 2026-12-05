@@ -13,10 +13,7 @@ import { WAIVER_MAX_REASON_LENGTH } from '../lib/reason-dialog';
 import type { StageId } from '../lib/stage-lock';
 import { ProductionStage } from './storyboard/production-stage';
 import { StoryStage } from './storyboard/story-stage';
-import {
-  manualStory,
-  useStoryboardState,
-} from './storyboard/use-storyboard-state';
+import { useStoryboardState } from './storyboard/use-storyboard-state';
 
 type StoryDialogAction =
   | { kind: 'approve'; revisionNo: number }
@@ -37,6 +34,9 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
     content,
     setContent,
     token,
+    storyBasis,
+    startManualPlan,
+    reviewFilmBasis,
     budget,
     error,
     setError,
@@ -200,6 +200,8 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
           onOpenVideoModal={() => setVideoModalOpen(true)}
         />
       ) : (
+        <>
+        {dirty && !board?.active && <button type="button" disabled={disabled} onClick={() => { void reviewFilmBasis(); }}>Review Film inputs for this draft</button>}
         <StoryStage
           key={filmId}
           board={board}
@@ -237,16 +239,11 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
           duplicateV1Angle={duplicateV1Angle}
           setDuplicateV1Angle={setDuplicateV1Angle}
           total={total}
-          onStartManualPlan={() => {
-            const c = manualStory('Describe the story');
-            setContent(c);
-            setDirty(true);
-            sessionStorage.setItem(`${slot}-draft`, JSON.stringify({ ...token, content: c }));
-          }}
+          onStartManualPlan={startManualPlan}
           onRequestProposal={requestProposal}
           onSaveRevision={() => {
             try {
-              mutate('revisions', saveStorySchema.parse({ ...token, content }));
+              mutate('revisions', saveStorySchema.parse({ ...token, content, expectedFilmBasis: storyBasis }));
             } catch {
               setError('Check required fields and story limits before saving.');
             }
@@ -284,6 +281,7 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
           }}
           onGoToProduction={() => jumpToStage('production')}
         />
+        </>
       )}
 
       <ReasonDialog

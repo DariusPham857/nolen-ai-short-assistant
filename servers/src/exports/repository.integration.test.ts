@@ -42,7 +42,7 @@ async function fixture() {
   content.scenes.push({ clientRef: 'second-scene', title: 'Second scene', shots: shots.slice(1) });
   let expected: Expected = { expectedStoryRevisionId: null, expectedStateVersion: 0 };
   for (const action of ['save', 'mark-planned', 'submit-review', 'approve']) {
-    const receipt = await command(film.id, operator, randomUUID(), action, { ...expected, content });
+    const receipt = await command(film.id, operator, randomUUID(), action, { ...expected, content, ...(action === 'save' ? {expectedFilmBasis: {brief: film.brief, durationTargetSeconds: film.durationTargetSeconds, aspectRatio: film.aspectRatio, styleNotes: film.styleNotes}} : {}) });
     if (!('stateVersion' in receipt)) throw new Error('Expected a Story command receipt');
     expected = { expectedStoryRevisionId: receipt.storyRevisionId, expectedStateVersion: receipt.stateVersion };
   }

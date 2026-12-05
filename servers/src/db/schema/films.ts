@@ -10,6 +10,7 @@ import {
   check,
   uniqueIndex,
   jsonb,
+  boolean,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -78,6 +79,7 @@ export const films = pgTable("films", {
   activeStoryRevisionId: uuid("active_story_revision_id"),
 
   operatorId: varchar("operator_id", { length: 64 }).notNull(),
+  workspaceArchived: boolean("workspace_archived").notNull().default(false),
   idempotencyKey: uuid("idempotency_key").notNull(),
   requestHash: varchar("request_hash", { length: 64 }).notNull(),
   createReceipt: jsonb('create_receipt'),

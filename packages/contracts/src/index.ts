@@ -29,8 +29,17 @@ export function normalizeFilm(input: unknown): CreateFilm {
 export const filmDtoSchema = createFilmSchema.extend({
   id: z.string().uuid(), status: z.enum(['DRAFT','PLANNING','IN_PRODUCTION','COMPLETED','ARCHIVED']), activeStoryRevisionId: z.string().uuid().nullable(),
   createdAt: z.string().datetime(), updatedAt: z.string().datetime(),
+  workspaceVersion: z.string().regex(/^[0-9a-f]{64}$/).optional(),
 });
 export type FilmDto = z.infer<typeof filmDtoSchema>;
+export const updateFilmSchema = z.object({
+  expectedVersion: z.string().regex(/^[0-9a-f]{64}$/),
+  title: z.string().trim().min(1).max(255),
+  brief: z.string().trim().min(1).max(10000),
+  durationTargetSeconds: z.number().int().min(30).max(60),
+  styleNotes: z.string().trim().max(2000).nullable().transform(value => value || null),
+}).strict();
+export type UpdateFilm = z.infer<typeof updateFilmSchema>;
 export const apiErrorSchema = z.object({ error: z.object({ code: z.string(), message: z.string(), details: z.unknown().optional(), requestId: z.string() }) });
 
 /** Parse display USD using integer arithmetic only; transport is micros string. */

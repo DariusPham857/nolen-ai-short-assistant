@@ -145,6 +145,7 @@ it('verifies ownership, stale token, mid-flight barriers (story/brief/duration/d
     expectedStoryRevisionId: null,
     expectedStateVersion: 0,
     content: canonicalStoryV2(),
+    expectedFilmBasis: {brief: 'Changed brief mid-flight', durationTargetSeconds: 60, aspectRatio: film.aspectRatio, styleNotes: film.styleNotes},
   });
   expect(saveRes.status).toBe(201);
   releaseStory.resolve();
