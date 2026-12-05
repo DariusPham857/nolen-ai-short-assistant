@@ -210,7 +210,7 @@ export function NlePreview({ rows, scenes, activeRow, selectedLens, reviewOpen, 
       {timeline.map((segment, index) => <button key={segment.shotId} type="button" aria-pressed={activeIndex === index}
         aria-label={`Shot ${index + 1} · ${segment.durationSeconds}s`} onClick={() => seek(segment.startSeconds)}
         className={`nle-segment ${activeIndex === index ? 'nle-segment-active' : ''}`}
-        style={{ flexBasis: `${segment.durationSeconds * 24}px` }}>
+        style={{ flexBasis: `${segment.durationSeconds * 48}px` }}>
         <span className="text-xs text-zinc-400">{scenes[rows[index].sceneIndex]?.title}</span>
         <span className="text-sm font-medium">S{String(index + 1).padStart(2, '0')} · {segment.durationSeconds}s</span>
         <span className="text-xs text-zinc-400">{segment.source?.review ?? t('missing')}</span>

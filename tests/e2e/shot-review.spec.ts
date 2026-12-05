@@ -233,6 +233,14 @@ test('EP-06: export approved replay clips with WAV provenance, subtitles, and ap
     expect(response.status()).toBe(200);
     expect(createHash('sha256').update(await response.body()).digest('hex')).toBe(checksum);
   }
+  const master = page.getByLabel('Completed export', { exact: true });
+  await expect(master).toBeVisible();
+  await expect.poll(() => master.evaluate((media: HTMLVideoElement) => media.readyState)).toBeGreaterThanOrEqual(1);
+  await master.evaluate((media: HTMLVideoElement) => { media.currentTime = 10; });
+  await expect.poll(() => master.evaluate((media: HTMLVideoElement) => media.currentTime)).toBeGreaterThanOrEqual(10);
+  await master.evaluate((media: HTMLVideoElement) => media.play());
+  await expect.poll(() => master.evaluate((media: HTMLVideoElement) => media.currentTime)).toBeGreaterThan(10.1);
+  await master.evaluate((media: HTMLVideoElement) => media.pause());
   await page.screenshot({ path: testInfo.outputPath('export-result.png') });
   await page.reload();
   await expect(page.getByRole('heading', { name: 'REPLAY export ready · 45s' })).toBeVisible();
@@ -249,14 +257,14 @@ test('EP-06: blocked refresh retains export inputs and requires a new preview', 
       confirmations++;
       return route.fulfill({
         status: 409,
-        json: { error: { code: 'STALE_SELECTION', message: 'Review the current clip selection before exporting' } },
+        json: { error: { code: 'STALE_SELECTION', message: 'Review the current clip selection before exporting', requestId: 'ui2-stale' } },
       });
     }
     reads++;
     if (reads === 2) {
       return route.fulfill({
         status: 422,
-        json: { error: { code: 'ASSET_NOT_APPROVED', message: 'Clip selection is blocked', details: [
+        json: { error: { code: 'ASSET_NOT_APPROVED', message: 'Clip selection is blocked', requestId: 'ui2-blocked', details: [
           { shotId, position: 0, reason: 'REJECTED' },
         ] } },
       });

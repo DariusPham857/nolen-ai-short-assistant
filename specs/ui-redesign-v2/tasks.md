@@ -30,6 +30,10 @@ Source: [spec](spec.md), [workflow](../../.agents/rules/plan-breakdown-handoff.m
 - Seek diagnosis: Chromium reported `currentTime:0`, `duration:1`, `seekable:[[0,0]]` for the existing whole-file media response, even with Content-Length. A controlled Accept-Ranges response allowed seeking. UI buffering current/next videos as Blob URLs supports seek without changing the backend media contract. The Blob-backed short-clip hold case subsequently passed in the focused browser run.
 - UI2-AT-05 review comparison RED: bound reference selector absent in Keyframe Review despite a valid saved-shot binding. Shared ReferenceAnchor now stays beside the candidate in both review dialogs; opening review also pauses the sequence to preserve review context.
 
+- UI2-AT-02 proportional timeline RED: a 1s and 3s shot both measured the same width (`Expected: 3; Received: 1`). Removed the 96px clamp and use 48px per second with a 48px minimum; the browser test checks the 3:1 ratio alongside 20-shot keyboard/responsive coverage.
+- The first complete 60-case run had one failing case: EP-06 blocked refresh used error mocks without the contract-required `requestId`. Both mocks now implement the existing API envelope; the focused export case passed without a product-code change. This invalid-fixture failure is not evidence of a product regression or a passing full suite.
+- Budget adjustment UI copy now uses the same locale and structured public-error reader. No money arithmetic, PATCH payload or audit policy changes. CI now explicitly runs all client unit/runtime regression files.
+
 ## Current verification
 
 - Focused Chromium run against the final UI behavior and PostgreSQL 16/worker/FFmpeg: **14/14 PASS** (17.0s), including the two original matrix/tab-order regressions, seek/hold, decoder failure, 20 shots/multiple references, review comparison/pause, locale/storage/drafts, Film readiness and export shot links.
@@ -70,6 +74,8 @@ All mappings inherit FR-11 and DEC-P01/P02/P03/P05/P06/P08 from [spec](spec.md).
 | [timeline unit tests](../../clients/scripts/nle-timeline.test.mjs), [locale tests](../../clients/scripts/workspace-locale.test.mjs), [error tests](../../clients/scripts/workspace-error.test.mjs) | Projection identity/order/bounds, UI translation preservation and safe API error parsing. |
 | [NLE browser tests](../../tests/e2e/nle-workspace.spec.ts), [media browser tests](../../tests/e2e/nle-media.spec.ts) | Selection/Overview, playback, VI/EN/drafts/storage failure, references, 20 shots, responsive states and export links. |
 | [navigation regression](../../tests/e2e/ui-navigation.spec.ts), [static video](../../tests/e2e/local-pan-zoom.spec.ts), [review](../../tests/e2e/shot-review.spec.ts), [Story](../../tests/e2e/story.spec.ts) | Adapt matrix-specific cases to explicit Overview and the approved new tab order; preserve underlying recovery, revision, review and export assertions. |
+
+| [CI workflow](../../.github/workflows/quality.yml) | Run the client projection, locale, safe-error and existing runtime regression suite in addition to existing quality gates. |
 
 ## Verification environment
 

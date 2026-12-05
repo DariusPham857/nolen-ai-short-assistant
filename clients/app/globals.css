@@ -38,7 +38,7 @@ main:has([data-workstation-shell]), main:has([data-story-workspace]) { max-width
 .nle-compare { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .nle-seek { display:block; width:calc(100% - 24px); margin:0 12px 12px; padding:0; accent-color:#f59e0b; }
 .nle-timeline { display:flex; gap:4px; overflow-x:auto; padding:12px; border-top:1px solid #27272a; min-height:144px; }
-.nle-segment { display:flex; flex-direction:column; justify-content:space-between; gap:6px; flex-shrink:0; min-width:96px; border:1px solid #3f3f46; border-radius:4px; padding:8px; text-align:left; background:#18181b; }
+.nle-segment { display:flex; flex-direction:column; justify-content:space-between; gap:6px; flex:0 0 auto; min-width:48px; border:1px solid #3f3f46; border-radius:4px; padding:8px; text-align:left; background:#18181b; }
 .nle-segment-active { border-color:#f59e0b; background:#27272a; }
 .nle-segment span { max-width:180px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 @media(min-width:768px) {

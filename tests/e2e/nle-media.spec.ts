@@ -78,6 +78,8 @@ test('UI2-AT-02/05/08: twenty-shot timeline and multiple bound references remain
     board.active!.shotRevisions[shot.id] = { ...originalRevision, id: randomUUID() };
     return shot;
   });
+  shots[0].spec.durationSeconds = 1;
+  shots[1].spec.durationSeconds = 3;
   board.active!.content.scenes[0].shots = shots;
   const referenceIds = [randomUUID(), randomUUID()];
   Object.assign(board.active!.content.storyBible.locations.find(location => location.id === shots[0].spec.locationId)!, { referenceAssetIds: referenceIds });
@@ -90,6 +92,8 @@ test('UI2-AT-02/05/08: twenty-shot timeline and multiple bound references remain
   await page.goto(`/films/${filmId}/storyboard#production`);
   const timeline = page.locator('.nle-timeline');
   await expect(timeline.getByRole('button')).toHaveCount(20);
+  const widths = await timeline.getByRole('button').evaluateAll(buttons => buttons.slice(0, 2).map(button => button.getBoundingClientRect().width));
+  expect(widths[1] / widths[0]).toBeCloseTo(3, 1);
   for (const width of [1440, 1280, 1024, 390]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -223,4 +227,21 @@ test('UI2-AT-05: keyframe review keeps the bound reference beside the candidate 
   await expect(videoDialog.getByLabel('Bible reference', { exact: true })).toBeVisible();
   await expect(page.getByTestId('nle-preview').getByRole('button', { name: 'Play sequence', exact: true })).toBeVisible();
   await expect(videoDialog.getByRole('button', { name: 'Approve Video', exact: true })).toBeEnabled();
+});
+
+
+test('UI2-AT-06/07: Budget labels switch language without changing exact USD values or saving', async ({ page }) => {
+  await page.goto(`/films/${filmId}/budget`);
+  const limit = page.getByLabel('New limit (USD)', { exact: true });
+  await expect(limit).toBeVisible();
+  const original = await limit.inputValue();
+  let writes = 0;
+  page.on('request', request => { if (request.method() !== 'GET') writes++; });
+  await page.getByRole('button', { name: 'VI', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Tình trạng ngân sách', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Hạn mức mới (USD)', { exact: true })).toHaveValue(original);
+  await expect(page.getByLabel('Lý do điều chỉnh', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'EN', exact: true }).click();
+  await expect(limit).toHaveValue(original);
+  expect(writes).toBe(0);
 });

@@ -7,14 +7,16 @@ import { formatMicros, moneyProjectionSchema, updateBudgetSchema, usdToMicros } 
 import { Button } from './ui/button';
 import { BudgetProvider, useBudget } from './workstation/budget-context';
 import { FilmShell } from './workstation/film-shell';
-import { errorMessage } from '../lib/api';
+import { readApiFailure, type WorkspaceErrorValue } from '../lib/api';
+import { useWorkspaceLocale } from './workstation/workspace-locale';
 
 function usd(value:string){return `${value.startsWith('-')?'-':''}$${formatMicros(value.startsWith('-')?value.slice(1):value)}`;}
 
 function BudgetWorkspaceInner({filmId}:{filmId:string}){
   const router=useRouter();
+  const { copy }=useWorkspaceLocale();
   const {snapshot:budget,error:budgetError,unauthorized,refresh,setSnapshotDirect}=useBudget();
-  const [submitError,setSubmitError]=useState('');const [busy,setBusy]=useState(false);
+  const [submitError,setSubmitError]=useState<WorkspaceErrorValue>('');const [busy,setBusy]=useState(false);
 
   useEffect(()=>{if(unauthorized){router.push(`/unlock?next=/films/${filmId}/budget`);}},[filmId,router,unauthorized]);
 
@@ -24,13 +26,13 @@ function BudgetWorkspaceInner({filmId}:{filmId:string}){
   return (
     <FilmShell filmId={filmId} activeStage="budget">
       <div className="flex justify-between flex-wrap gap-4 mb-8">
-        <div><p className="text-xs uppercase tracking-widest text-zinc-400">Financial Core · G2</p><h1 className="text-2xl font-bold">Budget status</h1></div>
-        <Link href={`/films/${filmId}/storyboard`} className="self-start rounded-md bg-amber-500 px-3 py-2 text-sm font-medium text-black hover:bg-amber-400">Next: Story &amp; Bible →</Link>
+        <div><p className="text-xs uppercase tracking-widest text-zinc-400">{copy('Financial Core · G2')}</p><h1 className="text-2xl font-bold">{copy('Budget status')}</h1></div>
+        <Link href={`/films/${filmId}/storyboard`} className="self-start rounded-md bg-amber-500 px-3 py-2 text-sm font-medium text-black hover:bg-amber-400">{copy('Next: Story & Bible →')}</Link>
       </div>
-      {budget.warning&&<p role="status" className="border border-amber-600 rounded p-3 mb-5 text-amber-200">Budget exposure reached the 80% warning threshold.</p>}
-      <div className="grid sm:grid-cols-5 gap-3 mb-8">{cards.map(([label,value])=><section key={label} className="border border-zinc-700 rounded p-4"><h2 className="text-xs uppercase text-zinc-400">{label}</h2><p className="font-mono mt-2">{usd(value)}</p></section>)}</div>
-      <form className="max-w-xl space-y-4 border-t border-zinc-800 pt-6" onSubmit={event=>{event.preventDefault();const formEl=event.currentTarget;setBusy(true);setSubmitError('');void(async()=>{try{const form=new FormData(formEl);const input=updateBudgetSchema.parse({budgetLimitUsdMicros:usdToMicros(String(form.get('limit'))),reason:form.get('reason'),expectedVersion:budget.version});const response=await fetch(`/api/films/${filmId}/budget`,{method:'PATCH',headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()},body:JSON.stringify(input)});if(!response.ok){setSubmitError(await errorMessage(response));if(response.status===409)void refresh();return;}const updated=moneyProjectionSchema.parse(await response.json());setSnapshotDirect(updated);formEl.reset();}catch{setSubmitError('Enter an exact nonnegative USD limit and a reason.');}finally{setBusy(false);}})();}}>
-        <h2 className="font-semibold">Change budget limit</h2><div><label htmlFor="limit">New limit (USD)</label><input id="limit" name="limit" inputMode="decimal" required defaultValue={formatMicros(budget.budgetLimitUsdMicros)}/></div><div><label htmlFor="reason">Audit reason</label><textarea id="reason" name="reason" required maxLength={1000} rows={3}/></div><Button type="submit" disabled={busy}>{busy?'Saving…':'Update limit'}</Button>
+      {budget.warning&&<p role="status" className="border border-amber-600 rounded p-3 mb-5 text-amber-200">{copy('Budget exposure reached the 80% warning threshold.')}</p>}
+      <div className="grid sm:grid-cols-5 gap-3 mb-8">{cards.map(([label,value])=><section key={label} className="border border-zinc-700 rounded p-4"><h2 className="text-xs uppercase text-zinc-400">{copy(label)}</h2><p className="font-mono mt-2">{usd(value)}</p></section>)}</div>
+      <form className="max-w-xl space-y-4 border-t border-zinc-800 pt-6" onSubmit={event=>{event.preventDefault();const formEl=event.currentTarget;setBusy(true);setSubmitError('');void(async()=>{try{const form=new FormData(formEl);const input=updateBudgetSchema.parse({budgetLimitUsdMicros:usdToMicros(String(form.get('limit'))),reason:form.get('reason'),expectedVersion:budget.version});const response=await fetch(`/api/films/${filmId}/budget`,{method:'PATCH',headers:{'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()},body:JSON.stringify(input)});if(!response.ok){setSubmitError(await readApiFailure(response));if(response.status===409)void refresh();return;}const updated=moneyProjectionSchema.parse(await response.json());setSnapshotDirect(updated);formEl.reset();}catch{setSubmitError('Enter an exact nonnegative USD limit and a reason.');}finally{setBusy(false);}})();}}>
+        <h2 className="font-semibold">{copy('Change budget limit')}</h2><div><label htmlFor="limit">{copy('New limit (USD)')}</label><input id="limit" name="limit" inputMode="decimal" required defaultValue={formatMicros(budget.budgetLimitUsdMicros)}/></div><div><label htmlFor="reason">{copy('Audit reason')}</label><textarea id="reason" name="reason" required maxLength={1000} rows={3}/></div><Button type="submit" disabled={busy}>{copy(busy?'Saving…':'Update limit')}</Button>
       </form>{error&&<p role="alert" className="text-rose-300 mt-4"><WorkspaceError value={error} /></p>}
     </FilmShell>
   );

@@ -2,6 +2,15 @@ import type { WorkspaceLocale } from './workspace-locale';
 
 /** Vietnamese UI copy keyed by its English source; user film content never enters this dictionary. */
 export const vietnameseWorkspaceCopy: Record<string, string> = {
+  'Financial Core · G2': 'Quản lý ngân sách · G2',
+  'Budget status': 'Tình trạng ngân sách',
+  'Next: Story & Bible →': 'Tiếp: Kịch bản & Bible →',
+  'Budget exposure reached the 80% warning threshold.': 'Mức sử dụng ngân sách đã chạm ngưỡng cảnh báo 80%.',
+  'Change budget limit': 'Thay đổi hạn mức ngân sách',
+  'New limit (USD)': 'Hạn mức mới (USD)',
+  'Audit reason': 'Lý do điều chỉnh',
+  'Update limit': 'Cập nhật hạn mức',
+  'Enter an exact nonnegative USD limit and a reason.': 'Nhập hạn mức USD chính xác, không âm và lý do điều chỉnh',
   '1. Plan': '1. Lập kế hoạch', '2. Revision': '2. Phiên bản', '3. Gate 1': '3. Cổng duyệt 1',
   'Scenes and shots': 'Cảnh và shot', 'Story & Bible': 'Kịch bản & Bible', 'Script & Bible': 'Kịch bản & Bible',
   'Script and Story Bible': 'Kịch bản và Story Bible', 'Script': 'Kịch bản', 'Story Planning': 'Lập kế hoạch kịch bản',
