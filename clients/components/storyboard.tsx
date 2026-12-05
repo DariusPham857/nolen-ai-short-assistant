@@ -1,5 +1,6 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useWorkspaceLocale } from './workstation/workspace-locale';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   saveStorySchema,
   type BibleGroup,
@@ -9,6 +10,7 @@ import { VideoReviewModal } from './video-review';
 import { BudgetProvider } from './workstation/budget-context';
 import { FilmShell } from './workstation/film-shell';
 import { ReasonDialog } from './workstation/reason-dialog';
+import { buildStoryShotUsage } from '../lib/gate1';
 import { WAIVER_MAX_REASON_LENGTH } from '../lib/reason-dialog';
 import type { StageId } from '../lib/stage-lock';
 import { ProductionStage } from './storyboard/production-stage';
@@ -25,6 +27,7 @@ type StoryDialogAction =
   | null;
 
 function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
+  const { copy } = useWorkspaceLocale();
   // D3: Client-only hash routing avoids SSR hydration mismatches in Next.js.
   const [stage, setStage] = useState<'story' | 'production'>('story');
   const state = useStoryboardState(filmId, stage);
@@ -117,6 +120,16 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
   } = state;
 
   const [dialogAction, setDialogAction] = useState<StoryDialogAction>(null);
+  const handledShotLink = useRef<string | null>(null);
+  useEffect(() => {
+    if (stage !== 'production' || !board?.active || !productionContent) return;
+    const shotId = new URLSearchParams(window.location.search).get('shotId');
+    const key = `${filmId}:${shotId}`;
+    if (!shotId || handledShotLink.current === key) return;
+    handledShotLink.current = key;
+    if (productionContent.scenes.some(scene => scene.shots.some(shot => shot.id === shotId)))
+      selectShotById(shotId, 'video');
+  }, [board?.active, filmId, productionContent, selectShotById, stage]);
 
   useEffect(() => {
     const read = () => setStage(window.location.hash === '#production' ? 'production' : 'story');
@@ -144,13 +157,16 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
   if (!board && !error) {
     return (
       <div role="status" className="h-64 animate-pulse bg-zinc-900 rounded">
-        Loading storyboard…
-      </div>
+        {copy("Loading storyboard…")}</div>
     );
   }
 
   const modalShotId = productionShot?.id;
   const activeRevision = board?.active;
+  const boundReferences = productionContent ? [...buildStoryShotUsage(productionContent).references]
+    .filter(([, links]) => links.some(link => link.scene === productionSelection.scene && link.shot === productionSelection.shot))
+    .map(([id]) => id) : [];
+  const shotReferences = referenceAssets.filter(asset => boundReferences.includes(asset.id));
   const modalShotRev = modalShotId && activeRevision?.shotRevisions[modalShotId];
 
   return (
@@ -177,6 +193,8 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
           onGoToKeyframe={goToKeyframe}
           onGoToStory={() => jumpToStage('story')}
           shotMediaMap={shotMediaMap}
+          referenceAssets={referenceAssets}
+          reviewOpen={keyframeModalOpen || videoModalOpen}
           rateCards={rateCards}
           executionMode={executionMode}
           setExecutionMode={setExecutionMode}
@@ -201,7 +219,7 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
         />
       ) : (
         <>
-        {dirty && !board?.active && <button type="button" disabled={disabled} onClick={() => { void reviewFilmBasis(); }}>Review Film inputs for this draft</button>}
+        {dirty && !board?.active && <button type="button" disabled={disabled} onClick={() => { void reviewFilmBasis(); }}>{copy("Review Film inputs for this draft")}</button>}
         <StoryStage
           key={filmId}
           board={board}
@@ -288,40 +306,40 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
         open={dialogAction !== null}
         title={
           dialogAction?.kind === 'approve'
-            ? `Approve story revision ${dialogAction.revisionNo}`
+            ? copy(`Approve story revision ${dialogAction.revisionNo}`)
             : dialogAction?.kind === 'waive'
-              ? 'Waive continuity finding'
+              ? copy("Waive continuity finding")
               : dialogAction?.kind === 'discard-story'
-                ? 'Discard local storyboard state'
+                ? copy("Discard local storyboard state")
                 : dialogAction?.kind === 'discard-attempt'
-                  ? 'Discard pending attempt'
+                  ? copy("Discard pending attempt")
                   : dialogAction?.kind === 'reload-dirty'
-                    ? 'Discard unsaved edits'
-                    : 'Upgrade Story Bible to v2'
+                    ? copy("Discard unsaved edits")
+                    : copy("Upgrade Story Bible to v2")
         }
         description={
           dialogAction?.kind === 'approve'
-            ? `Approve revision ${dialogAction.revisionNo}? This approves story intent (Gate 1); video and keyframe generation still require their own gates.`
+            ? copy(`Approve revision ${dialogAction.revisionNo}? This approves story intent (Gate 1); video and keyframe generation still require their own gates.`)
             : dialogAction?.kind === 'waive'
               ? `${dialogAction.message} (${dialogAction.path})`
               : dialogAction?.kind === 'discard-story'
-                ? 'Discard local work and pending request? An uncertain request may already have saved a revision on the server. Reload server state to reconcile.'
+                ? copy("Discard local work and pending request? An uncertain request may already have saved a revision on the server. Reload server state to reconcile.")
                 : dialogAction?.kind === 'discard-attempt'
-                  ? `Discard pending attempt record (${dialogAction.attemptKind} · ${dialogAction.provider})? An uncertain request may already have committed on the ledger.`
+                  ? copy(`Discard pending attempt record (${dialogAction.attemptKind} · ${dialogAction.provider})? An uncertain request may already have committed on the ledger.`)
                   : dialogAction?.kind === 'reload-dirty'
-                    ? 'Discard unsaved edits and reload the current server revision?'
-                    : 'Binding a reference asset upgrades the Story Bible to v2, creates a new DRAFT StoryRevision when saved, and requires re-approval (existing selection badges will reset).'
+                    ? copy("Discard unsaved edits and reload the current server revision?")
+                    : copy("Binding a reference asset upgrades the Story Bible to v2, creates a new DRAFT StoryRevision when saved, and requires re-approval (existing selection badges will reset).")
         }
         confirmLabel={
           dialogAction?.kind === 'approve'
-            ? 'Confirm approval'
+            ? copy("Confirm approval")
             : dialogAction?.kind === 'waive'
-              ? 'Confirm waiver'
+              ? copy("Confirm waiver")
               : dialogAction?.kind === 'reload-dirty'
-                ? 'Discard & reload'
+                ? copy("Discard & reload")
                 : dialogAction?.kind === 'upgrade-bible-v2'
-                  ? 'Upgrade & bind'
-                  : 'Confirm discard'
+                  ? copy("Upgrade & bind")
+                  : copy("Confirm discard")
         }
         tone={
           dialogAction?.kind === 'approve'
@@ -332,8 +350,8 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
         }
         requireReason={dialogAction?.kind === 'waive'}
         maxReasonLength={dialogAction?.kind === 'waive' ? WAIVER_MAX_REASON_LENGTH : undefined}
-        reasonLabel="Producer waiver reason"
-        reasonPlaceholder="Reason for accepting this wardrobe/held-prop mismatch..."
+        reasonLabel={copy("Producer waiver reason")}
+        reasonPlaceholder={copy("Reason for accepting this wardrobe/held-prop mismatch...")}
         onCancel={() => setDialogAction(null)}
         onConfirm={reason => {
           if (!dialogAction) return;
@@ -367,6 +385,7 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
             filmId={filmId}
             shotId={modalShotId}
             shotRevisionId={modalShotRev.id}
+            references={shotReferences}
             keyframeRequirement={modalShotRev.policy.effectiveRequirement}
             isOpen={keyframeModalOpen}
             onClose={() => setKeyframeModalOpen(false)}
@@ -379,6 +398,7 @@ function StoryboardWorkspaceInner({ filmId }: { filmId: string }) {
             filmId={filmId}
             shotId={modalShotId}
             shotRevisionId={modalShotRev.id}
+            references={shotReferences}
             shotPrompt={productionShot?.spec.prompt ?? ''}
             isOpen={videoModalOpen}
             onClose={() => setVideoModalOpen(false)}

@@ -233,6 +233,14 @@ test('EP-06: export approved replay clips with WAV provenance, subtitles, and ap
     expect(response.status()).toBe(200);
     expect(createHash('sha256').update(await response.body()).digest('hex')).toBe(checksum);
   }
+  const master = page.locator('video[aria-label="Completed export"]');
+  await expect(master).toBeVisible();
+  await expect.poll(() => master.evaluate((media: HTMLVideoElement) => media.readyState)).toBeGreaterThanOrEqual(1);
+  await master.evaluate((media: HTMLVideoElement) => { media.currentTime = 10; });
+  await expect.poll(() => master.evaluate((media: HTMLVideoElement) => media.currentTime)).toBeGreaterThanOrEqual(10);
+  await master.evaluate((media: HTMLVideoElement) => media.play());
+  await expect.poll(() => master.evaluate((media: HTMLVideoElement) => media.currentTime)).toBeGreaterThan(10.1);
+  await master.evaluate((media: HTMLVideoElement) => media.pause());
   await page.screenshot({ path: testInfo.outputPath('export-result.png') });
   await page.reload();
   await expect(page.getByRole('heading', { name: 'REPLAY export ready · 45s' })).toBeVisible();
@@ -249,14 +257,14 @@ test('EP-06: blocked refresh retains export inputs and requires a new preview', 
       confirmations++;
       return route.fulfill({
         status: 409,
-        json: { error: { code: 'STALE_SELECTION', message: 'Review the current clip selection before exporting' } },
+        json: { error: { code: 'STALE_SELECTION', message: 'Review the current clip selection before exporting', requestId: 'ui2-stale' } },
       });
     }
     reads++;
     if (reads === 2) {
       return route.fulfill({
         status: 422,
-        json: { error: { code: 'ASSET_NOT_APPROVED', message: 'Clip selection is blocked', details: [
+        json: { error: { code: 'ASSET_NOT_APPROVED', message: 'Clip selection is blocked', requestId: 'ui2-blocked', details: [
           { shotId, position: 0, reason: 'REJECTED' },
         ] } },
       });
@@ -446,7 +454,7 @@ test('EP-05: Pending attempt on Shot 1 locks fresh generation on Shot 2 and pres
   expect(parsedBefore.key).toBe(shot1Key);
 
   // 3. Switch to Shot 2 in the Production matrix
-  const shot2Btn = production(page).getByRole('button', { name: 'Shot 2', exact: true });
+  const shot2Btn = production(page).locator('.nle-timeline button').nth(1);
   await shot2Btn.click();
 
   // 4. Assert cross-shot pending banner is visible on Shot 2
@@ -469,7 +477,7 @@ test('EP-05: Pending attempt on Shot 1 locks fresh generation on Shot 2 and pres
   expect(parsedAfter.shotId).toBe(parsedBefore.shotId);
 
   // 7. Return to Shot 1 and verify original retry banner is intact
-  const shot1Btn = production(page).getByRole('button', { name: 'Shot 1', exact: true });
+  const shot1Btn = production(page).locator('.nle-timeline button').nth(0);
   await shot1Btn.click();
   await expect(production(page).getByTestId('pending-attempt-banner')).toBeVisible();
   await expect(production(page).getByTestId('pending-attempt-banner')).toContainText(shot1Key);

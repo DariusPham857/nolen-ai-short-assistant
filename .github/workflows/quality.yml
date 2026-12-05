@@ -40,6 +40,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - name: QG-CODE client projection, locale and API error regressions
+        run: node --experimental-strip-types --test clients/scripts/*.test.mjs
       - name: QG-ARCH negative fixtures
         run: pnpm test:guardrails
       - name: QG-ARCH runtime and indirect server-only build

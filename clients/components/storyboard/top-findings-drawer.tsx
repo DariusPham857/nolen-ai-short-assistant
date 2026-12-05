@@ -1,4 +1,5 @@
 'use client';
+import { useWorkspaceLocale } from '../workstation/workspace-locale';
 import { useState } from 'react';
 import type { Finding, Storyboard } from '@nolen/contracts';
 import type { Gate1Result, GateFindingTargets, StoryEntityLink, StoryShotLink } from '../../lib/gate1';
@@ -36,6 +37,7 @@ export function TopFindingsDrawer({
   shotInspectorId,
   entityIdPrefix,
 }: TopFindingsDrawerProps) {
+  const { copy } = useWorkspaceLocale();
   const [open, setOpen] = useState(true);
 
   if (!board?.revision) return null;
@@ -60,7 +62,7 @@ export function TopFindingsDrawer({
   return (
     <section
       data-testid="top-findings-drawer"
-      aria-label="Validation and Gate 1 readiness"
+      aria-label={copy("Validation and Gate 1 readiness")}
       className={`rounded-lg border ${borderTone} p-3.5 space-y-3`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -72,7 +74,7 @@ export function TopFindingsDrawer({
           ) : (
             <CheckCircleIcon className="size-4 text-emerald-400" />
           )}
-          <h2 className="text-sm font-semibold text-zinc-100">Validation &amp; Gate 1 Readiness</h2>
+          <h2 className="text-sm font-semibold text-zinc-100">{copy("Validation & Gate 1 Readiness")}</h2>
           <span
             data-testid="gate1-status"
             className={`rounded border px-2 py-0.5 font-mono text-[11px] font-medium ${
@@ -88,10 +90,10 @@ export function TopFindingsDrawer({
             {gate1.status}
           </span>
           {blockingCount > 0 && (
-            <span className="font-mono text-xs text-rose-300">{blockingCount} blocking</span>
+            <span className="font-mono text-xs text-rose-300">{blockingCount} {copy(" blocking")}</span>
           )}
           {warningCount > 0 && (
-            <span className="font-mono text-xs text-amber-300">{warningCount} warning(s)</span>
+            <span className="font-mono text-xs text-amber-300">{warningCount} {copy(" warning(s)")}</span>
           )}
         </div>
 
@@ -101,7 +103,7 @@ export function TopFindingsDrawer({
           aria-expanded={open}
           className="inline-flex items-center gap-1 rounded border border-zinc-700 bg-zinc-950 px-2.5 py-1 text-xs text-zinc-300 hover:bg-zinc-800"
         >
-          <span>{open ? 'Hide details' : 'Show details'}</span>
+          <span>{open ? copy("Hide details") : copy("Show details")}</span>
           {open ? <ChevronUpIcon className="size-3.5" /> : <ChevronDownIcon className="size-3.5" />}
         </button>
       </div>
@@ -120,10 +122,10 @@ export function TopFindingsDrawer({
             }`}
           >
             <div className="flex items-center justify-between gap-1 font-medium">
-              <span>{item.label}</span>
+              <span>{copy(item.label)}</span>
               <span className="font-mono text-[10px] uppercase">{item.status}</span>
             </div>
-            <p className="mt-0.5 truncate font-mono text-[11px] text-zinc-300">{item.detail}</p>
+            <p className="mt-0.5 truncate font-mono text-[11px] text-zinc-300">{copy(item.detail)}</p>
           </div>
         ))}
       </div>
@@ -132,21 +134,19 @@ export function TopFindingsDrawer({
         <div className="space-y-2.5 border-t border-zinc-800/80 pt-3 text-sm">
           {historicalValidation && (
             <p role="status" className="text-xs text-amber-300">
-              Historical evidence uses {board.validation?.ruleSetVersion}; current G1 requires{' '}
-              {board.currentRuleSetVersion}. Create and approve a successor revision for current acceptance.
-            </p>
+              {copy("Historical evidence uses ")}{board.validation?.ruleSetVersion}{copy("; current G1 requires")}{' '}
+              {board.currentRuleSetVersion}{copy(". Create and approve a successor revision for current acceptance.")}</p>
           )}
 
           {findings.length === 0 && !historicalValidation && (
             <p className="text-xs text-emerald-300">
-              No blocking findings under {board.currentRuleSetVersion}.
+              {copy("No blocking findings under ")}{board.currentRuleSetVersion}.
             </p>
           )}
 
           {findings.length > 0 && blockingCount === 0 && !historicalValidation && (
             <p className="text-xs text-emerald-300">
-              No blocking findings under {board.currentRuleSetVersion}. Warnings below do not block Gate 1 approval.
-            </p>
+              {copy("No blocking findings under ")}{board.currentRuleSetVersion}{copy(". Warnings below do not block Gate 1 approval.")}</p>
           )}
 
           {orderedFindings.map(f => {
@@ -169,19 +169,18 @@ export function TopFindingsDrawer({
                   {shot && (
                     <a href={`#${shotInspectorId}`} onClick={e => { e.preventDefault(); onOpenShot(shot); }}
                       className="inline-flex min-h-11 items-center rounded px-2 text-amber-300 underline focus-visible:outline-2">
-                      Go to Shot {shot.number}
+                      {copy("Go to Shot ")}{shot.number}
                     </a>
                   )}
                   {entity && entityName && (
                     <a href={`#${entityIdPrefix}-${entity.group}-${entity.id}`} onClick={e => { e.preventDefault(); onOpenEntity(entity); }}
                       className="inline-flex min-h-11 items-center rounded px-2 text-amber-300 underline focus-visible:outline-2">
-                      Go to {entityName}
+                      {copy("Go to ")}{entityName}
                     </a>
                   )}
                   {waived ? (
                     <span className="inline-flex items-center rounded border border-emerald-800/70 bg-emerald-950/60 px-2 py-0.5 text-[11px] text-emerald-300">
-                      Waived with producer reason.
-                    </span>
+                      {copy("Waived with producer reason.")}</span>
                   ) : f.waivable ? (
                     <Button
                       type="button"
@@ -190,8 +189,7 @@ export function TopFindingsDrawer({
                       onClick={() => onWaiveFinding(f)}
                       className="h-7 px-2.5 text-xs"
                     >
-                      Waive finding
-                    </Button>
+                      {copy("Waive finding")}</Button>
                   ) : null}
                 </div>
               </div>
@@ -200,10 +198,10 @@ export function TopFindingsDrawer({
 
           {board.approval && (
             <p className={`text-xs ${historicalValidation ? 'text-amber-300' : 'text-emerald-300'}`}>
-              Approval recorded for revision {board.revision.revisionNo}.{' '}
+              {copy("Approval recorded for revision ")}{board.revision.revisionNo}.{' '}
               {historicalValidation
-                ? 'This remains historical audit evidence only.'
-                : 'Evidence is bound to this content, waiver set, and current ruleset.'}
+                ? copy("This remains historical audit evidence only.")
+                : copy("Evidence is bound to this content, waiver set, and current ruleset.")}
             </p>
           )}
         </div>

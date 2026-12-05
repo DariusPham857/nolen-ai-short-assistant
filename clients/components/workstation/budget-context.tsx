@@ -1,13 +1,13 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { moneyProjectionSchema, type MoneyProjection } from '@nolen/contracts';
-import { errorMessage } from '../../lib/api';
+import { readApiFailure, type WorkspaceErrorValue } from '../../lib/api';
 import { createBudgetSyncGuard } from '../../lib/stage-lock';
 
 interface BudgetContextValue {
   snapshot: MoneyProjection | null;
   loading: boolean;
-  error: string;
+  error: WorkspaceErrorValue;
   unauthorized: boolean;
   refresh: () => Promise<void>;
   setSnapshotDirect: (next: MoneyProjection) => void;
@@ -23,7 +23,7 @@ export function BudgetProvider({ filmId, source = 'budget', children }: {
 }) {
   const [snapshot, setSnapshot] = useState<MoneyProjection | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<WorkspaceErrorValue>('');
   const [unauthorized, setUnauthorized] = useState(false);
 
   const guardRef = useRef(createBudgetSyncGuard());
@@ -65,7 +65,7 @@ export function BudgetProvider({ filmId, source = 'budget', children }: {
         return;
       }
       if (!res.ok) {
-        const msg = await errorMessage(res);
+        const msg = await readApiFailure(res);
         setError(msg);
         return;
       }

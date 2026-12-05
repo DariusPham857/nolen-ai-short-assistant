@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useRef, useState } from 'react';
-import type { Storyboard, StoryContent } from '@nolen/contracts';
-import { computeContinuityDiff } from '../../lib/gate1';
+import type { ReferenceAssetDto, Storyboard, StoryContent } from '@nolen/contracts';
+import { buildStoryShotUsage, computeContinuityDiff } from '../../lib/gate1';
 import {
   adjacentShotSelection,
   EMPTY_SHOT_MEDIA_SUMMARY,
@@ -17,6 +17,8 @@ import {
 import { Button } from '../ui/button';
 import { LockIcon } from '../workstation/icons';
 import { ProductionMatrix, type MatrixRowData } from './production-matrix';
+import { NlePreview } from './nle-preview';
+import { useWorkspaceLocale } from '../workstation/workspace-locale';
 import { ShotInspector, type ShotInspectorControls } from './shot-inspector';
 
 export interface ProductionStageProps extends ShotInspectorControls {
@@ -27,6 +29,8 @@ export interface ProductionStageProps extends ShotInspectorControls {
   onGoToKeyframe: (shotId: string) => void;
   onGoToStory: () => void;
   shotMediaMap: Record<string, ShotMediaSummary>;
+  referenceAssets: ReferenceAssetDto[];
+  reviewOpen: boolean;
 }
 
 /**
@@ -46,6 +50,8 @@ export function ProductionStage({
   onGoToKeyframe,
   onGoToStory,
   shotMediaMap,
+  referenceAssets,
+  reviewOpen,
   rateCards,
   executionMode,
   setExecutionMode,
@@ -66,6 +72,9 @@ export function ProductionStage({
   onOpenKeyframeModal,
   onOpenVideoModal,
 }: ProductionStageProps) {
+  const { t , copy } = useWorkspaceLocale();
+  const [view, setView] = useState<'NLE' | 'OVERVIEW'>('NLE');
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [filter, setFilter] = useState<ProductionMatrixFilter>('ALL');
   const inspectorRef = useRef<HTMLDivElement>(null);
 
@@ -135,12 +144,12 @@ export function ProductionStage({
       <section
         id="production"
         tabIndex={-1}
-        aria-label="Production"
+        aria-label={copy("Production")}
         data-production-stage
         className="space-y-4 scroll-mt-40"
       >
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-3">
-          <h1 className="text-2xl font-bold">Production</h1>
+          <h1 className="text-2xl font-bold">{copy("Production")}</h1>
         </div>
         <div
           data-testid="production-lock-banner"
@@ -151,16 +160,13 @@ export function ProductionStage({
             <LockIcon className="size-4 mt-0.5 text-amber-400 shrink-0" />
             <div className="space-y-1">
               <p className="font-semibold text-amber-100">
-                Approve the story (Gate 1) before generating keyframes or videos.
-              </p>
+                {copy("Approve the story (Gate 1) before generating keyframes or videos.")}</p>
               <p className="text-xs text-amber-300/90">
-                Current StoryRevision state: {currentState ?? 'NO PLAN'}. Production matrix and media dispatch unlock once Gate 1 is APPROVED.
-              </p>
+                {copy("Current StoryRevision state: ")}{currentState ?? 'NO PLAN'}{copy(". Production matrix and media dispatch unlock once Gate 1 is APPROVED.")}</p>
             </div>
           </div>
           <Button type="button" variant="outline" onClick={onGoToStory} className="border-amber-600/60 text-amber-200 hover:bg-amber-950/50">
-            Go to Story &amp; Bible
-          </Button>
+            {copy("Go to Story & Bible")}</Button>
         </div>
       </section>
     );
@@ -171,12 +177,12 @@ export function ProductionStage({
       <section
         id="production"
         tabIndex={-1}
-        aria-label="Production"
+        aria-label={copy("Production")}
         data-production-stage
         className="space-y-4 scroll-mt-40"
       >
-        <h1 className="text-2xl font-bold">Production</h1>
-        <p className="text-sm text-zinc-400">No saved shots available for production yet.</p>
+        <h1 className="text-2xl font-bold">{copy("Production")}</h1>
+        <p className="text-sm text-zinc-400">{copy("No saved shots available for production yet.")}</p>
       </section>
     );
   }
@@ -212,21 +218,21 @@ export function ProductionStage({
     <section
       id="production"
       tabIndex={-1}
-      aria-label="Production"
+      aria-label={copy("Production")}
       data-production-stage
       className="space-y-4 scroll-mt-40"
     >
+      <div className="production-toolbar">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-3">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold">Production</h1>
+          <h1 className="text-2xl font-bold">{copy("Production")}</h1>
           <p className="text-xs text-zinc-400 font-mono">
-            {readyCount}/{matrixRows.length} shots approved for assembly · {totalDuration}s · 9:16
+            {readyCount}/{matrixRows.length} {copy(" shots approved for assembly · ")}{totalDuration}s · 9:16
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" onClick={onGoToStory} className="text-xs h-8 border-zinc-700">
-            ← Story &amp; Bible
-          </Button>
+            {copy("← Story & Bible")}</Button>
         </div>
       </div>
 
@@ -236,22 +242,21 @@ export function ProductionStage({
           className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-700/60 bg-amber-950/30 px-3 py-2 text-xs text-amber-200"
         >
           <span>
-            Unsaved edits are preserved in Story &amp; Bible. Production actions target the approved StoryRevision (#{board?.active?.revisionNo}).
+            {copy("Unsaved edits are preserved in Story & Bible. Production actions target the approved StoryRevision (#")}{board?.active?.revisionNo}).
           </span>
           <button type="button" onClick={onGoToStory} className="font-medium text-amber-300 underline">
-            Return to Story draft
-          </button>
+            {copy("Return to Story draft")}</button>
         </div>
       )}
 
       {/* Filter Pills */}
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter shots by production readiness">
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={copy("Filter shots by production readiness")}>
         {(
           [
-            { id: 'ALL', label: `All (${matrixRows.length})` },
-            { id: 'NEEDS_WORK', label: `Needs work (${needsWorkCount})` },
-            { id: 'READY', label: `Ready (${readyCount})` },
-            { id: 'FAILED', label: `Failed (${failedCount})` },
+            { id: 'ALL', label: copy(`All (${matrixRows.length})`) },
+            { id: 'NEEDS_WORK', label: copy(`Needs work (${needsWorkCount})`) },
+            { id: 'READY', label: copy(`Ready (${readyCount})`) },
+            { id: 'FAILED', label: copy(`Failed (${failedCount})`) },
           ] as const
         ).map(item => (
           <button
@@ -270,8 +275,32 @@ export function ProductionStage({
         ))}
       </div>
 
-      <div className="grid items-start gap-5 min-[1100px]:grid-cols-[minmax(0,1fr)_22rem]">
-        <ProductionMatrix
+      <div className="flex flex-wrap gap-2" role="group" aria-label={copy("Production view")}>
+        <Button type="button" variant="outline" aria-pressed={view === 'NLE'} onClick={() => setView('NLE')}>{t('studio')}</Button>
+        <Button type="button" variant="outline" aria-pressed={view === 'OVERVIEW'} onClick={() => setView('OVERVIEW')}>{t('overview')}</Button>
+        {view === 'NLE' && <Button type="button" variant="outline" className="xl:hidden" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(value => !value)}>{t('openScenes')}</Button>}
+      </div>
+      </div>
+      <div className={view === 'NLE' ? 'nle-workspace' : 'grid items-start gap-5 min-[1100px]:grid-cols-[minmax(0,1fr)_22rem]'}>
+        {view === 'NLE' ? <>
+          <aside className={`nle-drawer ${drawerOpen ? 'nle-drawer-open' : ''}`} aria-label={t('scenes')}>
+            <h2 className="mb-3 text-sm font-semibold">{t('scenes')}</h2>
+            {content.scenes.map((scene, index) => <section key={scene.clientRef} className="mb-4 space-y-2">
+              <h3 className="text-xs font-medium text-zinc-400">{scene.title}</h3>
+              {filteredRows.filter(row => row.sceneIndex === index).map(row => <button type="button" key={row.shotId}
+                aria-pressed={row.shotId === activeRow.shotId} onClick={() => { onSelectShot(row.shotId); setDrawerOpen(false); }}
+                className={`w-full rounded border p-3 text-left ${row.shotId === activeRow.shotId ? 'border-amber-500 bg-zinc-800' : 'border-zinc-800 bg-zinc-900'}`}>
+                <span className="flex justify-between text-sm"><span>S{String(row.flatIndex + 1).padStart(2, '0')}</span><span>{row.spec.durationSeconds}s</span></span>
+                <span className="mt-1 block line-clamp-2 text-xs text-zinc-400">{row.spec.prompt}</span>
+                <span className="mt-2 block text-xs text-zinc-300">{row.media.previewVideo?.review ?? row.media.latestVideoAttemptState ?? t('missing')}</span>
+              </button>)}
+            </section>)}
+          </aside>
+          <NlePreview key={board?.active?.id} rows={matrixRows} scenes={content.scenes} activeRow={activeRow}
+            selectedLens={selectedLens} reviewOpen={reviewOpen} onSelectShot={onSelectShot} referenceAssets={referenceAssets}
+            referenceIds={[...buildStoryShotUsage(content).references].filter(([, links]) => links.some(link =>
+              link.scene === activeRow.sceneIndex && link.shot === activeRow.shotIndex)).map(([id]) => id)} />
+        </> : <ProductionMatrix
           scenes={content.scenes}
           rows={filteredRows}
           activeRow={activeRow}
@@ -287,7 +316,7 @@ export function ProductionStage({
               available: Boolean(rate),
             };
           }}
-        />
+        />}
         <ShotInspector
           inspectorRef={inspectorRef}
           activeRow={activeRow}

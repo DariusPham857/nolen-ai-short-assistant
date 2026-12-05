@@ -1,4 +1,5 @@
 'use client';
+import { useWorkspaceLocale } from '../workstation/workspace-locale';
 
 import { useId, useRef, useState } from 'react';
 import type { ShotSpec, StoryContent } from '@nolen/contracts';
@@ -79,6 +80,7 @@ function MediaTile({ shot, kind, image, selected, status, onClick, children }: {
 function ShotMatrixRow({ row, activeRow, lens, onSelect, onGoToKeyframe, videoEstimate }: Pick<
   ProductionMatrixProps, 'activeRow' | 'lens' | 'onSelect' | 'onGoToKeyframe' | 'videoEstimate'
 > & { row: MatrixRowData }) {
+  const { copy } = useWorkspaceLocale();
   const { media } = row;
   const shot = row.flatIndex + 1;
   const selected = row.shotId === activeRow.shotId;
@@ -90,10 +92,10 @@ function ShotMatrixRow({ row, activeRow, lens, onSelect, onGoToKeyframe, videoEs
   const videoReview = media.videoApproved ? 'APPROVED' : media.videoPending ? 'PENDING_REVIEW' : null;
   const videoBlocked = !media.keyframeApproved;
   const estimate = videoEstimate(row);
-  const keyframeStatus = [keyframeReview, media.latestKeyframeAttemptState].filter(Boolean).join(', ') || 'No keyframe';
+  const keyframeStatus = [keyframeReview, media.latestKeyframeAttemptState].filter(Boolean).join(', ') || copy("No keyframe");
   const videoReadiness = estimate.available ? 'Ready to dispatch' : 'No active rate card';
   const videoStatus = [
-    videoBlocked ? 'Requires approved keyframe' : null,
+    videoBlocked ? copy("Requires approved keyframe") : null,
     videoReview,
     media.latestVideoAttemptState,
   ].filter(Boolean).join(', ') || videoReadiness;
@@ -105,10 +107,10 @@ function ShotMatrixRow({ row, activeRow, lens, onSelect, onGoToKeyframe, videoEs
         <span className="block font-semibold text-zinc-100">Shot {shot}</span>
         <span className="block break-words text-zinc-400">{row.spec.durationSeconds}s · {row.spec.shotType}</span>
       </button>
-      <button type="button" aria-label={`Continuity for Shot ${shot}: ${continuity}`}
+      <button type="button" aria-label={copy(`Continuity for Shot ${shot}: ${continuity}`)}
         aria-pressed={selected && lens === 'continuity'} onClick={() => onSelect(row.shotId, 'continuity')}
         className={`${cell} ${cellTone(selected && lens === 'continuity')} w-full min-h-11 md:self-start`}>
-        <span className="mr-2 text-zinc-400 md:hidden">Continuity</span>
+        <span className="mr-2 text-zinc-400 md:hidden">{copy("Continuity")}</span>
         <span className={tone}>{continuity}</span>
       </button>
       <div>
@@ -118,7 +120,7 @@ function ShotMatrixRow({ row, activeRow, lens, onSelect, onGoToKeyframe, videoEs
           <span className="block font-medium md:sr-only">Keyframe</span>
           {keyframeReview && <AssetReviewBadge attemptState="SUCCEEDED" decision={keyframeReview} />}
           {media.latestKeyframeAttemptState && <AttemptStateBadge state={media.latestKeyframeAttemptState} />}
-          {!keyframeReview && !media.latestKeyframeAttemptState && <span className="block text-zinc-400">No keyframe</span>}
+          {!keyframeReview && !media.latestKeyframeAttemptState && <span className="block text-zinc-400">{copy("No keyframe")}</span>}
         </MediaTile>
       </div>
       <div className="min-w-0 space-y-1">
@@ -131,8 +133,7 @@ function ShotMatrixRow({ row, activeRow, lens, onSelect, onGoToKeyframe, videoEs
           {videoBlocked ? (
             <span className="flex items-start gap-1 text-amber-300">
               <LockIcon className="mt-0.5 size-3" aria-hidden="true" />
-              Requires approved keyframe
-            </span>
+              {copy("Requires approved keyframe")}</span>
           ) : (
             <span className="block break-words text-zinc-400">
               {!videoReview && !media.latestVideoAttemptState && <span className="block">{videoReadiness}</span>}
@@ -144,8 +145,7 @@ function ShotMatrixRow({ row, activeRow, lens, onSelect, onGoToKeyframe, videoEs
         {videoBlocked && (
           <Button type="button" variant="outline" onClick={() => onGoToKeyframe(row.shotId)}
             className="h-11 border-amber-700/60 px-2 text-xs text-amber-300 md:h-7">
-            Go to Keyframe
-          </Button>
+            {copy("Go to Keyframe")}</Button>
         )}
       </div>
     </li>
@@ -154,6 +154,7 @@ function ShotMatrixRow({ row, activeRow, lens, onSelect, onGoToKeyframe, videoEs
 
 /** Keep scene collapse local to the matrix and reveal a newly selected scene. */
 export function ProductionMatrix({ scenes, rows, activeRow, lens, onSelect, onGoToKeyframe, videoEstimate }: ProductionMatrixProps) {
+  const { copy } = useWorkspaceLocale();
   const prefix = useId();
   const headers = useRef(new Map<string, HTMLButtonElement>());
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
@@ -192,7 +193,7 @@ export function ProductionMatrix({ scenes, rows, activeRow, lens, onSelect, onGo
   return (
     <div className={`min-w-0 gap-3 ${visibleGroups.length > 1 ? 'min-[1400px]:grid min-[1400px]:grid-cols-[9rem_minmax(0,1fr)]' : ''}`}>
       {visibleGroups.length > 1 && (
-        <nav aria-label="Production scenes" className="mb-2 flex flex-wrap gap-1 min-[1400px]:mb-0 min-[1400px]:flex-col">
+        <nav aria-label={copy("Production scenes")} className="mb-2 flex flex-wrap gap-1 min-[1400px]:mb-0 min-[1400px]:flex-col">
           {visibleGroups.map(group => (
             <Button key={group.id} variant="outline" type="button" onClick={() => jumpToScene(group.id)}
               aria-current={group.id === activeScene.id ? 'location' : undefined}
@@ -205,14 +206,13 @@ export function ProductionMatrix({ scenes, rows, activeRow, lens, onSelect, onGo
       )}
       <div className="min-w-0 rounded-lg border border-zinc-800 bg-zinc-900/40" data-testid="production-matrix">
         <div className={`${columns} hidden border-b border-zinc-800 bg-zinc-950/80 px-3 py-2 text-xs font-semibold text-zinc-300 md:grid`}>
-          <span>Shot</span><span>Continuity</span><span>Keyframe</span><span>Video</span>
+          <span>Shot</span><span>{copy("Continuity")}</span><span>Keyframe</span><span>Video</span>
         </div>
         {!activeScene.rows.some(row => row.shotId === activeRow.shotId) && (
           <p role="status" className="px-3 py-2 text-xs text-zinc-400">
-            Shot {activeRow.flatIndex + 1} in the Inspector is outside this filter.
-          </p>
+            Shot {activeRow.flatIndex + 1} {copy(" in the Inspector is outside this filter.")}</p>
         )}
-        {visibleGroups.length === 0 && <p className="p-4 text-sm text-zinc-400">No shots match the selected filter.</p>}
+        {visibleGroups.length === 0 && <p className="p-4 text-sm text-zinc-400">{copy("No shots match the selected filter.")}</p>}
         {visibleGroups.map(group => {
           const open = !collapsed.has(group.id);
           const listId = `${prefix}-${group.id}`;

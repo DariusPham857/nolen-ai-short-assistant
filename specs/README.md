@@ -20,3 +20,5 @@ Source: [ENG-DEC-001](../docs/development/ENG-DEC-001.md).
 - [EP-07 AI Usage Manifest and baseline comparison plan](ep07-reporting-plan.md)
 
 Commands and gate limitations: [verification](../docs/development/verification.md).
+
+- [NLE workspace redesign v2](ui-redesign-v2/spec.md) and [implementation evidence](ui-redesign-v2/tasks.md)

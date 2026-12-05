@@ -1,4 +1,5 @@
 'use client';
+import { useWorkspaceLocale } from './workspace-locale';
 
 import { useEffect, useState } from 'react';
 import { attemptFinancialDtoSchema, type ledgerEventDtoSchema } from '@nolen/contracts';
@@ -22,6 +23,7 @@ export function CostAttempt({ attemptId, filmId, events, onUnauthorized }: {
   events: CostLedgerEvent[];
   onUnauthorized: () => void;
 }) {
+  const { copy } = useWorkspaceLocale();
   const [financial, setFinancial] = useState<AttemptFinancial | null>(null);
   const [error, setError] = useState(false);
 
@@ -48,43 +50,43 @@ export function CostAttempt({ attemptId, filmId, events, onUnauthorized }: {
   }, [attemptId, filmId, onUnauthorized]);
 
   return (
-    <section aria-label="Attempt ledger" className="min-w-0 space-y-3 p-3 sm:p-4">
+    <section aria-label={copy("Attempt ledger")} className="min-w-0 space-y-3 p-3 sm:p-4">
       <div>
-        <h3 className="font-semibold text-zinc-100">Attempt detail</h3>
+        <h3 className="font-semibold text-zinc-100">{copy("Attempt detail")}</h3>
         <p className="mt-1 break-all font-mono text-xs text-zinc-400">{attemptId}</p>
       </div>
-      <section aria-label="Attempt financials" className="text-sm">
+      <section aria-label={copy("Attempt financials")} className="text-sm">
         {financial ? (
           <dl className="grid grid-cols-2 gap-3 rounded border border-zinc-800 bg-zinc-950/60 p-3 sm:grid-cols-3">
             {[
-              ['Attempt state', financial.state],
-              ['Billing status', financial.billingStatus],
-              ['Spent', formatSignedUsd(financial.realizedUsdMicros)],
-              ['Reserved', formatSignedUsd(financial.reservationOpenUsdMicros)],
-              ['Pending', formatSignedUsd(financial.pendingLiabilityUsdMicros)],
+              [copy("Attempt state"), financial.state],
+              [copy("Billing status"), financial.billingStatus],
+              [copy("Spent"), formatSignedUsd(financial.realizedUsdMicros)],
+              [copy("Reserved"), formatSignedUsd(financial.reservationOpenUsdMicros)],
+              [copy("Pending"), formatSignedUsd(financial.pendingLiabilityUsdMicros)],
             ].map(([label, value]) => (
               <div key={label} className="min-w-0">
-                <dt className="text-xs text-zinc-400">{label}</dt>
+                <dt className="text-xs text-zinc-400">{copy(label)}</dt>
                 <dd className="break-words font-mono [overflow-wrap:anywhere] text-zinc-100">{value}</dd>
               </div>
             ))}
           </dl>
         ) : error ? (
-          <p role="status" className="text-zinc-300">Attempt financials unavailable. Recorded ledger events are shown below.</p>
+          <p role="status" className="text-zinc-300">{copy("Attempt financials unavailable. Recorded ledger events are shown below.")}</p>
         ) : (
-          <p role="status" className="text-zinc-400">Loading attempt financials…</p>
+          <p role="status" className="text-zinc-400">{copy("Loading attempt financials…")}</p>
         )}
       </section>
-      <div role="region" aria-label="Scrollable ledger events" tabIndex={0}
+      <div role="region" aria-label={copy("Scrollable ledger events")} tabIndex={0}
         className="overflow-x-auto rounded border border-zinc-800 focus-visible:outline-2 focus-visible:outline-amber-400">
         <table className="w-full min-w-[36rem] text-left text-sm text-zinc-300">
-          <caption className="sr-only">Ledger events</caption>
+          <caption className="sr-only">{copy("Ledger events")}</caption>
           <thead className="bg-zinc-950 text-xs text-zinc-400">
             <tr>
-              <th scope="col" className="px-3 py-2">Recorded at (UTC)</th>
-              <th scope="col" className="px-3 py-2">Event</th>
-              <th scope="col" className="px-3 py-2 text-right">Amount (USD)</th>
-              <th scope="col" className="px-3 py-2">Billing status</th>
+              <th scope="col" className="px-3 py-2">{copy("Recorded at (UTC)")}</th>
+              <th scope="col" className="px-3 py-2">{copy("Event")}</th>
+              <th scope="col" className="px-3 py-2 text-right">{copy("Amount (USD)")}</th>
+              <th scope="col" className="px-3 py-2">{copy("Billing status")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-800">
@@ -93,7 +95,7 @@ export function CostAttempt({ attemptId, filmId, events, onUnauthorized }: {
                 <td className="whitespace-nowrap px-3 py-2">
                   <time dateTime={event.createdAt} className="font-mono text-xs">{event.createdAt.slice(0, 19).replace('T', ' ')}</time>
                 </td>
-                <th scope="row" className="px-3 py-2 font-medium text-zinc-100">{eventLabels[event.eventType]}</th>
+                <th scope="row" className="px-3 py-2 font-medium text-zinc-100">{copy(eventLabels[event.eventType])}</th>
                 <td className="whitespace-nowrap px-3 py-2 text-right font-mono text-zinc-100">{formatSignedUsd(event.amountUsdMicros)}</td>
                 <td className="px-3 py-2 text-xs">{event.billingStatus}</td>
               </tr>

@@ -1,6 +1,12 @@
 import { test, expect, type Cookie, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { openProduction, production, story } from './helpers';
+import { openProduction as openProductionStage, production, story } from './helpers';
+
+/** Existing matrix regression cases explicitly exercise the retained Overview view. */
+async function openProduction(page: Page) {
+  await openProductionStage(page);
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+}
 import { approveStoryViaDialog } from './helpers/dialogs';
 
 const token = 'test-only-operator-token-32-bytes-minimum';
@@ -386,13 +392,13 @@ test('UI-04 (1-2): Direct open #production and reload keep Production stage moun
   await page.goto('about:blank');
   await page.goto(`/films/${filmId}/storyboard#production`);
   await expect(production(page)).toBeVisible();
-  await expect(production(page).getByTestId('production-matrix')).toBeVisible();
+  await expect(production(page).getByTestId('nle-preview')).toBeVisible();
   await expect(story(page)).toHaveCount(0);
 
   // 2. Reload keeps Production stage active
   await page.reload();
   await expect(production(page)).toBeVisible();
-  await expect(production(page).getByTestId('production-matrix')).toBeVisible();
+  await expect(production(page).getByTestId('nle-preview')).toBeVisible();
   await expect(story(page)).toHaveCount(0);
 });
 
@@ -443,6 +449,7 @@ test('Production groups saved shots and opens media cards in the matching Inspec
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('about:blank');
   await page.goto(`/films/${filmId}/storyboard#production`);
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
   const matrix = production(page).getByTestId('production-matrix');
   await expect(matrix.getByRole('button', { name: /Opening/ })).toBeVisible();
   await expect(production(page).getByRole('navigation', { name: 'Production scenes' })).toBeVisible();
@@ -889,6 +896,7 @@ test('UI-04 (9): Matrix renders LOCAL_PAN_ZOOM as $0.000000 and unavailable prov
   await page.goto(`/films/${filmId}/storyboard#production`);
   await expect(production(page)).toBeVisible();
 
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
   const row1 = production(page).getByTestId(`matrix-row-${shot1Id}`);
   const row2 = production(page).getByTestId(`matrix-row-${shot2Id}`);
   await expect(row1).toContainText('LOCAL_PAN_ZOOM');

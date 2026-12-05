@@ -24,3 +24,66 @@ main:has(> [data-workstation-shell]) { max-width:1600px; }
     rgba(180, 83, 9, 0.45) 12px
   );
 }
+
+/* UI-002: the film shell owns navigation; creation/unlock retain the compact app shell. */
+body:has([data-workstation-shell]) [data-app-header] { display:none; }
+main:has([data-workstation-shell]), main:has([data-story-workspace]) { max-width:none; padding:0 16px 24px; }
+.nle-workspace { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; align-items:start; }
+.nle-drawer { display:none; min-width:0; padding:12px; border:1px solid #27272a; background:#121215; }
+.nle-drawer-open { display:block; }
+.nle-stage { overflow:hidden; border:1px solid #27272a; background:#121215; }
+.nle-viewer { display:grid; grid-template-columns:minmax(0,1fr); justify-content:center; align-items:center; gap:16px; padding:16px; }
+.nle-frame { display:flex; align-items:center; justify-content:center; aspect-ratio:9/16; width:100%; max-width:300px; margin:auto; background:#050505; overflow:hidden; border:1px solid #3f3f46; }
+.nle-frame img,.nle-frame video { width:100%; height:100%; object-fit:contain; }
+.nle-compare { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.nle-seek { display:block; width:calc(100% - 24px); margin:0 12px 12px; padding:0; accent-color:#f59e0b; }
+.nle-timeline { display:flex; gap:4px; overflow-x:auto; padding:12px; border-top:1px solid #27272a; min-height:144px; }
+.nle-segment { display:flex; flex-direction:column; justify-content:space-between; gap:6px; flex:0 0 auto; min-width:48px; border:1px solid #3f3f46; border-radius:4px; padding:8px; text-align:left; background:#18181b; }
+.nle-segment-active { border-color:#f59e0b; background:#27272a; }
+.nle-segment span { max-width:180px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+@media(min-width:768px) {
+ .nle-workspace { grid-template-columns:minmax(0,1fr) 340px; }
+ .nle-drawer-open { grid-column:1/-1; }
+ .nle-frame { max-height:calc(100dvh - 360px); min-height:240px; width:auto; max-width:100%; }
+}
+@media(min-width:1280px) {
+ .nle-workspace { grid-template-columns:240px minmax(0,1fr) 360px; }
+ .nle-drawer { display:block; max-height:calc(100dvh - 260px); overflow-y:auto; }
+ .nle-drawer-open { grid-column:auto; }
+ .nle-workspace > [data-testid="production-inspector"] { max-height:calc(100dvh - 260px); overflow-y:auto; }
+}
+@media(min-width:1440px) { .nle-workspace { grid-template-columns:288px minmax(0,1fr) 380px; } }
+
+.nle-preview-layout { display:contents; }
+.nle-workspace { grid-template-areas:"drawer" "stage" "timeline" "inspector"; }
+.nle-stage { grid-area:stage; }
+.nle-drawer { grid-area:drawer; }
+.nle-timeline { grid-area:timeline; min-width:0; background:#121215; }
+.nle-workspace > [data-testid="production-inspector"] { grid-area:inspector; }
+.story-authoring-grid { grid-template-columns:minmax(0,1fr); }
+.export-master { padding:16px; border:1px solid #27272a; background:#121215; }
+.export-master .nle-frame { max-width:250px; }
+@media(min-width:768px) {
+ .nle-workspace { grid-template-areas:"stage inspector" "timeline timeline"; }
+ .nle-workspace:has(.nle-drawer-open) { grid-template-areas:"drawer drawer" "stage inspector" "timeline timeline"; }
+ .story-authoring-grid { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); align-items:start; }
+ .story-scenes { grid-column:1; grid-row:1; }
+ .story-shot-editor { grid-column:1; grid-row:2; }
+ .story-bible { grid-column:2; grid-row:1/span 2; }
+ .export-workspace { display:grid; grid-template-columns:minmax(240px,0.65fr) minmax(0,1.35fr); column-gap:24px; align-items:start; }
+ .export-workspace > h1 { grid-column:1/-1; }
+ .export-master { grid-column:1; grid-row:2/span 12; position:sticky; top:190px; }
+ .export-workspace > :not(h1):not(.export-master) { grid-column:2; min-width:0; }
+}
+@media(min-width:1280px) {
+ .nle-workspace,.nle-workspace:has(.nle-drawer-open) { grid-template-areas:"drawer stage inspector" "timeline timeline timeline"; }
+}
+
+.production-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+.production-toolbar > :first-child { flex:1 1 380px; border:0; padding:0; }
+.production-toolbar h1 { font-size:18px; line-height:24px; }
+.production-toolbar > [role="status"] { flex-basis:100%; }
+.nle-compare { align-items:start; }
+.nle-compare .nle-media-heading { min-height:76px; }
+
+.review-compare .nle-media-heading { min-height:76px; }

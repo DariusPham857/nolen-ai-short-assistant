@@ -1,10 +1,15 @@
 'use client';
+import { ApiResponseError, type WorkspaceErrorValue } from '../../lib/api';
+import { WorkspaceError } from './workspace-error';
+import { useWorkspaceLocale } from './workspace-locale';
 
 import Link from 'next/link';
+import { apiErrorSchema } from '@nolen/contracts';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '../ui/button';
 import { ExportBlockedShots, ExportTimeline, type ExportShotBlocker, type ExportTimelineClip } from './export-timeline';
 import { FilmShell } from './film-shell';
+import { BufferedVideo } from './buffered-video';
 
 type Job = {
   id: string;
@@ -28,19 +33,21 @@ type SelectionState =
 
 const inputClass = 'min-w-0 w-full rounded border border-zinc-700 bg-zinc-950 p-2.5 text-sm text-zinc-100';
 
-class ExportRequestError extends Error {
+class ExportRequestError extends ApiResponseError {
   /** Keep the API code and ordered blockers available to the preview and confirmation flows. */
-  constructor(message: string, readonly status: number, readonly code?: string, readonly blockers: ExportShotBlocker[] = []) {
-    super(blockers.length ? `${message} (${blockers.length} shot(s) blocked)` : message);
+  constructor(message: string, readonly status: number, code?: string, readonly blockers: ExportShotBlocker[] = []) {
+    super(blockers.length ? `${message} (${blockers.length} shot(s) blocked)` : message, code);
   }
 }
 
 /** Surface the authoritative export error instead of inferring eligibility in the browser. */
 async function readResponse<T>(response: Response): Promise<T> {
   if (response.ok) return await response.json() as T;
-  const data = await response.json().catch(() => null) as { error?: { message?: string; code?: string; details?: unknown } } | null;
-  const summary = data?.error?.message ?? 'Export request failed.';
-  const details = data?.error?.details;
+  const body: unknown = await response.json().catch(() => null);
+  const parsed = apiErrorSchema.safeParse(body);
+  const error = parsed.success ? parsed.data.error : undefined;
+  const summary = error?.message ?? 'Export request failed.';
+  const details = error?.details;
   const blockers: ExportShotBlocker[] = [];
   if (Array.isArray(details)) {
     for (const item of details as unknown[]) {
@@ -51,43 +58,42 @@ async function readResponse<T>(response: Response): Promise<T> {
       blockers.push({ shotId: item.shotId, reason: item.reason, position });
     }
   }
-  throw new ExportRequestError(summary, response.status, data?.error?.code, blockers);
+  throw new ExportRequestError(summary, response.status, error?.code, blockers);
 }
 
 /** Collect source and commercial rights attestations for a single local track. */
 function AudioFields({ name, label }: { name: 'voiceover' | 'music'; label: string }) {
+  const { copy } = useWorkspaceLocale();
   return (
     <fieldset className="min-w-0 space-y-3 rounded border border-zinc-800 p-3">
       <legend className="px-1 text-sm font-semibold text-zinc-100">{label}</legend>
-      <label className="block text-sm">WAV file
-        <input type="file" name={name} accept=".wav,audio/wav" className={inputClass} required />
+      <label className="block text-sm">{copy("WAV file")}<input type="file" name={name} accept=".wav,audio/wav" className={inputClass} required />
       </label>
-      <label className="block text-sm">Source
-        <input name={`${name}Source`} className={inputClass} maxLength={500} required />
+      <label className="block text-sm">{copy("Source")}<input name={`${name}Source`} className={inputClass} maxLength={500} required />
       </label>
-      <label className="block text-sm">License or rights evidence
-        <input name={`${name}License`} className={inputClass} maxLength={500} required />
+      <label className="block text-sm">{copy("License or rights evidence")}<input name={`${name}License`} className={inputClass} maxLength={500} required />
       </label>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name={`${name}Rights`} className="mt-1 accent-amber-400" required />
-        I confirm commercial-use rights for this recording.
-      </label>
+        {copy("I confirm commercial-use rights for this recording.")}</label>
     </fieldset>
   );
 }
 
 /** Review the active selection, confirm export, and download verified media and proof. */
 export function ExportWorkspace({ filmId }: { filmId: string }) {
+  const { copy } = useWorkspaceLocale();
   const endpoint = `/api/films/${filmId}/export`;
   const [selection, setSelection] = useState<SelectionState>({ status: 'loading' });
   const [refreshCount, setRefreshCount] = useState(0);
   const [reviewRefreshedSelection, setReviewRefreshedSelection] = useState(false);
   const [showInputs, setShowInputs] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<WorkspaceErrorValue>('');
   const [busy, setBusy] = useState(false);
   const [job, setJob] = useState<Job | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const preview = selection.status === 'ready' ? selection.preview : null;
+  const masterJob = preview && job?.selectedAssetsHash === preview.selection.selectedAssetsHash ? job : null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -177,7 +183,7 @@ export function ExportWorkspace({ filmId }: { filmId: string }) {
         setJob(null);
         setSelection({ status: 'unavailable', error: err });
       } else {
-        setError(err instanceof Error ? err.message : 'Export request failed.');
+        setError(err instanceof Error ? err : 'Export request failed.');
       }
     } finally {
       setBusy(false);
@@ -186,21 +192,25 @@ export function ExportWorkspace({ filmId }: { filmId: string }) {
 
   return (
     <FilmShell filmId={filmId} activeStage="export" executionMode={preview?.executionMode}>
-      <section aria-label="Export" className="space-y-4 text-zinc-300">
-        <h1 className="text-xl font-semibold text-zinc-100">Export</h1>
-        {error && <p role="alert" className="rounded border border-amber-900 px-3 py-2 text-sm text-amber-200">{error}</p>}
+      <section aria-label={copy("Export")} className="export-workspace space-y-4 text-zinc-300">
+        <h1 className="text-xl font-semibold text-zinc-100">{copy("Export")}</h1>
+        <div className="export-master"><div className="nle-frame">
+          {masterJob?.result ? <BufferedVideo key={masterJob.id} src={`${endpoint}/${masterJob.id}/download/mp4`} controls playsInline preload="metadata" aria-label={copy('Completed export')} />
+            : <p className="p-4 text-center text-sm text-zinc-400">{copy('Master preview appears after assembly')}</p>}
+        </div></div>
+        {error && <p role="alert" className="rounded border border-amber-900 px-3 py-2 text-sm text-amber-200"><WorkspaceError value={error} /></p>}
         {selection.status === 'loading' && (
           <p role="status" className="text-sm">
-            {refreshCount > 0 ? 'Refreshing clip selection…' : 'Checking the approved clip selection…'}
+            {refreshCount > 0 ? copy("Refreshing clip selection…") : copy("Checking the approved clip selection…")}
           </p>
         )}
         {selection.status === 'unavailable' && (
           <>
-            <p role="alert" className="rounded border border-amber-900 px-3 py-2 text-sm text-amber-200">{selection.error.message}</p>
-            {selection.error instanceof ExportRequestError && <ExportBlockedShots blockers={selection.error.blockers} />}
+            <p role="alert" className="rounded border border-amber-900 px-3 py-2 text-sm text-amber-200"><WorkspaceError value={selection.error} /></p>
+            {selection.error instanceof ExportRequestError && <ExportBlockedShots filmId={filmId} blockers={selection.error.blockers} />}
             <div className="flex flex-wrap items-center gap-3">
-              <Link className="text-sm text-amber-400 underline" href={`/films/${filmId}/storyboard#production`}>Go to Production</Link>
-              <Button type="button" variant="outline" onClick={refreshSelection}>Refresh clip selection</Button>
+              <Link className="text-sm text-amber-400 underline" href={`/films/${filmId}/storyboard#production`}>{copy("Go to Production")}</Link>
+              <Button type="button" variant="outline" onClick={refreshSelection}>{copy("Refresh clip selection")}</Button>
             </div>
           </>
         )}
@@ -208,23 +218,22 @@ export function ExportWorkspace({ filmId }: { filmId: string }) {
           <>
             {reviewRefreshedSelection && !jobId && (
               <p role="status" className="rounded border border-amber-900 px-3 py-2 text-sm text-amber-200">
-                Clip selection refreshed. Review the timeline and confirm again.
-              </p>
+                {copy("Clip selection refreshed. Review the timeline and confirm again.")}</p>
             )}
             <ExportTimeline clips={preview.selection.clips} durationSeconds={preview.durationSeconds} executionMode={preview.executionMode} />
-            {jobId && <p role="status">Assembling the confirmed clips…</p>}
+            {jobId && <p role="status">{copy("Assembling the confirmed clips…")}</p>}
             {!jobId && job?.state === 'FAILED' && (
-              <p role="alert">Assembly failed ({job.errorCode}). Confirm again to retry after checking the inputs.</p>
+              <p role="alert">{copy("Assembly failed (")}{job.errorCode}{copy("). Confirm again to retry after checking the inputs.")}</p>
             )}
             {job?.result && (
-              <section aria-label="Completed export" className="space-y-2 rounded border border-zinc-800 p-3 text-sm">
-                <h2 className="font-medium text-zinc-100">{job.executionMode} export ready · {job.result.durationSeconds}s</h2>
-                <p className="break-words">Voice-over · {job.settings.voiceover.source} · {job.settings.voiceover.license}</p>
-                <p className="break-words">Music · {job.settings.music.source} · {job.settings.music.license}</p>
+              <section aria-label={copy("Completed export")} className="space-y-2 rounded border border-zinc-800 p-3 text-sm">
+                <h2 className="font-medium text-zinc-100">{job.executionMode} {copy(" export ready · ")}{job.result.durationSeconds}s</h2>
+                <p className="break-words">{copy("Voice-over · ")}{job.settings.voiceover.source} · {job.settings.voiceover.license}</p>
+                <p className="break-words">{copy("Music · ")}{job.settings.music.source} · {job.settings.music.license}</p>
                 <div className="flex flex-wrap gap-4 text-amber-400 underline">
-                  {([['mp4', 'Download MP4'], ['srt', 'Download subtitles'], ['proof', 'Download approval proof'],
-                    ['manifest', 'Download AI Usage Manifest']] as const)
-                    .map(([format, label]) => <a key={format} href={`${endpoint}/${job.id}/download/${format}`}>{label}</a>)}
+                  {([['mp4', copy("Download MP4")], ['srt', copy("Download subtitles")], ['proof', copy("Download approval proof")],
+                    ['manifest', copy("Download AI Usage Manifest")]] as const)
+                    .map(([format, label]) => <a key={format} href={`${endpoint}/${job.id}/download/${format}`}>{copy(label)}</a>)}
                 </div>
               </section>
             )}
@@ -233,15 +242,14 @@ export function ExportWorkspace({ filmId }: { filmId: string }) {
         {showInputs && (
           <form onSubmit={submit} className="space-y-3">
             <div className="grid gap-3 md:grid-cols-2">
-              <AudioFields name="voiceover" label="Voice-over" />
-              <AudioFields name="music" label="Background music" />
+              <AudioFields name="voiceover" label={copy("Voice-over")} />
+              <AudioFields name="music" label={copy("Background music")} />
             </div>
-            <label className="block text-sm">Subtitles
-              <span className="block text-zinc-400">One cue per line, in milliseconds. Example: 0 --&gt; 2400 The first line.</span>
+            <label className="block text-sm">{copy("Subtitles")}<span className="block text-zinc-400">{copy("One cue per line, in milliseconds. Example: 0 --> 2400 The first line.")}</span>
               <textarea name="subtitles" className={inputClass} rows={4} maxLength={50_000} required />
             </label>
             <Button type="submit" disabled={!preview || busy || !!jobId} className="min-h-11">
-              {busy ? 'Confirming…' : 'Confirm and export'}
+              {busy ? copy("Confirming…") : copy("Confirm and export")}
             </Button>
           </form>
         )}

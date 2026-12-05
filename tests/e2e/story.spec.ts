@@ -46,6 +46,16 @@ for (const status of [401, 409]) test(`preserves a pending-only legacy Story aft
   }
   await expect(page.getByLabel('Shot prompt',{exact:true})).toHaveValue(prompt);
   await expect(page.getByRole('button',{name:'Review Film inputs for this draft'})).toBeVisible();
+  await page.getByRole('button',{name:'VI',exact:true}).click();
+  const dialogSeen = new Promise<void>(resolve => page.once('dialog', async dialog => {
+    expect(dialog.message()).toContain('Kiểm tra thông tin phim trước khi lưu kịch bản hiện có.');
+    expect(dialog.message()).toContain('The Last Light');
+    expect(dialog.message()).toContain('Thời lượng: 45s');
+    await dialog.dismiss(); resolve();
+  }));
+  await page.getByRole('button',{name:'Kiểm tra thông tin phim cho bản nháp này'}).click();
+  await dialogSeen;
+  await page.getByRole('button',{name:'EN',exact:true}).click();
   await page.reload();
   await expect(page.getByLabel('Shot prompt',{exact:true})).toHaveValue(prompt);
 });
@@ -401,7 +411,11 @@ test('UI-AT-07: collapsible Story and Bible preserves drafts and supports keyboa
   await page.keyboard.press('Space');
   await expect(section('script')).not.toHaveAttribute('open', '');
   await page.keyboard.press('Tab');
-  await expect(section('narrative').locator('summary')).toBeFocused();
+  // Script now precedes Scene/Shot editing in the left pane.
+  await expect(page.getByLabel('Scene 1 title', { exact: true })).toBeFocused();
+  await section('narrative').locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(section('narrative')).toHaveAttribute('open', '');
   await scriptToggle.focus(); await page.keyboard.press('Enter');
   await page.getByLabel('Script', { exact: true }).fill('Unsaved script survives collapse');
   await scriptToggle.click(); await scriptToggle.click();
